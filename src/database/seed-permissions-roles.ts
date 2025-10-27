@@ -1,0 +1,341 @@
+import { DataSource } from "typeorm";
+import { getDatabaseConfig } from "../../resources/database.config";
+import * as dotenv from "dotenv";
+dotenv.config();
+
+/**
+ * Permissions and Roles Seed Script
+ */
+
+// Define the permissions to be inserted
+const PERMISSIONS = [
+  // User permissions
+  { name: "user:create", description: "Create new users" },
+  { name: "user:read", description: "View user details" },
+  { name: "user:list", description: "List all users" },
+  { name: "user:update", description: "Update user information" },
+  { name: "user:delete", description: "Delete users" },
+  {
+    name: "user:admin-reset-password",
+    description: "Reset user passwords as admin",
+  },
+  { name: "user:status-update", description: "Update user status" },
+
+  // Subject permissions
+  { name: "subject:create", description: "Create new subjects" },
+  { name: "subject:read", description: "View subject details" },
+  { name: "subject:list", description: "List all subjects" },
+  { name: "subject:update", description: "Update subject information" },
+  { name: "subject:delete", description: "Delete subjects" },
+  { name: "subject:assign", description: "Assign subjects to tutors" },
+
+  // Permission management permissions
+  {
+    name: "permission:manage",
+    description: "Manage permissions and roles",
+  },
+  { name: "permission:assign", description: "Assign roles to users" },
+
+  // User detail permissions (if needed in future)
+  {
+    name: "user-detail:read",
+    description: "View user detail information",
+  },
+  {
+    name: "user-detail:update",
+    description: "Update user detail information",
+  },
+];
+
+// Define the roles to be inserted
+const ROLES = [
+  {
+    name: "admin",
+    description: "Administrator with full system access",
+  },
+  {
+    name: "master",
+    description: "Master user with elevated privileges",
+  },
+  {
+    name: "connect",
+    description: "Connect user for managing connections and communications",
+  },
+  {
+    name: "tutor",
+    description: "Tutor with basic access to teaching resources",
+  },
+];
+
+// Define role-permission mappings
+const ROLE_PERMISSIONS = {
+  admin: [
+    // Admin has all permissions
+    "user:create",
+    "user:read",
+    "user:list",
+    "user:update",
+    "user:delete",
+    "user:admin-reset-password",
+    "user:status-update",
+    "subject:create",
+    "subject:read",
+    "subject:list",
+    "subject:update",
+    "subject:delete",
+    "subject:assign",
+    "permission:manage",
+    "permission:assign",
+    "user-detail:read",
+    "user-detail:update",
+  ],
+  master: [
+    // Master has most permissions except permission management
+    "user:create",
+    "user:read",
+    "user:list",
+    "user:update",
+    "user:delete",
+    "user:admin-reset-password",
+    "user:status-update",
+    "subject:create",
+    "subject:read",
+    "subject:list",
+    "subject:update",
+    "subject:delete",
+    "subject:assign",
+    "user-detail:read",
+    "user-detail:update",
+  ],
+  connect: [
+    // Connect user has user and subject read/list permissions
+    "user:read",
+    "user:list",
+    "subject:read",
+    "subject:list",
+    "user-detail:read",
+  ],
+  tutor: [
+    // Tutor has limited permissions - mostly read access
+    "subject:read",
+    "subject:list",
+    "user-detail:read",
+  ],
+};
+
+async function seedPermissionsAndRoles() {
+  console.log("🚀 Starting permissions and roles seed script...");
+
+  // Create data source
+  const dataSource = new DataSource(getDatabaseConfig());
+
+  try {
+    // Initialize connection
+    await dataSource.initialize();
+    console.log("✅ Database connection established");
+
+    const queryRunner = dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    // ==================== SEED PERMISSIONS ====================
+    console.log("\n📝 Seeding permissions...");
+    const permissionMap = new Map<string, string>(); // name -> id
+    let permissionsInserted = 0;
+    let permissionsUpdated = 0;
+
+    for (const permission of PERMISSIONS) {
+      try {
+        // Check if permission already exists
+        const existingPermission: any[] = await queryRunner.query(
+          "SELECT id FROM cardinals.permissions WHERE name = $1",
+          [permission.name],
+        );
+
+        if (existingPermission.length > 0) {
+          // Update existing permission
+          await queryRunner.query(
+            `UPDATE cardinals.permissions 
+             SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
+             WHERE name = $1`,
+            [permission.name],
+          );
+          permissionMap.set(permission.name, existingPermission[0].id);
+          permissionsUpdated++;
+          console.log(`  🔄 Updated permission: ${permission.name}`);
+        } else {
+          // Insert new permission
+          const result: any[] = await queryRunner.query(
+            `INSERT INTO cardinals.permissions (id, name, created_at, updated_at, is_deleted) 
+             VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
+             RETURNING id`,
+            [permission.name],
+          );
+          permissionMap.set(permission.name, result[0].id);
+          permissionsInserted++;
+          console.log(`  ➕ Inserted permission: ${permission.name}`);
+        }
+      } catch (error) {
+        console.error(
+          `  ❌ Error processing permission ${permission.name}:`,
+          error,
+        );
+      }
+    }
+
+    // ==================== SEED ROLES ====================
+    console.log("\n📝 Seeding roles...");
+    const roleMap = new Map<string, string>(); // name -> id
+    let rolesInserted = 0;
+    let rolesUpdated = 0;
+
+    for (const role of ROLES) {
+      try {
+        // Check if role already exists
+        const existingRole: any[] = await queryRunner.query(
+          "SELECT id FROM cardinals.roles WHERE name = $1",
+          [role.name],
+        );
+
+        if (existingRole.length > 0) {
+          // Update existing role
+          await queryRunner.query(
+            `UPDATE cardinals.roles 
+             SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
+             WHERE name = $1`,
+            [role.name],
+          );
+          roleMap.set(role.name, existingRole[0].id);
+          rolesUpdated++;
+          console.log(`  🔄 Updated role: ${role.name}`);
+        } else {
+          // Insert new role
+          const result: any[] = await queryRunner.query(
+            `INSERT INTO cardinals.roles (id, name, created_at, updated_at, is_deleted) 
+             VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
+             RETURNING id`,
+            [role.name],
+          );
+          roleMap.set(role.name, result[0].id);
+          rolesInserted++;
+          console.log(`  ➕ Inserted role: ${role.name}`);
+        }
+      } catch (error) {
+        console.error(`  ❌ Error processing role ${role.name}:`, error);
+      }
+    }
+
+    // ==================== SEED ROLE-PERMISSIONS ====================
+    console.log("\n📝 Assigning permissions to roles...");
+    let rolePermissionsAssigned = 0;
+    let rolePermissionsSkipped = 0;
+
+    for (const [roleName, permissionNames] of Object.entries(
+      ROLE_PERMISSIONS,
+    )) {
+      const roleId = roleMap.get(roleName);
+      if (!roleId) {
+        console.log(`  ⚠️  Role not found: ${roleName}`);
+        continue;
+      }
+
+      console.log(`\n  Processing role: ${roleName}`);
+
+      for (const permissionName of permissionNames) {
+        const permissionId = permissionMap.get(permissionName);
+        if (!permissionId) {
+          console.log(
+            `    ⚠️  Permission not found: ${permissionName} for role ${roleName}`,
+          );
+          continue;
+        }
+
+        try {
+          // Check if role-permission mapping already exists
+          const existingMapping: any[] = await queryRunner.query(
+            "SELECT id FROM cardinals.role_permissions WHERE role_id = $1 AND permission_id = $2",
+            [roleId, permissionId],
+          );
+
+          if (existingMapping.length > 0) {
+            rolePermissionsSkipped++;
+          } else {
+            // Insert new role-permission mapping
+            await queryRunner.query(
+              `INSERT INTO cardinals.role_permissions (id, role_id, permission_id, created_at, updated_at) 
+               VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+              [roleId, permissionId],
+            );
+            rolePermissionsAssigned++;
+            console.log(`    ✅ Assigned: ${permissionName}`);
+          }
+        } catch (error) {
+          console.error(
+            `    ❌ Error assigning ${permissionName} to ${roleName}:`,
+            error,
+          );
+        }
+      }
+    }
+
+    console.log("\n📊 SEED SCRIPT RESULTS:");
+    console.log("=====================================================");
+    console.log(`✅ Permissions inserted: ${permissionsInserted}`);
+    console.log(`🔄 Permissions updated: ${permissionsUpdated}`);
+    console.log(`✅ Roles inserted: ${rolesInserted}`);
+    console.log(`🔄 Roles updated: ${rolesUpdated}`);
+    console.log(`✅ Role-permissions assigned: ${rolePermissionsAssigned}`);
+    console.log(`⏭️  Role-permissions skipped: ${rolePermissionsSkipped}`);
+    console.log("=====================================================");
+
+    // Display all roles with their permissions
+    console.log("\n📋 ROLES AND THEIR PERMISSIONS:");
+    console.log("=====================================================");
+
+    for (const roleName of Object.keys(ROLE_PERMISSIONS)) {
+      const roleId = roleMap.get(roleName);
+      if (!roleId) continue;
+
+      const permissions: any[] = await queryRunner.query(
+        `SELECT p.name 
+         FROM cardinals.permissions p
+         JOIN cardinals.role_permissions rp ON p.id = rp.permission_id
+         WHERE rp.role_id = $1
+         ORDER BY p.name`,
+        [roleId],
+      );
+
+      console.log(`\n${roleName.toUpperCase()}:`);
+      permissions.forEach((p) => {
+        console.log(`  - ${p.name}`);
+      });
+    }
+
+    await queryRunner.release();
+    console.log("\n🎉 Permissions and roles seed script completed successfully!");
+  } catch (error) {
+    console.error("❌ Error during seeding:", error);
+    throw error;
+  } finally {
+    // Close connection
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+      console.log("🔌 Database connection closed");
+    }
+  }
+}
+
+// Run the script if called directly
+if (require.main === module) {
+  seedPermissionsAndRoles()
+    .then(() => {
+      console.log("✅ Script execution completed");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("❌ Script execution failed:", error);
+      process.exit(1);
+    });
+}
+
+export { seedPermissionsAndRoles, PERMISSIONS, ROLES, ROLE_PERMISSIONS };
+

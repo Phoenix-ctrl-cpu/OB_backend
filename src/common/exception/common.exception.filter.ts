@@ -3,7 +3,7 @@ import { Response } from "express";
 import { ResponseUtility } from "@utility/response.utility";
 import { CustomException } from "./custom-exception.types";
 /**
- * Exception filter class helps to handle and format exceptions of type CustomException.
+ * Exception filter class that helps to handle and format exceptions of type CustomException.
  */
 @Catch(CustomException)
 export class CommonExceptionValidateFilter

@@ -2,8 +2,8 @@ export const EMPTY_ACCESS_TOKEN_ERROR =
   "Bearer token authorization is required for access";
 export const UNAUTHORIZED_ACCESS_TOKEN_ERROR = "Invalid access token";
 export const BAD_REQUEST_API_SECRET_KEY_ERROR = "Invalid api secret key";
-export const BAD_REQUEST_ERROR = "Bad request.";
-export const INTERNAL_SERVER_ERROR = "Internal server error has occurred";
+export const BAD_REQUEST_ERROR = "Bad request";
+export const INTERNAL_SERVER_ERROR = "An internal server error has occurred";
 export const INVALID_API_KEY = "Invalid API key";
 export const JWT_SECRET_NOT_SET = "JWT_SECRET is not set";
 export const ACCESS_TOKEN_EXPIRE_TIME_NOT_SET =
@@ -30,12 +30,12 @@ export const PASSWORD_RESET_EMAIL_SENT =
   "If an account with that email exists, a password reset link has been sent.";
 export const INVALID_RESET_TOKEN = "Invalid or expired reset token";
 export const RESET_TOKEN_EXPIRED =
-  "Reset token has expired. Please request a new password reset.";
+  "Reset token has expired. Please request a new password reset";
 export const ACCOUNT_DEACTIVATED =
-  "Account is not active. Please contact support.";
-export const USER_DELETED = "User has been deleted. Please contact support.";
+  "Account is not active. Please contact support";
+export const USER_DELETED = "User has been deleted. Please contact support";
 export const PASSWORD_RESET_EMAIL_FAILED =
-  "Failed to send password reset email. Please try again.";
+  "Failed to send password reset email. Please try again";
 export const SENDGRID_API_KEY_REQUIRED = "SendGrid API key is required";
 export const INSUFFICIENT_PERMISSIONS =
   "Insufficient permissions to perform this action";
@@ -62,8 +62,9 @@ export const MISSING_REQUIRED_DATA = "Required information is missing";
 export const INVALID_DATA_FORMAT =
   "The provided data does not meet the required criteria";
 export const DATABASE_CONNECTION_ERROR =
-  "Database connection error. Please try again later";
-export const DATABASE_ERROR = "Database error. Please try again later";
+  "A database connection error occurred. Please try again later";
+export const DATABASE_ERROR =
+  "A database error occurred. Please try again later";
 
 // Permission related messages
 export const ROLE_NOT_FOUND = "Role not found";
@@ -75,3 +76,32 @@ export const PERMISSION_ALREADY_EXISTS =
   "Permission with this resource and action already exists";
 
 export const TOKEN_EXPIRED = "Token expired";
+
+// Subject related messages
+export const SUBJECT_NOT_FOUND = "Subject not found";
+export const SUBJECT_ALREADY_DELETED = "Subject already deleted";
+export const INVALID_ROLE_ASSIGNMENT = "Invalid role assignment";
+export const ROLE_PERMISSION_NOT_FOUND = "Role permission assignment not found";
+
+// Student related messages
+export const STUDENT_NOT_FOUND = "Student not found";
+export const STUDENT_ALREADY_EXISTS = "Student already exists for this user";
+export const STUDENT_ID_ALREADY_EXISTS = "Student email already exists";
+export const STUDENT_CREATED_SUCCESSFULLY = "Student created successfully";
+export const STUDENT_UPDATED_SUCCESSFULLY = "Student updated successfully";
+export const STUDENT_DELETED_SUCCESSFULLY = "Student deleted successfully";
+
+// Assignment related messages
+export const ASSIGNMENT_NOT_FOUND = "Assignment not found";
+
+// Tutor-Subject Assignment related messages
+export const TUTOR_SUBJECT_ASSIGNED_SUCCESSFULLY =
+  "Subject assigned to tutor successfully";
+export const TUTOR_SUBJECT_REMOVED_SUCCESSFULLY =
+  "Subject removed from tutor successfully";
+export const TUTORS_BY_SUBJECT_RETRIEVED_SUCCESSFULLY =
+  "Tutors retrieved successfully";
+export const SUBJECTS_BY_TUTOR_RETRIEVED_SUCCESSFULLY =
+  "Subjects retrieved successfully";
+export const ALL_TUTOR_SUBJECT_ASSIGNMENTS_RETRIEVED_SUCCESSFULLY =
+  "All tutor-subject assignments retrieved successfully";

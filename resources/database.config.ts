@@ -1,10 +1,12 @@
 import { SnakeNamingStrategy } from "typeorm-naming-strategies";
 import { User } from "../src/modules/users/entities/user.entity";
-import { Permission } from "src/modules/permissions/entities/permission.entity";
-import { Role } from "src/modules/permissions/entities/role.entity";
-import { UserRole } from "src/modules/permissions/entities/user-role.entity";
-import { RolePermission } from "src/modules/permissions/entities/role-permission.entity";
-import { UserDetails } from "@userDetailsEntities/user-details.entity";
+import { Permission } from "../src/modules/permissions/entities/permission.entity";
+import { Role } from "../src/modules/permissions/entities/role.entity";
+import { UserRole } from "../src/modules/permissions/entities/user-role.entity";
+import { RolePermission } from "../src/modules/permissions/entities/role-permission.entity";
+import { UserDetails } from "../src/modules/user-details/entities/user-details.entity";
+import { Subject } from "../src/modules/subjects/entities/subject.entity";
+import { TutorSubject } from "../src/modules/subjects/entities/tutor-subject.entity";
 
 /**
  * Shared Database Configuration
@@ -24,7 +26,16 @@ export const getDatabaseConfig = () => ({
   logging: process.env.DB_LOGGING === "true",
 
   logger: "debug" as const,
-  entities: [User, Permission, Role, RolePermission, UserRole, UserDetails],
+  entities: [
+    User,
+    Permission,
+    Role,
+    RolePermission,
+    UserRole,
+    UserDetails,
+    Subject,
+    TutorSubject,
+  ],
   namingStrategy: new SnakeNamingStrategy(),
   // Connection pooling configuration for PostgreSQL
   extra: {
@@ -54,4 +65,6 @@ export const getEntities = () => [
   RolePermission,
   UserRole,
   UserDetails,
+  Subject,
+  TutorSubject,
 ];

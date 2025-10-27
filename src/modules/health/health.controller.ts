@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from "@nestjs/common";
+import { Controller, Get } from "@nestjs/common";
 import {
   HealthCheck,
   HealthCheckService,
@@ -6,23 +6,11 @@ import {
   MemoryHealthIndicator,
   DiskHealthIndicator,
 } from "@nestjs/terminus";
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiSecurity,
-} from "@nestjs/swagger";
-import { SkipThrottle } from "@nestjs/throttler";
-import { RoleGuard } from "@common/guards/role.guard";
-import { PermissionGuard } from "@common/guards/permission.guard";
+import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { BaseController } from "src/common/controller/base.controller";
 
 @ApiTags("Health")
 @Controller("health")
-@SkipThrottle() // Skip rate limiting for health checks
-@ApiSecurity("accessToken")
-@ApiSecurity("apiSecretKey")
-@UseGuards(PermissionGuard, RoleGuard)
 export class HealthController extends BaseController {
   constructor(
     private health: HealthCheckService,

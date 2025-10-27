@@ -29,6 +29,7 @@
       "@templates/*":["src/modules/email/templates/*"],
       "@userDetailsEntities/*":["src/modules/user-details/entities/*"],
       "@utility/*":["src/common/utility/*"],
+      "@subjectEntities/*":["src/modules/subjects/entities/*"],
       "@permissions/*":["src/modules/permissions/*"],
       "@logger/*":["src/common/logger/*"],
       "@message/*":["message/*"],

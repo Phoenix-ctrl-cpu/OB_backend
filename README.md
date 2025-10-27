@@ -1,13 +1,13 @@
 # cardinal-education
 
-# How to setup and run project
+# How to Set Up and Run Project
 
 1. **Install dependencies**
    ```bash
    npm install
    ```
 
-2. **Setup environment file**
+2. **Set up environment file**
    - Decrypt the `.env.enc` file (see ENV file encryption/decryption section below)
    - Or create a `.env` file with required variables
 
@@ -39,12 +39,12 @@ Global rate limiting is enabled to protect the API:
 
 See [Rate Limiting Documentation](docs/RATE_LIMITING.md) for configuration details.
 
-# Install hook commit
-- Install hooks before commit any file on git, Below are steps that we need follow locally for each developer
+# Install Commit Hooks
+- Install hooks before committing any file to git. Below are the steps that need to be followed locally for each developer:
   ```bash
-    * Checkout latest code from develop branch You will find a hooks folder on root
+    * Checkout the latest code from the develop branch. You will find a hooks folder in the root.
 
-    #Execute below commands
+    # Execute the below commands
     `chmod +x hooks/commit-msg`
 
     `chmod +x hooks/setup-hooks.sh`
@@ -52,8 +52,8 @@ See [Rate Limiting Documentation](docs/RATE_LIMITING.md) for configuration detai
     Execute setup-hooks.sh file
     `./setup-hooks.sh`
 
-    After this we will need to follow below pattern for commit message
-    #example
+    After this, we will need to follow the pattern below for commit messages:
+    # Example
        Feature : OCE-1234 : Added new functionality.
        Bug : OCE-56789 : Fixed login issue.
        Hotfix : OCE-10001 : Critical patch for API failure.

@@ -30,6 +30,14 @@ import {
   INVALID_API_KEY,
   JWT_SECRET_NOT_SET,
   ACCESS_TOKEN_EXPIRE_TIME_NOT_SET,
+  SUBJECT_NOT_FOUND,
+  SUBJECT_ALREADY_DELETED,
+  INVALID_ROLE_ASSIGNMENT,
+  ROLE_PERMISSION_NOT_FOUND,
+  STUDENT_NOT_FOUND,
+  STUDENT_ALREADY_EXISTS,
+  STUDENT_ID_ALREADY_EXISTS,
+  ASSIGNMENT_NOT_FOUND,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -193,8 +201,48 @@ export const ErrorCodes = {
     PERMISSION_ALREADY_EXISTS,
   ),
   TOKEN_EXPIRED: new CustomAppError(
-    "CE-2810",
+    "CE-2328",
     HttpStatusCode.UNAUTHORIZED,
     TOKEN_EXPIRED,
+  ),
+  SUBJECT_NOT_FOUND: new CustomAppError(
+    "CE-2329",
+    HttpStatusCode.NOT_FOUND,
+    SUBJECT_NOT_FOUND,
+  ),
+  SUBJECT_ALREADY_DELETED: new CustomAppError(
+    "CE-2330",
+    HttpStatusCode.BAD_REQUEST,
+    SUBJECT_ALREADY_DELETED,
+  ),
+  INVALID_ROLE_ASSIGNMENT: new CustomAppError(
+    "CE-2331",
+    HttpStatusCode.BAD_REQUEST,
+    INVALID_ROLE_ASSIGNMENT,
+  ),
+  ROLE_PERMISSION_NOT_FOUND: new CustomAppError(
+    "CE-2332",
+    HttpStatusCode.NOT_FOUND,
+    ROLE_PERMISSION_NOT_FOUND,
+  ),
+  STUDENT_NOT_FOUND: new CustomAppError(
+    "CE-2333",
+    HttpStatusCode.NOT_FOUND,
+    STUDENT_NOT_FOUND,
+  ),
+  STUDENT_ALREADY_EXISTS: new CustomAppError(
+    "CE-2334",
+    HttpStatusCode.BAD_REQUEST,
+    STUDENT_ALREADY_EXISTS,
+  ),
+  STUDENT_ID_ALREADY_EXISTS: new CustomAppError(
+    "CE-2335",
+    HttpStatusCode.BAD_REQUEST,
+    STUDENT_ID_ALREADY_EXISTS,
+  ),
+  ASSIGNMENT_NOT_FOUND: new CustomAppError(
+    "CE-2336",
+    HttpStatusCode.NOT_FOUND,
+    ASSIGNMENT_NOT_FOUND,
   ),
 };

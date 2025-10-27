@@ -52,6 +52,17 @@ npm run schema:drop
 npm run schema:sync
 ```
 
+### **Database Seeding**
+```bash
+# Seed permissions and roles with mappings (recommended)
+npm run seed:permissions
+
+# Seed only roles (legacy)
+npm run seed:roles
+```
+
+**Note**: See [SEED_README.md](./SEED_README.md) for detailed seeding documentation.
+
 ## 📋 **Migration Workflow**
 
 ### **When Making Database Changes:**
@@ -169,4 +180,4 @@ npm run migration:run  # Recreate schema from migrations
 
 ---
 
-**Remember**: With Database First approach, your database schema is the source of truth. Always use migrations to make changes, never rely on auto-synchronization in production!
+**Remember**: With the Database First approach, your database schema is the source of truth. Always use migrations to make changes; never rely on auto-synchronization in production!

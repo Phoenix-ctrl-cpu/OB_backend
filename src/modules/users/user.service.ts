@@ -339,11 +339,13 @@ export class UserService {
       }
     }
 
-    // Generate NFT JWT token
+    // Generate JWT token
     const payload = {
       sub: updatedUser.id,
       email: updatedUser.email,
       type: updatedUser.type,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
     };
     const accessToken = JwtAuthUtil.generateToken(payload);
 

@@ -7,7 +7,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from "typeorm";
-import { User } from "@userEntities/user.entity";
+import { User } from "../../users/entities/user.entity";
 import { Gender } from "../../../common/enums/user.enums";
 
 @Entity({ name: "user_details" })

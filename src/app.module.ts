@@ -11,6 +11,7 @@ import { DbConfig } from "../resources/db.config";
 import { ApiKeyAuthenticationMiddleware } from "./middleware/apiKeyAuthentication.middleware";
 import { UserModule } from "./modules/users/user.module";
 import { PermissionModule } from "./modules/permissions/permission.module";
+import { SubjectModule } from "./modules/subjects/subject.module";
 import { HealthModule } from "./modules/health/health.module";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 
@@ -20,6 +21,7 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
     UserModule,
     PermissionModule,
     HealthModule,
+    SubjectModule,
     ThrottlerModule.forRoot({
       ttl: 60, // Time window in seconds
       limit: 100, // Maximum number of requests per ttl
