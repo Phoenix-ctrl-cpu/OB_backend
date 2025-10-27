@@ -146,10 +146,10 @@ async function seedPermissionsAndRoles() {
     for (const permission of PERMISSIONS) {
       try {
         // Check if permission already exists
-        const existingPermission: any[] = await queryRunner.query(
-          "SELECT id FROM cardinals.permissions WHERE name = $1",
+        const existingPermission: { id: string }[] = (await queryRunner.query(
+          `SELECT id FROM cardinals.permissions WHERE name = $1`,
           [permission.name],
-        );
+        )) as { id: string }[];
 
         if (existingPermission.length > 0) {
           // Update existing permission
@@ -164,12 +164,12 @@ async function seedPermissionsAndRoles() {
           console.log(`  🔄 Updated permission: ${permission.name}`);
         } else {
           // Insert new permission
-          const result: any[] = await queryRunner.query(
+          const result: { id: string }[] = (await queryRunner.query(
             `INSERT INTO cardinals.permissions (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
              RETURNING id`,
             [permission.name],
-          );
+          )) as { id: string }[];
           permissionMap.set(permission.name, result[0].id);
           permissionsInserted++;
           console.log(`  ➕ Inserted permission: ${permission.name}`);
@@ -191,10 +191,10 @@ async function seedPermissionsAndRoles() {
     for (const role of ROLES) {
       try {
         // Check if role already exists
-        const existingRole: any[] = await queryRunner.query(
+        const existingRole: { id: string }[] = (await queryRunner.query(
           "SELECT id FROM cardinals.roles WHERE name = $1",
           [role.name],
-        );
+        )) as { id: string }[];
 
         if (existingRole.length > 0) {
           // Update existing role
@@ -204,17 +204,17 @@ async function seedPermissionsAndRoles() {
              WHERE name = $1`,
             [role.name],
           );
-          roleMap.set(role.name, existingRole[0].id);
+          roleMap.set(role.name, existingRole[0]?.id || "");
           rolesUpdated++;
           console.log(`  🔄 Updated role: ${role.name}`);
         } else {
           // Insert new role
-          const result: any[] = await queryRunner.query(
+          const result: { id: string }[] = (await queryRunner.query(
             `INSERT INTO cardinals.roles (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
              RETURNING id`,
             [role.name],
-          );
+          )) as { id: string }[];
           roleMap.set(role.name, result[0].id);
           rolesInserted++;
           console.log(`  ➕ Inserted role: ${role.name}`);
@@ -251,10 +251,10 @@ async function seedPermissionsAndRoles() {
 
         try {
           // Check if role-permission mapping already exists
-          const existingMapping: any[] = await queryRunner.query(
+          const existingMapping: { id: string }[] = (await queryRunner.query(
             "SELECT id FROM cardinals.role_permissions WHERE role_id = $1 AND permission_id = $2",
             [roleId, permissionId],
-          );
+          )) as { id: string }[];
 
           if (existingMapping.length > 0) {
             rolePermissionsSkipped++;
@@ -295,23 +295,25 @@ async function seedPermissionsAndRoles() {
       const roleId = roleMap.get(roleName);
       if (!roleId) continue;
 
-      const permissions: any[] = await queryRunner.query(
+      const permissions: { name: string }[] = (await queryRunner.query(
         `SELECT p.name 
          FROM cardinals.permissions p
          JOIN cardinals.role_permissions rp ON p.id = rp.permission_id
          WHERE rp.role_id = $1
          ORDER BY p.name`,
         [roleId],
-      );
+      )) as { name: string }[];
 
       console.log(`\n${roleName.toUpperCase()}:`);
       permissions.forEach((p) => {
-        console.log(`  - ${p.name}`);
+        console.log(`  - ${p?.name}`);
       });
     }
 
     await queryRunner.release();
-    console.log("\n🎉 Permissions and roles seed script completed successfully!");
+    console.log(
+      "\n🎉 Permissions and roles seed script completed successfully!",
+    );
   } catch (error) {
     console.error("❌ Error during seeding:", error);
     throw error;
@@ -338,4 +340,3 @@ if (require.main === module) {
 }
 
 export { seedPermissionsAndRoles, PERMISSIONS, ROLES, ROLE_PERMISSIONS };
-

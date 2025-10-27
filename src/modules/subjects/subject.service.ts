@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { CustomExceptionSource } from "../../common/exception/custom-exception.types";
-import { CustomLogger } from "../../common/logger/custom-logger";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
+import { CustomLogger } from "@logger/custom-logger";
 import { SubjectRepository } from "./repositories/subject.repository";
 import { TutorSubjectRepository } from "./repositories/tutor-subject.repository";
 import { UserRepository } from "../users/repositories/user.repository";

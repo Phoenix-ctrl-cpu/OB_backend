@@ -3,9 +3,9 @@ import { TypeOrmModule, TypeOrmModuleOptions } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
 import { addTransactionalDataSource } from "typeorm-transactional";
 import { getDatabaseConfig, getEntities } from "./database.config";
-import { ErrorCodes } from "../src/common/exception/error-codes";
-import { AppException } from "../src/common/exception/app.exception";
-import { CustomExceptionSource } from "../src/common/exception/custom-exception.types";
+import { ErrorCodes } from "@exception/error-codes";
+import { AppException } from "@exception/app.exception";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
 
 @Module({
   imports: [
