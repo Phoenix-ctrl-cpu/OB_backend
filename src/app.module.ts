@@ -12,6 +12,8 @@ import { ApiKeyAuthenticationMiddleware } from "./middleware/apiKeyAuthenticatio
 import { UserModule } from "./modules/users/user.module";
 import { PermissionModule } from "./modules/permissions/permission.module";
 import { SubjectModule } from "./modules/subjects/subject.module";
+import { IssueModule } from "./modules/issues/issue.module";
+import { CategoryModule } from "./modules/categories/category.module";
 import { HealthModule } from "./modules/health/health.module";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 
@@ -20,6 +22,9 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
     DbConfig,
     UserModule,
     PermissionModule,
+    SubjectModule,
+    IssueModule,
+    CategoryModule,
     HealthModule,
     SubjectModule,
     ThrottlerModule.forRoot({
@@ -48,6 +53,8 @@ export class AppModule implements NestModule {
       .exclude(
         { path: "user/login", method: RequestMethod.POST }, // User Login
         { path: "user/logout", method: RequestMethod.POST }, // User Logout
+        { path: "user/forgot-password", method: RequestMethod.POST }, // User Forgot Password
+        { path: "user/update-password", method: RequestMethod.POST }, // User Update Password
       )
       .forRoutes("*");
   }

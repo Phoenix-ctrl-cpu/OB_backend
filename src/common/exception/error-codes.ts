@@ -38,6 +38,10 @@ import {
   STUDENT_ALREADY_EXISTS,
   STUDENT_ID_ALREADY_EXISTS,
   ASSIGNMENT_NOT_FOUND,
+  ISSUE_NOT_FOUND,
+  ISSUE_ALREADY_ASSIGNED,
+  ISSUE_NOT_ASSIGNED,
+  CATEGORY_NOT_FOUND,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -244,5 +248,27 @@ export const ErrorCodes = {
     "CE-2336",
     HttpStatusCode.NOT_FOUND,
     ASSIGNMENT_NOT_FOUND,
+  ),
+  // Issue related error codes
+  ISSUE_NOT_FOUND: new CustomAppError(
+    "CE-2337",
+    HttpStatusCode.NOT_FOUND,
+    ISSUE_NOT_FOUND,
+  ),
+  ISSUE_ALREADY_ASSIGNED: new CustomAppError(
+    "CE-2338",
+    HttpStatusCode.BAD_REQUEST,
+    ISSUE_ALREADY_ASSIGNED,
+  ),
+  ISSUE_NOT_ASSIGNED: new CustomAppError(
+    "CE-2339",
+    HttpStatusCode.BAD_REQUEST,
+    ISSUE_NOT_ASSIGNED,
+  ),
+  // Category related error codes
+  CATEGORY_NOT_FOUND: new CustomAppError(
+    "CE-2340",
+    HttpStatusCode.NOT_FOUND,
+    CATEGORY_NOT_FOUND,
   ),
 };

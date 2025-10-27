@@ -28,6 +28,7 @@
     "schema:drop": "npm run typeorm schema:drop",
     "schema:sync": "npm run typeorm schema:sync",
     "seed:roles": "npx ts-node src/database/seed-roles.ts",
+    "seed:categories": "npx ts-node src/database/seed-categories.ts",
     "seed:permissions": "npx ts-node src/database/seed-permissions-roles.ts",
     "login": "aws codeartifact login --tool npm --repository node --domain demo --region us-east-1",
     "prepare": "[ -d server/.husky ] && (cd .. && husky install server/.husky && chmod ug+x server/.husky/*) || true",

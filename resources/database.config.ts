@@ -7,6 +7,8 @@ import { RolePermission } from "../src/modules/permissions/entities/role-permiss
 import { UserDetails } from "../src/modules/user-details/entities/user-details.entity";
 import { Subject } from "../src/modules/subjects/entities/subject.entity";
 import { TutorSubject } from "../src/modules/subjects/entities/tutor-subject.entity";
+import { Category } from "../src/modules/categories/entities/category.entity";
+import { Issue } from "../src/modules/issues/entities/issue.entity";
 
 /**
  * Shared Database Configuration
@@ -35,6 +37,8 @@ export const getDatabaseConfig = () => ({
     UserDetails,
     Subject,
     TutorSubject,
+    Category,
+    Issue,
   ],
   namingStrategy: new SnakeNamingStrategy(),
   // Connection pooling configuration for PostgreSQL
@@ -67,4 +71,6 @@ export const getEntities = () => [
   UserDetails,
   Subject,
   TutorSubject,
+  Category,
+  Issue,
 ];

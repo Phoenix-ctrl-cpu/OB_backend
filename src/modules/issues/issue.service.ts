@@ -1,0 +1,356 @@
+import { Injectable } from "@nestjs/common";
+import { CustomLogger } from "@logger/custom-logger";
+import { IssueRepository } from "./repositories/issue.repository";
+import { Issue } from "./entities/issue.entity";
+import { ErrorCodes } from "@exception/error-codes";
+import { AppException } from "@exception/app.exception";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
+import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
+import { JwtUser } from "src/common/types/jwt-user.type";
+import { IssueResponseDto, mapIssueToResponseDto } from "./dto/issue.dto";
+import { PaginationConfig } from "src/common/config/pagination.config";
+import { PaginatedResponseDto } from "src/common/dto/pagination.dto";
+import { CategoryService } from "../categories/category.service";
+
+@Injectable()
+export class IssueService {
+  private readonly logger = CustomLogger.create(IssueService.name);
+  constructor(
+    private readonly issueRepository: IssueRepository,
+    private readonly categoryService: CategoryService,
+    private readonly databaseErrorHandler: DatabaseErrorHandlerService,
+  ) {}
+
+  async createIssue(
+    data: Partial<Issue>,
+    currentUser: JwtUser,
+  ): Promise<Issue> {
+    this.logger.enter("createIssue");
+    this.logger.debug(
+      `Creating issue with data: ${JSON.stringify({
+        title: data.title,
+        description: data.description,
+        categoryId: data.categoryId,
+        createdBy: currentUser.sub,
+      })}`,
+    );
+
+    try {
+      // Validate that the category exists
+      this.logger.debug(`Validating category with ID: ${data.categoryId}`);
+      const category = await this.categoryService.getCategoryById(
+        data.categoryId,
+      );
+      if (!category) {
+        this.logger.warn(`Category not found with ID: ${data.categoryId}`);
+        throw new AppException(
+          ErrorCodes.CATEGORY_NOT_FOUND as AppException,
+          new CustomExceptionSource(this.constructor.name, "createIssue"),
+        );
+      }
+      this.logger.debug(`Category validated: ${category.name}`);
+
+      data.createdBy = currentUser.sub;
+      this.logger.debug("Calling repository to create issue");
+      const newIssue = await this.issueRepository.createIssue(data);
+      this.logger.debug(`Issue created successfully with ID: ${newIssue.id}`);
+      this.logger.exit("createIssue");
+      return newIssue;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error creating issue: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("createIssue");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "createIssue",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllIssues(): Promise<Issue[]> {
+    this.logger.enter("getAllIssues");
+    this.logger.debug("Fetching all issues from repository");
+    try {
+      const issues = await this.issueRepository.findAll();
+      this.logger.debug(`Retrieved ${issues.length} issues from repository`);
+      this.logger.exit("getAllIssues");
+      return issues;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting all issues: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllIssues");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllIssues",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllIssuesPaginated(
+    page: number = PaginationConfig.DEFAULT_PAGE,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
+    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
+    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
+    searchParam?: string,
+  ): Promise<PaginatedResponseDto<IssueResponseDto>> {
+    this.logger.enter("getAllIssuesPaginated");
+    this.logger.debug(
+      `Fetching paginated issues with params: ${JSON.stringify({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+      })}`,
+    );
+
+    try {
+      this.logger.debug("Calling repository findAndCountPaginated method");
+      const [issues, total] = await this.issueRepository.findAndCountPaginated(
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam,
+      );
+
+      this.logger.debug(
+        `Repository returned ${issues.length} issues out of ${total} total`,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Calculated pagination metadata: ${JSON.stringify({
+          totalPages,
+          hasNext,
+          hasPrev,
+          currentPage: page,
+        })}`,
+      );
+
+      this.logger.debug("Mapping issues to response DTOs");
+      const result = {
+        data: issues.map((issue: Issue) => mapIssueToResponseDto(issue)),
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      };
+
+      this.logger.debug(
+        `Returning ${result.data.length} issues for page ${page}`,
+      );
+      this.logger.exit("getAllIssuesPaginated");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting paginated issues: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllIssuesPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllIssuesPaginated",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getIssueById(id: string): Promise<Issue | null> {
+    this.logger.enter("getIssueById");
+    this.logger.debug(`Fetching issue with ID: ${id}`);
+    try {
+      this.logger.debug("Calling repository to find issue by ID");
+      const issue = await this.issueRepository.findById(id);
+      if (!issue) {
+        this.logger.warn(`Issue not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "getIssueById"),
+        );
+      }
+      this.logger.debug(`Issue found: ${issue.title} (ID: ${issue.id})`);
+      this.logger.exit("getIssueById");
+      return issue;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting issue by id: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getIssueById");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getIssueById",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateIssue(
+    id: string,
+    data: Partial<Issue>,
+    currentUser: JwtUser,
+  ): Promise<Issue | null> {
+    this.logger.enter("updateIssue");
+    this.logger.debug(
+      `Updating issue with ID: ${id} by user: ${currentUser.email} (${currentUser.type})`,
+    );
+    this.logger.debug(
+      `Update data: ${JSON.stringify({
+        title: data.title,
+        description: data.description,
+        categoryId: data.categoryId,
+      })}`,
+    );
+
+    try {
+      this.logger.debug("Checking if issue exists");
+      const existingIssue = await this.issueRepository.findById(id);
+      if (!existingIssue) {
+        this.logger.warn(`Issue not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "updateIssue"),
+        );
+      }
+      this.logger.debug(
+        `Issue found: ${existingIssue.title} (created by: ${existingIssue.createdBy})`,
+      );
+
+      // Validate category if provided
+      if (data.categoryId) {
+        this.logger.debug(`Validating category with ID: ${data.categoryId}`);
+        const category = await this.categoryService.getCategoryById(
+          data.categoryId,
+        );
+        if (!category) {
+          this.logger.warn(`Category not found with ID: ${data.categoryId}`);
+          throw new AppException(
+            ErrorCodes.CATEGORY_NOT_FOUND as AppException,
+            new CustomExceptionSource(this.constructor.name, "updateIssue"),
+          );
+        }
+        this.logger.debug(`Category validated: ${category.name}`);
+      }
+
+      this.logger.debug("Checking user permissions for update");
+      if (
+        currentUser.type === "admin" ||
+        currentUser.sub === existingIssue.createdBy
+      ) {
+        this.logger.debug("User has permission to update issue");
+        data.updatedBy = currentUser.sub;
+        this.logger.debug("Calling repository to update issue");
+        const updatedIssue = await this.issueRepository.updateIssue(id, data);
+        this.logger.debug(`Issue updated successfully: ${updatedIssue.title}`);
+        this.logger.exit("updateIssue");
+        return updatedIssue;
+      } else {
+        this.logger.warn(
+          `User ${currentUser.email} lacks permission to update issue ${id}`,
+        );
+        throw new AppException(
+          ErrorCodes.INSUFFICIENT_PERMISSIONS,
+          new CustomExceptionSource(this.constructor.name, "updateIssue"),
+        );
+      }
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating issue: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateIssue");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateIssue",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async deleteIssue(id: string, currentUser: JwtUser): Promise<void> {
+    this.logger.enter("deleteIssue");
+    this.logger.debug(
+      `Deleting issue with ID: ${id} by user: ${currentUser.email} (${currentUser.type})`,
+    );
+
+    try {
+      this.logger.debug("Checking if issue exists");
+      const existingIssue = await this.issueRepository.findById(id);
+      if (!existingIssue) {
+        this.logger.warn(`Issue not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "deleteIssue"),
+        );
+      }
+      this.logger.debug(
+        `Issue found: ${existingIssue.title} (created by: ${existingIssue.createdBy})`,
+      );
+
+      this.logger.debug("Calling repository to soft delete issue");
+      await this.issueRepository.softDeleteIssue(id, currentUser.sub);
+      this.logger.debug(
+        `Issue soft deleted successfully: ${existingIssue.title}`,
+      );
+      this.logger.exit("deleteIssue");
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error deleting issue: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("deleteIssue");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "deleteIssue",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getIssuesByCategory(categoryId: string): Promise<Issue[]> {
+    this.logger.enter("getIssuesByCategory");
+    this.logger.debug(`Fetching issues for category ID: ${categoryId}`);
+    try {
+      // Validate that the category exists
+      const category = await this.categoryService.getCategoryById(categoryId);
+      if (!category) {
+        this.logger.warn(`Category not found with ID: ${categoryId}`);
+        throw new AppException(
+          ErrorCodes.CATEGORY_NOT_FOUND as AppException,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "getIssuesByCategory",
+          ),
+        );
+      }
+
+      const issues = await this.issueRepository.findByCategory(categoryId);
+      this.logger.debug(`Found ${issues.length} issues in category`);
+      this.logger.exit("getIssuesByCategory");
+      return issues;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting issues by category: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getIssuesByCategory");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getIssuesByCategory",
+        this.constructor.name,
+      );
+    }
+  }
+}

@@ -55,6 +55,22 @@ export const INVALID_DATE_OF_BIRTH = "Date of birth cannot be in the future";
 export const INVALID_HOURLY_RATE = "Hourly rate cannot be negative";
 
 // Issue related messages
+export const ISSUE_NOT_FOUND = "Issue not found";
+export const ISSUE_CREATED_SUCCESSFULLY = "Issue created successfully";
+export const ISSUE_UPDATED_SUCCESSFULLY = "Issue updated successfully";
+export const ISSUE_DELETED_SUCCESSFULLY = "Issue deleted successfully";
+export const ISSUE_ALREADY_ASSIGNED =
+  "Issue is already assigned to this student";
+export const ISSUE_NOT_ASSIGNED = "Issue is not assigned to this student";
+export const ISSUE_ASSIGNED_SUCCESSFULLY =
+  "Issue assigned to student successfully";
+export const ISSUE_REMOVED_SUCCESSFULLY =
+  "Issue removed from student successfully";
+
+// Category related messages
+export const CATEGORY_NOT_FOUND = "Category not found";
+export const CATEGORY_CREATED_SUCCESSFULLY = "Category created successfully";
+export const CATEGORY_ALREADY_EXISTS = "Category with this name already exists";
 export const RELATED_DATA_CONSTRAINT =
   "The operation cannot be completed due to related data constraints";
 export const DUPLICATE_ENTRY = "A record with this information already exists";
