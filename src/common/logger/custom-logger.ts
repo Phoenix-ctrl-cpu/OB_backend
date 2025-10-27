@@ -1,0 +1,255 @@
+/**
+ * Custom logger implementation to replace NRF library Logger
+ * Now integrates with log-config.yaml
+ */
+import * as fs from "fs";
+import * as path from "path";
+import * as yaml from "yaml";
+import { LoggerConfig } from "../types/logger.type";
+
+export class CustomLogger {
+  private context: string;
+  private config: LoggerConfig;
+
+  constructor(context: string) {
+    this.context = context;
+    this.config = this.loadLogConfig();
+  }
+
+  private loadLogConfig(): LoggerConfig {
+    try {
+      const configPath = path.join(
+        process.cwd(),
+        "resources",
+        "log-config.yaml",
+      );
+      const configFile = fs.readFileSync(configPath, "utf8");
+      return yaml.parse(configFile) as LoggerConfig;
+    } catch (error) {
+      console.warn(
+        "Failed to load log-config.yaml, using default configuration",
+      );
+      return this.getDefaultConfig();
+    }
+  }
+
+  private getDefaultConfig(): LoggerConfig {
+    return {
+      logger: {
+        handler: {
+          console: {
+            level: "debug",
+            format: "YYYY-MM-DD HH:mm:ss",
+            colorize: { all: true, colors: {} },
+          },
+          file: [
+            {
+              level: "debug",
+              dirname: "logs",
+              filename: "cardinal-education",
+              extension: ".log",
+              zippedArchive: true,
+              maxSize: "20m",
+            },
+          ],
+          formatter:
+            'info.label +" - "+ info.timestamp +" [" + info.level + "] ["+ ((info.context) ? info.context : "None") + "] ["+((info.stack) ? info.stack : "None")+"] "+ info.message ',
+        },
+      },
+    };
+  }
+
+  private formatTimestamp(): string {
+    const now = new Date();
+    const format = this.config.logger?.handler?.console?.format;
+
+    return format
+      .replace("YYYY", now.getFullYear().toString())
+      .replace("MM", (now.getMonth() + 1).toString().padStart(2, "0"))
+      .replace("DD", now.getDate().toString().padStart(2, "0"))
+      .replace("HH", now.getHours().toString().padStart(2, "0"))
+      .replace("mm", now.getMinutes().toString().padStart(2, "0"))
+      .replace("ss", now.getSeconds().toString().padStart(2, "0"));
+  }
+
+  private getColorCode(level: string): string {
+    const colors: { [key: string]: string } =
+      this.config.logger?.handler?.console?.colorize?.colors || {};
+    const colorMap: { [key: string]: string } = {
+      yellow: "\x1b[33m",
+      green: "\x1b[32m",
+      "bold red": "\x1b[1m\x1b[31m",
+      "bold inverse red": "\x1b[1m\x1b[7m\x1b[31m",
+      cyan: "\x1b[36m",
+      reset: "\x1b[0m",
+    };
+
+    return (
+      colorMap[colors[level as keyof typeof colors] || "reset"] ||
+      colorMap["reset"]
+    );
+  }
+
+  private shouldLog(level: string): boolean {
+    const configLevel = this.config.logger?.handler?.console?.level || "debug";
+    const levels = ["error", "warn", "info", "debug", "verbose"];
+    const configIndex = levels.indexOf(configLevel);
+    const messageIndex = levels.indexOf(level);
+
+    return messageIndex <= configIndex;
+  }
+
+  private logToFile(level: string, message: string): void {
+    const fileConfig = this.config.logger?.handler?.file?.[0];
+    if (!fileConfig) return;
+
+    try {
+      // Ensure logs directory exists
+      const logDir = path.join(process.cwd(), fileConfig.dirname);
+      if (!fs.existsSync(logDir)) {
+        fs.mkdirSync(logDir, { recursive: true });
+      }
+
+      // Use the same formatter but without colors for file logging
+      const logMessage = this.formatMessage(level, message, false) + "\n";
+
+      // Create filename with date
+      const today = new Date().toISOString().split("T")[0];
+      const filename = `${fileConfig.filename}-${today}${fileConfig.extension}`;
+      const filepath = path.join(logDir, filename);
+
+      fs.appendFileSync(filepath, logMessage);
+    } catch (error) {
+      console.error("Failed to write to log file:", error);
+    }
+  }
+
+  private formatMessage(
+    level: string,
+    message: string,
+    useColors: boolean = true,
+  ): string {
+    const timestamp = this.formatTimestamp();
+    const colorCode = useColors ? this.getColorCode(level) : "";
+    const resetCode = useColors ? "\x1b[0m" : "";
+
+    // Get the formatter from config or use default
+    const formatter = this.config.logger?.handler?.formatter;
+
+    // Create info object similar to winston format
+    const info = {
+      label: "cardinal-education",
+      timestamp: timestamp,
+      level: useColors
+        ? `${colorCode}${level.toUpperCase()}${resetCode}`
+        : level.toUpperCase(),
+      context: this.context,
+      message: message,
+      stack: null, // Can be enhanced later for error stack traces
+    };
+
+    // Apply the formatter
+    try {
+      // Parse the formatter string and replace variables
+      const formattedMessage = formatter
+        .replace(/info\.label/g, info.label)
+        .replace(/info\.timestamp/g, info.timestamp)
+        .replace(/info\.level/g, info.level)
+        .replace(/info\.message/g, info.message)
+        // Handle ternary operators for context
+        .replace(
+          /\(\(info\.context\)\s*\?\s*info\.context\s*:\s*"None"\)/g,
+          info.context || "None",
+        )
+        // Handle ternary operators for stack
+        .replace(
+          /\(\(info\.stack\)\s*\?\s*info\.stack\s*:\s*"None"\)/g,
+          (info.stack as string) || "None",
+        )
+        // Clean up the string concatenation syntax
+        .replace(/\s*\+\s*"/g, " ")
+        .replace(/"\s*\+\s*/g, " ")
+        .replace(/\s*\+\s*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      return formattedMessage;
+    } catch (error) {
+      // Fallback to default format if formatter fails
+      return `${colorCode}${timestamp} [${level.toUpperCase()}] [${this.context}] ${message}${resetCode}`;
+    }
+  }
+
+  private logMessage(
+    level: string,
+    message: string,
+    useColors: boolean = true,
+  ): void {
+    if (!this.shouldLog(level)) return;
+
+    const logMessage = this.formatMessage(level, message, useColors);
+
+    // Console logging
+    switch (level) {
+      case "error":
+        console.error(logMessage);
+        break;
+      case "warn":
+        console.warn(logMessage);
+        break;
+      case "info":
+        console.info(logMessage);
+        break;
+      case "debug":
+        console.debug(logMessage);
+        break;
+      default:
+        console.log(logMessage);
+    }
+
+    // File logging
+    this.logToFile(level, message);
+  }
+
+  enter(methodName: string): void {
+    this.logMessage("info", `[ENTER] ${methodName}`);
+  }
+
+  exit(methodName: string): void {
+    this.logMessage("info", `[EXIT] ${methodName}`);
+  }
+
+  debug(message: string): void {
+    this.logMessage("debug", message);
+  }
+
+  info(message: string): void {
+    this.logMessage("info", message);
+  }
+
+  warn(message: string): void {
+    this.logMessage("warn", message);
+  }
+
+  error(messageOrError: string | unknown, error?: unknown): void {
+    if (typeof messageOrError === "string" && error !== undefined) {
+      this.logMessage("error", `${messageOrError}`, false);
+      console.error("Error details:", error);
+    } else {
+      this.logMessage("error", "Error occurred", false);
+      console.error("Error details:", messageOrError);
+    }
+  }
+
+  log(message: string): void {
+    this.logMessage("info", `[LOG] ${message}`);
+  }
+
+  verbose(message: string): void {
+    this.logMessage("verbose", message);
+  }
+
+  static create(context: string): CustomLogger {
+    return new CustomLogger(context);
+  }
+}

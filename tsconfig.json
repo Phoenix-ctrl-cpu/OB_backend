@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "es2017",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false,
+    "exactOptionalPropertyTypes": false,
+    "esModuleInterop": true,
+    "paths": {
+      "@exception/*":["src/common/exception/*"],
+      "@userEntities/*":["src/modules/users/entities/*"],
+      "@userDtos/*":["src/modules/users/dto/*"],
+      "@common/guards/*":["src/common/guards/*"],
+      "@common/services/*":["src/common/services/*"],
+      "@common/decorators/*":["src/common/decorators/*"],
+      "@templates/*":["src/modules/email/templates/*"],
+      "@userDetailsEntities/*":["src/modules/user-details/entities/*"],
+      "@utility/*":["src/common/utility/*"],
+      "@permissions/*":["src/modules/permissions/*"],
+      "@logger/*":["src/common/logger/*"],
+      "@message/*":["message/*"],
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/test.ts",
+    "src/**/*.spec.ts"
+  ]
+}

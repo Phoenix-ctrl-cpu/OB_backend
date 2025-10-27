@@ -1,0 +1,27 @@
+logger:
+  handler:
+    console:
+        level: 'debug'
+        format: 'YYYY-MM-DD HH:mm:ss'
+        colorize:
+          all: true
+          colors: 
+            info: 'yellow'
+            debug: 'green'
+            error: 'bold red'
+            warn: 'bold inverse red'
+            verbose: 'cyan'
+            
+    
+    file:
+      -
+        level: 'debug'
+        dirname: 'logs'
+        filename: 'cardinal-education'
+        extension: '.log'
+        #datePattern: 'YYYY-MM-DD-HH'
+        zippedArchive: true
+        maxSize: '20m'
+        #maxFiles: '14d'
+
+    formatter: 'JSON.stringify({ "timestamp": info.timestamp, "level": info.level.replace(/\u001b\[[0-9;]*m/g, ""), "severity": info.level.replace(/\u001b\[[0-9;]*m/g, "").toUpperCase(), "message": "[" + info.level.replace(/\u001b\[[0-9;]*m/g, "") + "] ["+ ((info.context) ? info.context : "None") + "] ", "stack": (info.stack) ? info.stack : "None", "context": info.context || "None", "service": "cardinal-education", "build_version": info.label })'

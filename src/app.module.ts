@@ -1,0 +1,52 @@
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from "@nestjs/common";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { CommonExceptionValidateFilter } from "./common/exception/common.exception.filter";
+import { JwtAuthenticationMiddleware } from "./middleware/jwtAuthentication.middleware";
+import { DbConfig } from "../resources/db.config";
+import { ApiKeyAuthenticationMiddleware } from "./middleware/apiKeyAuthentication.middleware";
+import { UserModule } from "./modules/users/user.module";
+import { PermissionModule } from "./modules/permissions/permission.module";
+import { HealthModule } from "./modules/health/health.module";
+import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
+
+@Module({
+  imports: [
+    DbConfig,
+    UserModule,
+    PermissionModule,
+    HealthModule,
+    ThrottlerModule.forRoot({
+      ttl: 60, // Time window in seconds
+      limit: 100, // Maximum number of requests per ttl
+    }),
+  ],
+  controllers: [],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: CommonExceptionValidateFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
+})
+export class AppModule implements NestModule {
+  constructor() {}
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(ApiKeyAuthenticationMiddleware).forRoutes("*");
+    consumer
+      .apply(JwtAuthenticationMiddleware)
+      .exclude(
+        { path: "user/login", method: RequestMethod.POST }, // User Login
+        { path: "user/logout", method: RequestMethod.POST }, // User Logout
+      )
+      .forRoutes("*");
+  }
+}

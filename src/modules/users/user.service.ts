@@ -1,0 +1,1110 @@
+import { Injectable } from "@nestjs/common";
+import { CustomLogger } from "@logger/custom-logger";
+import { UserRepository } from "./repositories/user.repository";
+import * as bcryptLib from "bcrypt";
+import { JwtAuthUtil } from "../../common/auth/jwt-auth.util";
+
+// Type definitions for bcrypt until @types/bcrypt is installed
+interface BcryptModule {
+  hash(data: string, saltOrRounds: string | number): Promise<string>;
+  compare(data: string, encrypted: string): Promise<boolean>;
+}
+
+// Type-safe bcrypt wrapper
+const bcrypt = bcryptLib as BcryptModule;
+import { EmailService } from "../email/email.service";
+import * as crypto from "crypto";
+import { AppConfig } from "../../app.config";
+import { UserType, UserStatus } from "../../common/enums/user.enums";
+import {
+  PASSWORD_RESET_SUCCESSFULLY,
+  PASSWORD_UPDATED_SUCCESSFULLY,
+  PASSWORD_RESET_EMAIL_SENT,
+  USER_ACTIVATED_SUCCESSFULLY,
+  USER_DEACTIVATED_SUCCESSFULLY,
+  WELCOME_EMAIL_SENT,
+  WELCOME_EMAIL_FAILED,
+} from "@message/error.messages";
+import { ErrorCodes } from "@exception/error-codes";
+import { AppException } from "@exception/app.exception";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
+import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
+import { UserDetailsService } from "../user-details/user-details.service";
+import {
+  CreateUserWithDetailsDto,
+  mapUserToResponseDto,
+  mapPaginatedUsersToResponseDto,
+  UpdateUserWithDetailsDto,
+  UserResponseDto,
+} from "./dto/user.dto";
+import { JwtUser } from "src/common/types/jwt-user.type";
+
+import { User } from "@userEntities/user.entity";
+import { UserDetails } from "@userDetailsEntities/user-details.entity";
+import { CreateUserDetailsDto } from "../user-details/dto/user-details.dto";
+import { PermissionService } from "../permissions/services/permission.service";
+import { RoleResponseDto } from "../permissions/dto";
+import { PaginationConfig } from "src/common/config/pagination.config";
+
+@Injectable()
+export class UserService {
+  private readonly logger = CustomLogger.create(UserService.name);
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly emailService: EmailService,
+    private readonly databaseErrorHandler: DatabaseErrorHandlerService,
+    private readonly userDetailsService: UserDetailsService,
+    private readonly permissionService: PermissionService,
+  ) {}
+
+  async createUser(data: Partial<User>): Promise<User> {
+    this.logger.enter("createUser");
+
+    try {
+      // Hash password before saving
+      if (data.password) {
+        data.password = await bcrypt.hash(data.password, 10);
+      }
+
+      // Set default values for new fields
+      if (!data.type) {
+        data.type = UserType.TUTOR;
+      }
+      if (!data.status) {
+        data.status = UserStatus.ACTIVE;
+      }
+      if (!data.signInCount) {
+        data.signInCount = 0;
+      }
+      if (!data.isDeleted) {
+        data.isDeleted = false;
+      }
+
+      const newUser = await this.userRepository.createUser(data);
+
+      // Send welcome email
+      try {
+        await this.emailService.sendWelcomeEmail({
+          firstName: newUser.firstName,
+          email: newUser.email,
+        });
+        this.logger.debug(`${WELCOME_EMAIL_SENT} to ${newUser.email}`);
+      } catch (emailError: unknown) {
+        this.logger.error(
+          `${WELCOME_EMAIL_FAILED}: ${(emailError as Error).message}`,
+          emailError,
+        );
+        // Don't fail user creation if email fails
+      }
+
+      this.logger.exit("createUser");
+      return newUser;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error creating user: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("createUser");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "createUser",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    this.logger.enter("getAllUsers");
+    try {
+      const users = await this.userRepository.findAll();
+      this.logger.exit("getAllUsers");
+      return users;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting all users: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllUsers");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllUsers",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllUsersPaginated(
+    page: number = PaginationConfig.DEFAULT_PAGE,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
+    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
+    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
+    searchParam?: string,
+    type?: UserType,
+    status?: UserStatus,
+    createdFrom?: string,
+    createdTo?: string,
+  ): Promise<{
+    data: UserResponseDto[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  }> {
+    this.logger.enter("getAllUsersPaginated");
+    this.logger.debug(
+      `Fetching paginated users with params: ${JSON.stringify({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+        type: type || "none",
+        status: status || "none",
+        createdFrom: createdFrom || "none",
+        createdTo: createdTo || "none",
+      })}`,
+    );
+
+    try {
+      this.logger.debug("Calling repository findAndCountPaginated method");
+      const [users, total] = await this.userRepository.findAndCountPaginated(
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam,
+        type,
+        status,
+        createdFrom,
+        createdTo,
+      );
+
+      this.logger.debug(
+        `Repository returned ${users.length} users out of ${total} total`,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Calculated pagination metadata: ${JSON.stringify({
+          totalPages,
+          hasNext,
+          hasPrev,
+          currentPage: page,
+        })}`,
+      );
+
+      this.logger.debug("Mapping users to response DTOs");
+      const result = mapPaginatedUsersToResponseDto({
+        data: users,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      });
+
+      this.logger.debug(
+        `Returning ${result.data.length} users for page ${page}`,
+      );
+      this.logger.exit("getAllUsersPaginated");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting paginated users: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllUsersPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllUsersPaginated",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getUserById(id: string): Promise<User | null> {
+    this.logger.enter("getUserById");
+    try {
+      const user = await this.userRepository.findById(id);
+      this.logger.exit("getUserById");
+      return user;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting user by id: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getUserById");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getUserById",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User | null> {
+    if (data.password) {
+      data.password = await bcrypt.hash(data.password, 10);
+    }
+    this.logger.enter("updateUser");
+    try {
+      const user = await this.userRepository.updateUser(id, data);
+      this.logger.exit("updateUser");
+      return user;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating user: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateUser");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateUser",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    this.logger.enter("deleteUser");
+    try {
+      // throw error;
+      await this.userRepository.deleteUser(id);
+      this.logger.exit("deleteUser");
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error deleting user: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("deleteUser");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "deleteUser",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async login(
+    usernameOrEmail: string,
+    password: string,
+    ipAddress?: string,
+  ): Promise<{ accessToken: string; user: UserResponseDto } | null> {
+    const user = await this.userRepository.findByEmail(usernameOrEmail);
+    if (!user) {
+      throw new AppException(
+        ErrorCodes.USER_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, "login"),
+      );
+    }
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      throw new AppException(
+        ErrorCodes.INVALID_CREDENTIALS,
+        new CustomExceptionSource(this.constructor.name, "login"),
+      );
+    }
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new AppException(
+        ErrorCodes.ACCOUNT_DEACTIVATED,
+        new CustomExceptionSource(this.constructor.name, "login"),
+      );
+    }
+
+    if (user.isDeleted) {
+      throw new AppException(
+        ErrorCodes.USER_DELETED,
+        new CustomExceptionSource(this.constructor.name, "login"),
+      );
+    }
+
+    // Track login if IP address is provided and get updated user data
+    let updatedUser = user;
+    if (ipAddress) {
+      updatedUser = await this.userRepository.trackUserLogin(
+        user.id,
+        ipAddress,
+      );
+      if (!updatedUser) {
+        throw new AppException(
+          ErrorCodes.INTERNAL_SERVER_ERROR,
+          new CustomExceptionSource(this.constructor.name, "login"),
+        );
+      }
+    }
+
+    // Generate NFT JWT token
+    const payload = {
+      sub: updatedUser.id,
+      email: updatedUser.email,
+      type: updatedUser.type,
+    };
+    const accessToken = JwtAuthUtil.generateToken(payload);
+
+    // Map the updated user to response DTO with all fields
+    const userResponseDto = mapUserToResponseDto(updatedUser);
+    return {
+      accessToken,
+      user: userResponseDto as UserResponseDto,
+    };
+  }
+
+  async logout(userId: string): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("logout");
+
+    try {
+      // Check if user exists
+      const user = await this.userRepository.findById(userId);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "logout"),
+        );
+      }
+
+      // Clear login tracking information
+      await this.userRepository.clearLoginTracking(userId, user);
+      this.logger.log(`User ${userId} logged out from devices`);
+
+      this.logger.exit("logout");
+      return {
+        success: true,
+        message: "Successfully logged out from devices",
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error during logout: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("logout");
+
+      // If it's an AppException, re-throw it
+      if (error instanceof AppException) {
+        throw error;
+      }
+
+      // For other errors, throw a generic logout error
+      throw new AppException(
+        ErrorCodes.INTERNAL_SERVER_ERROR,
+        new CustomExceptionSource(this.constructor.name, "logout"),
+      );
+    }
+  }
+
+  async resetPassword(
+    userId: string,
+    oldPassword: string,
+    newPassword: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("resetPassword");
+
+    try {
+      // Find user by ID
+      const user = await this.userRepository.findById(userId);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "resetPassword"),
+        );
+      }
+
+      // Verify old password
+      const isOldPasswordValid = await bcrypt.compare(
+        oldPassword,
+        user.password,
+      );
+      if (!isOldPasswordValid) {
+        throw new AppException(
+          ErrorCodes.INVALID_OLD_PASSWORD,
+          new CustomExceptionSource(this.constructor.name, "resetPassword"),
+        );
+      }
+
+      if (oldPassword === newPassword) {
+        throw new AppException(
+          ErrorCodes.NEW_PASSWORD_SAME_AS_OLD_PASSWORD,
+          new CustomExceptionSource(this.constructor.name, "resetPassword"),
+        );
+      }
+
+      // Hash new password
+      const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+      // Update user password
+      await this.userRepository.updateUser(userId, {
+        password: hashedNewPassword,
+      });
+
+      this.logger.exit("resetPassword");
+      return {
+        success: true,
+        message: PASSWORD_RESET_SUCCESSFULLY,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error resetting password: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("resetPassword");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "resetPassword",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async adminResetPassword(
+    targetUserId: string,
+    newPassword: string,
+    adminUser: JwtUser,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("adminResetPassword");
+
+    try {
+      // Verify admin permissions
+      if (adminUser.type !== UserType.ADMIN) {
+        throw new AppException(
+          ErrorCodes.INSUFFICIENT_PERMISSIONS,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "adminResetPassword",
+          ),
+        );
+      }
+
+      // Find target user by ID
+      const targetUser = await this.userRepository.findById(targetUserId);
+      if (!targetUser) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "adminResetPassword",
+          ),
+        );
+      }
+
+      // Hash new password
+      const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+      // Update user password with admin as updater
+      await this.userRepository.updateUser(targetUserId, {
+        password: hashedNewPassword,
+        updatedBy: adminUser.sub,
+      });
+
+      this.logger.exit("adminResetPassword");
+      return {
+        success: true,
+        message: PASSWORD_RESET_SUCCESSFULLY,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error in admin reset password: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("adminResetPassword");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "adminResetPassword",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async forgotPassword(
+    email: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("forgotPassword");
+
+    try {
+      // Find user by email
+      const user = await this.userRepository.findByEmail(email);
+      if (!user) {
+        // Don't reveal if user exists or not for security
+        this.logger.exit("forgotPassword");
+        return {
+          success: true,
+          message: PASSWORD_RESET_EMAIL_SENT,
+        };
+      }
+
+      // Check if user is active
+      if (user.status !== UserStatus.ACTIVE) {
+        throw new AppException(
+          ErrorCodes.ACCOUNT_DEACTIVATED,
+          new CustomExceptionSource(this.constructor.name, "forgotPassword"),
+        );
+      }
+
+      if (user.isDeleted) {
+        throw new AppException(
+          ErrorCodes.USER_DELETED,
+          new CustomExceptionSource(this.constructor.name, "forgotPassword"),
+        );
+      }
+
+      // Generate reset token
+      const resetToken = crypto.randomBytes(32).toString("hex");
+      const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 hour from now
+
+      // Update user with reset token
+      await this.userRepository.updateResetToken(
+        user.id,
+        resetToken,
+        resetTokenExpiry,
+      );
+
+      // Generate reset link using configuration
+      const frontendUrl = AppConfig.get("FRONTEND_URL");
+      const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
+
+      // Send password reset email
+      try {
+        await this.emailService.sendPasswordResetEmail({
+          firstName: user.firstName,
+          email: user.email,
+          resetLink,
+          expiryTime: "1 hour",
+        });
+        this.logger.debug(`Password reset email sent to ${user.email}`);
+      } catch (emailError: unknown) {
+        this.logger.error(
+          `Failed to send password reset email: ${(emailError as Error).message}`,
+          emailError,
+        );
+        // Clear the reset token if email fails
+        await this.userRepository.clearResetToken(user.id);
+        throw new AppException(
+          ErrorCodes.PASSWORD_RESET_EMAIL_FAILED,
+          new CustomExceptionSource(this.constructor.name, "forgotPassword"),
+        );
+      }
+
+      this.logger.exit("forgotPassword");
+      return {
+        success: true,
+        message: PASSWORD_RESET_EMAIL_SENT,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error in forgot password: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("forgotPassword");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "forgotPassword",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updatePassword(
+    resetToken: string,
+    newPassword: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("updatePassword");
+
+    try {
+      // Find user by reset token
+      const user = await this.userRepository.findByResetToken(resetToken);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.INVALID_RESET_TOKEN,
+          new CustomExceptionSource(this.constructor.name, "updatePassword"),
+        );
+      }
+
+      // Check if token is expired
+      if (user.resetTokenExpiry && user.resetTokenExpiry < new Date()) {
+        // Clear expired token
+        await this.userRepository.clearResetToken(user.id);
+        throw new AppException(
+          ErrorCodes.RESET_TOKEN_EXPIRED,
+          new CustomExceptionSource(this.constructor.name, "updatePassword"),
+        );
+      }
+
+      // Check if user is active
+      if (user.status !== UserStatus.ACTIVE) {
+        throw new AppException(
+          ErrorCodes.ACCOUNT_DEACTIVATED,
+          new CustomExceptionSource(this.constructor.name, "updatePassword"),
+        );
+      }
+
+      // Hash new password
+      const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+      // Update user password and clear reset token
+      await this.userRepository.updateUser(user.id, {
+        password: hashedNewPassword,
+      });
+      await this.userRepository.clearResetToken(user.id);
+
+      this.logger.exit("updatePassword");
+      return {
+        success: true,
+        message: PASSWORD_UPDATED_SUCCESSFULLY,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating password: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updatePassword");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updatePassword",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateUserStatus(
+    userId: string,
+    isActive: boolean,
+  ): Promise<{ success: boolean; message: string; user: User | null }> {
+    this.logger.enter("updateUserStatus");
+
+    try {
+      // Find user by ID
+      const user = await this.userRepository.findById(userId);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "updateUserStatus"),
+        );
+      }
+
+      // Update user status
+      const newStatus = isActive ? UserStatus.ACTIVE : UserStatus.INACTIVE;
+      const updatedUser = await this.userRepository.updateUserStatusNew(
+        userId,
+        newStatus,
+      );
+
+      this.logger.exit("updateUserStatus");
+      return {
+        success: true,
+        message: isActive
+          ? USER_ACTIVATED_SUCCESSFULLY
+          : USER_DEACTIVATED_SUCCESSFULLY,
+        user: updatedUser,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating user status: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateUserStatus");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateUserStatus",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateUserStatusNew(
+    userId: string,
+    status: UserStatus,
+    updatedBy?: string,
+  ): Promise<{ success: boolean; message: string; user: User | null }> {
+    this.logger.enter("updateUserStatusNew");
+
+    try {
+      // Find user by ID
+      const user = await this.userRepository.findById(userId);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateUserStatusNew",
+          ),
+        );
+      }
+
+      // Update user status
+      const updatedUser = await this.userRepository.updateUserStatusNew(
+        userId,
+        status,
+        updatedBy,
+      );
+
+      this.logger.exit("updateUserStatusNew");
+      return {
+        success: true,
+        message: `User status updated to ${status} successfully`,
+        user: updatedUser,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating user status: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateUserStatusNew");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateUserStatusNew",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async softDeleteUser(
+    userId: string,
+    deletedBy?: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("softDeleteUser");
+
+    try {
+      // Find user by ID
+      const user = await this.userRepository.findById(userId);
+      if (!user) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "softDeleteUser"),
+        );
+      }
+
+      // Soft delete user
+      await this.userRepository.softDeleteUser(userId, deletedBy);
+
+      this.logger.exit("softDeleteUser");
+      return {
+        success: true,
+        message: "User deleted successfully",
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error soft deleting user: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("softDeleteUser");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "softDeleteUser",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getActiveUsers(): Promise<User[]> {
+    this.logger.enter("getActiveUsers");
+    try {
+      const users = await this.userRepository.findActiveUsers();
+      this.logger.exit("getActiveUsers");
+      return users;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting active users: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getActiveUsers");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getActiveUsers",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getUsersByType(type: UserType): Promise<User[]> {
+    this.logger.enter("getUsersByType");
+    try {
+      const users = await this.userRepository.findByType(type);
+      this.logger.exit("getUsersByType");
+      return users;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting users by type: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getUsersByType");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getUsersByType",
+        this.constructor.name,
+      );
+    }
+  }
+
+  // Example method showing how to access user details passed from controller
+  async updateUserProfile(
+    userId: string,
+    updateData: Partial<User>,
+    currentUser: JwtUser, // User details from JWT token
+  ): Promise<User | null> {
+    this.logger.enter("updateUserProfile");
+
+    try {
+      // You can access current user details here
+      this.logger.debug(
+        `Updating profile for user ${userId} by ${currentUser.email}`,
+      );
+
+      // Add audit information
+      updateData.updatedBy = currentUser.sub; // User ID from JWT
+
+      const updatedUser = await this.userRepository.updateUser(
+        userId,
+        updateData,
+      );
+
+      this.logger.exit("updateUserProfile");
+      return updatedUser;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating user profile: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateUserProfile");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateUserProfile",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async createUserWithDetails(
+    data: CreateUserWithDetailsDto,
+    currentUser: JwtUser,
+  ): Promise<{ user: User; userDetails?: UserDetails }> {
+    this.logger.enter("createUserWithDetails");
+
+    try {
+      // Extract user data
+      const userData: Partial<User> = {
+        email: data.email,
+        password: data.password,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        type: data.type,
+        createdBy: currentUser.sub,
+      };
+
+      // Create the user first
+      const newUser = await this.createUser(userData);
+      delete newUser.password;
+      // Assign role to user
+      const role: RoleResponseDto = await this.permissionService.getRoleByName(
+        newUser.type.toLowerCase(),
+      );
+      await this.permissionService.assignRoleToUser({
+        userId: newUser.id,
+        roleId: role.id,
+      });
+
+      let userDetails = null as UserDetails | null;
+
+      // Check if any user details fields are provided
+      const hasUserDetails = Object.keys(data).some(
+        (key) =>
+          ![
+            "email",
+            "password",
+            "firstName",
+            "lastName",
+            "type",
+            "createdBy",
+          ].includes(key) &&
+          data[key as keyof CreateUserWithDetailsDto] !== undefined,
+      );
+
+      if (hasUserDetails) {
+        // Extract user details data
+        const userDetailsData = {
+          userId: newUser.id,
+          gender: data.gender,
+          dateOfBirth: data.dateOfBirth,
+          secondaryEmail: data.secondaryEmail,
+          mobilePhone: data.mobilePhone,
+          homePhone: data.homePhone,
+          workPhone: data.workPhone,
+          street: data.street,
+          city: data.city,
+          state: data.state,
+          zip: data.zip,
+          highSchool: data.highSchool,
+          undergradUniversity: data.undergradUniversity,
+          major: data.major,
+          minor: data.minor,
+          school: data.school,
+          grade: data.grade,
+          hourlyRate: data.hourlyRate,
+          notes: data.notes,
+          createdBy: currentUser.sub,
+        };
+
+        // Remove undefined values
+        const cleanedUserDetailsData = Object.fromEntries(
+          Object.entries(userDetailsData).filter(
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            ([_, value]) => value !== undefined,
+          ),
+        );
+
+        // Create user details if any data is provided
+        if (Object.keys(cleanedUserDetailsData).length > 1) {
+          userDetails = await this.userDetailsService.createUserDetails(
+            cleanedUserDetailsData as unknown as CreateUserDetailsDto,
+          );
+        }
+      }
+
+      this.logger.exit("createUserWithDetails");
+      return { user: newUser, userDetails };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error creating user with details: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("createUserWithDetails");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "createUserWithDetails",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateUserWithDetails(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    currentUser: JwtUser,
+  ): Promise<{ user: User | null; userDetails?: UserDetails | null }> {
+    this.logger.enter("updateUserWithDetails");
+
+    try {
+      // Check if user exists
+      const existingUser = await this.userRepository.findById(userId);
+      if (!existingUser) {
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateUserWithDetails",
+          ),
+        );
+      }
+
+      // Extract user data
+      const userData: Partial<User> = {};
+      if (data.firstName !== undefined) userData.firstName = data.firstName;
+      if (data.lastName !== undefined) userData.lastName = data.lastName;
+
+      // Add audit information
+      userData.updatedBy = currentUser.sub;
+
+      // Update the user if there's any user data to update
+      let updatedUser = existingUser;
+      if (Object.keys(userData).length > 1) {
+        // More than just updatedBy
+        updatedUser = await this.userRepository.updateUser(userId, userData);
+      }
+
+      let updatedUserDetails = null as UserDetails | null;
+
+      // Check if any user details fields are provided
+      const hasUserDetails = Object.keys(data as Record<string, string>).some(
+        (key) =>
+          ![
+            "email",
+            "password",
+            "firstName",
+            "lastName",
+            "type",
+            "status",
+          ].includes(key) &&
+          (data as Record<string, string>)[key] !== undefined,
+      );
+
+      if (hasUserDetails) {
+        // Check if user details already exist
+        const existingUserDetails =
+          await this.userDetailsService.getUserDetailsByUserId(userId);
+
+        // Extract user details data
+        const userDetailsData: Partial<CreateUserDetailsDto> = {
+          userId: userId,
+        };
+
+        if (data.gender !== undefined) userDetailsData.gender = data.gender;
+        if (data.dateOfBirth !== undefined)
+          userDetailsData.dateOfBirth = data.dateOfBirth;
+        if (data.secondaryEmail !== undefined)
+          userDetailsData.secondaryEmail = data.secondaryEmail;
+        if (data.mobilePhone !== undefined)
+          userDetailsData.mobilePhone = data.mobilePhone;
+        if (data.homePhone !== undefined)
+          userDetailsData.homePhone = data.homePhone;
+        if (data.workPhone !== undefined)
+          userDetailsData.workPhone = data.workPhone;
+        if (data.street !== undefined) userDetailsData.street = data.street;
+        if (data.city !== undefined) userDetailsData.city = data.city;
+        if (data.state !== undefined) userDetailsData.state = data.state;
+        if (data.zip !== undefined) userDetailsData.zip = data.zip;
+        if (data.highSchool !== undefined)
+          userDetailsData.highSchool = data.highSchool;
+        if (data.undergradUniversity !== undefined)
+          userDetailsData.undergradUniversity = data.undergradUniversity;
+        if (data.major !== undefined) userDetailsData.major = data.major;
+        if (data.minor !== undefined) userDetailsData.minor = data.minor;
+        if (data.school !== undefined) userDetailsData.school = data.school;
+        if (data.grade !== undefined) userDetailsData.grade = data.grade;
+        if (data.hourlyRate !== undefined)
+          userDetailsData.hourlyRate = data.hourlyRate;
+        if (data.notes !== undefined) userDetailsData.notes = data.notes;
+
+        // Remove undefined values and userId (not needed for update)
+        const cleanedUserDetailsData = Object.fromEntries(
+          Object.entries(userDetailsData).filter(
+            ([key, value]) => value !== undefined && key !== "userId",
+          ),
+        );
+
+        if (Object.keys(cleanedUserDetailsData).length > 0) {
+          if (existingUserDetails) {
+            // Update existing user details
+            updatedUserDetails =
+              await this.userDetailsService.updateUserDetails(
+                existingUserDetails.id,
+                cleanedUserDetailsData,
+              );
+          } else {
+            // Create new user details
+            updatedUserDetails =
+              await this.userDetailsService.createUserDetails(
+                userDetailsData as CreateUserDetailsDto,
+              );
+          }
+        }
+      }
+
+      this.logger.exit("updateUserWithDetails");
+      return { user: updatedUser, userDetails: updatedUserDetails };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating user with details: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateUserWithDetails");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateUserWithDetails",
+        this.constructor.name,
+      );
+    }
+  }
+}

@@ -1,0 +1,279 @@
+import { Injectable } from "@nestjs/common";
+import {
+  Repository,
+  FindManyOptions,
+  Between,
+  MoreThanOrEqual,
+  LessThanOrEqual,
+  Not,
+  ILike,
+} from "typeorm";
+import { InjectRepository } from "@nestjs/typeorm";
+import { CustomLogger } from "@logger/custom-logger";
+import { User } from "@userEntities/user.entity";
+import { UserType, UserStatus } from "../../../common/enums/user.enums";
+
+@Injectable()
+export class UserRepository {
+  protected readonly logger = CustomLogger.create(UserRepository.name);
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
+
+  async createUser(createData: Partial<User>): Promise<User> {
+    const newUser = this.userRepository.create(createData);
+    return await this.userRepository.save(newUser);
+  }
+
+  async findAll(): Promise<User[]> {
+    return await this.userRepository.find();
+  }
+
+  async findById(id: string): Promise<User | null> {
+    return await this.userRepository.findOne({ where: { id: id } });
+  }
+
+  async updateUser(
+    id: string,
+    updateData: Partial<User>,
+  ): Promise<User | null> {
+    await this.userRepository.update(id, updateData);
+    return this.findById(id);
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await this.userRepository.delete(id);
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    return await this.userRepository.findOne({ where: { email } });
+  }
+
+  async findByResetToken(resetToken: string): Promise<User | null> {
+    return await this.userRepository.findOne({ where: { resetToken } });
+  }
+
+  async updateUserStatusNew(
+    id: string,
+    status: UserStatus,
+    updatedBy?: string,
+  ): Promise<User | null> {
+    const updateData: Partial<User> = { status };
+    if (updatedBy) {
+      updateData.updatedBy = updatedBy;
+    }
+    await this.userRepository.update(id, updateData);
+    return this.findById(id);
+  }
+
+  async trackUserLogin(id: string, ipAddress: string): Promise<User | null> {
+    const user = await this.findById(id);
+    if (!user) return null;
+
+    const updateData: Partial<User> = {
+      signInCount: user.signInCount + 1,
+      lastSignInAt: user.currentSignInAt || user.lastSignInAt,
+      lastSignInIp: user.currentSignInIp || user.lastSignInIp,
+      currentSignInAt: new Date(),
+      currentSignInIp: ipAddress,
+    };
+
+    await this.userRepository.update(id, updateData);
+    return this.findById(id);
+  }
+
+  async softDeleteUser(id: string, deletedBy?: string): Promise<User | null> {
+    const updateData: Partial<User> = { isDeleted: true };
+    if (deletedBy) {
+      updateData.updatedBy = deletedBy;
+    }
+    await this.userRepository.update(id, updateData);
+    return this.findById(id);
+  }
+
+  async findActiveUsers(): Promise<User[]> {
+    return await this.userRepository.find({
+      where: {
+        isDeleted: false,
+        status: UserStatus.ACTIVE,
+      },
+    });
+  }
+
+  async findByType(type: UserType): Promise<User[]> {
+    return await this.userRepository.find({
+      where: {
+        type,
+        isDeleted: false,
+      },
+    });
+  }
+
+  async updateResetToken(
+    id: string,
+    resetToken: string,
+    resetTokenExpiry: Date,
+  ): Promise<User | null> {
+    await this.userRepository.update(id, { resetToken, resetTokenExpiry });
+    return this.findById(id);
+  }
+
+  async clearResetToken(id: string): Promise<User | null> {
+    await this.userRepository.update(id, {
+      resetToken: null,
+      resetTokenExpiry: null,
+    });
+    return this.findById(id);
+  }
+
+  async clearLoginTracking(id: string, user: User): Promise<void> {
+    const updateData: Partial<User> = {
+      currentSignInAt: null,
+      currentSignInIp: null,
+    };
+    if (user.currentSignInAt) {
+      updateData.lastSignInAt = user.currentSignInAt;
+    }
+    if (user.currentSignInIp) {
+      updateData.lastSignInIp = user.currentSignInIp;
+    }
+
+    await this.userRepository.update(id, updateData);
+    return;
+  }
+
+  async findAndCountPaginated(
+    page: number,
+    limit: number,
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    searchParam?: string,
+    type?: UserType,
+    status?: UserStatus,
+    createdFrom?: string,
+    createdTo?: string,
+  ): Promise<[User[], number]> {
+    this.logger.debug(
+      `Starting paginated user query with params: ${JSON.stringify({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+        type: type || "none",
+        status: status || "none",
+        createdFrom: createdFrom || "none",
+        createdTo: createdTo || "none",
+      })}`,
+    );
+
+    const skip = (page - 1) * limit;
+    const order = {};
+    order[sortBy] = sortOrder;
+
+    this.logger.debug(
+      `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
+    );
+
+    // Build base conditions
+    const baseConditions: Record<string, unknown> = {
+      isDeleted: false,
+    };
+    this.logger.debug(
+      `Initial base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+
+    // Add type filter if provided (but always exclude admin users)
+    if (type) {
+      baseConditions.type = type;
+      this.logger.debug(`Added type filter: ${type}`);
+    } else {
+      baseConditions.type = Not(UserType.ADMIN);
+      this.logger.debug(`Added default type filter: Not(ADMIN)`);
+    }
+
+    // Add status filter if provided (default to ACTIVE if not specified)
+    if (status) {
+      baseConditions.status = status;
+      this.logger.debug(`Added status filter: ${status}`);
+    } else {
+      baseConditions.status = UserStatus.ACTIVE;
+      this.logger.debug(`Added default status filter: ACTIVE`);
+    }
+
+    // Add date range filters if provided
+    if (createdFrom && createdTo) {
+      baseConditions.createdAt = Between(
+        new Date(createdFrom),
+        new Date(createdTo + "T23:59:59.999Z"),
+      );
+      this.logger.debug(
+        `Added date range filter: ${createdFrom} to ${createdTo}`,
+      );
+    } else if (createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
+      this.logger.debug(`Added date from filter: ${createdFrom}`);
+    } else if (createdTo) {
+      baseConditions.createdAt = LessThanOrEqual(
+        new Date(createdTo + "T23:59:59.999Z"),
+      );
+      this.logger.debug(`Added date to filter: ${createdTo}`);
+    }
+
+    this.logger.debug(
+      `Final base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+    let whereConditions: FindManyOptions<User>["where"] = baseConditions;
+
+    if (searchParam && searchParam.trim()) {
+      const searchTerm = `%${searchParam.trim()}%`;
+      this.logger.debug(
+        `Adding search conditions for: "${searchParam.trim()}"`,
+      );
+      whereConditions = [
+        {
+          ...baseConditions,
+          firstName: ILike(searchTerm),
+        },
+        {
+          ...baseConditions,
+          lastName: ILike(searchTerm),
+        },
+        {
+          ...baseConditions,
+          email: ILike(searchTerm),
+        },
+      ];
+      this.logger.debug(
+        `Search conditions applied across firstName, lastName, and email`,
+      );
+    } else {
+      this.logger.debug(
+        "No search parameter provided, using base conditions only",
+      );
+    }
+
+    const findOptions: FindManyOptions<User> = {
+      skip,
+      take: limit,
+      order,
+      where: whereConditions,
+    };
+
+    this.logger.debug(
+      `Executing findAndCount with options: ${JSON.stringify({
+        skip: findOptions.skip,
+        take: findOptions.take,
+        order: findOptions.order,
+      })}`,
+    );
+
+    const result = await this.userRepository.findAndCount(findOptions);
+    this.logger.debug(
+      `Query completed. Found ${result[0].length} users out of ${result[1]} total`,
+    );
+
+    return result;
+  }
+}
