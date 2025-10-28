@@ -60,25 +60,14 @@ hooks/
 .prettierrc*
 .editorconfig
 
-# TypeScript config (not needed in runtime)
-tsconfig*.json
+# TypeScript config - DO NOT EXCLUDE: Required for building
+# tsconfig*.json
 
 # Other
 *.log
 *.pid
 *.seed
 *.pid.lock
-.compodoc.json
-compodoc.json
-
-# Database files
-*.sql
-src/database/migrations/
-src/database/seed-*.ts
-
-# Scripts
-*.sh
-seal-env.sh
 
 # Templates
 pull_request_template.md
