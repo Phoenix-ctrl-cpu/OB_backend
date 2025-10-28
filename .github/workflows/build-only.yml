@@ -6,7 +6,7 @@ on:
       - develop
       - main
 env:
-  AWS_REGION: us-east-1
+  AWS_REGION: us-west-1
   ECR_REPOSITORY: cardinal-app
 
 jobs:
