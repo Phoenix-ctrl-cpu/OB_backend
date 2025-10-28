@@ -32,7 +32,7 @@ RUN chmod +x docker-entrypoint.sh
 RUN mkdir -p documentation
 
 # Expose the application port
-EXPOSE 5000
+EXPOSE 3000
 
 # Use dumb-init to handle signals properly
 ENTRYPOINT ["dumb-init", "--", "./docker-entrypoint.sh"]
