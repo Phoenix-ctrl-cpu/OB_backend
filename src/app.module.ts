@@ -26,7 +26,6 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
     IssueModule,
     CategoryModule,
     HealthModule,
-    SubjectModule,
     ThrottlerModule.forRoot({
       ttl: 60, // Time window in seconds
       limit: 100, // Maximum number of requests per ttl
