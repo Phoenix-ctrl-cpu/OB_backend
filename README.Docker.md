@@ -97,7 +97,7 @@ docker-compose exec app npm run seed:permissions
 You can create a development Dockerfile that includes hot-reload:
 
 ```dockerfile
-FROM node:20.2.3-alpine
+  FROM node:20.2.3-alpine
 
 WORKDIR /app
 
