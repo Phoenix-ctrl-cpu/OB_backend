@@ -15,7 +15,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install all dependencies (including dev dependencies for build)
-RUN npm ci
+# Using npm install since package-lock.json is not committed
+RUN npm install
 
 # Copy source code and configuration files
 COPY . .
