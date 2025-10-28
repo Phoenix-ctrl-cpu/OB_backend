@@ -25,12 +25,12 @@ COPY . .
 RUN npm run build
 
 # Remove dev dependencies
-RUN npm prune --production
+RUN npm prune --production --legacy-peer-deps
 
 # Stage 2: Production Stage
 FROM node:20-alpine3.22 AS production
 
-# Install dumb-init for proper signal handling
+# Install dumb-init for proper signal handling  
 RUN apk add --no-cache dumb-init
 
 # Create app user for security
