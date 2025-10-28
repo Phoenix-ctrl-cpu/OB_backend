@@ -26,7 +26,9 @@ export const getDatabaseConfig = () => ({
   database: process.env.DB_NAME,
   schema: process.env.DB_SCHEMA,
   logging: process.env.DB_LOGGING === "true",
-
+  ssl: {
+    rejectUnauthorized: false, // important for AWS RDS without CA certificate
+  },
   logger: "debug" as const,
   entities: [
     User,
