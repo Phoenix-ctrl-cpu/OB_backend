@@ -20,7 +20,20 @@ import { CustomExceptionSource } from "@exception/custom-exception.types";
             new CustomExceptionSource("DbConfig", "dataSourceFactory"),
           );
         }
-        return addTransactionalDataSource(new DataSource(options));
+        const dataSource = addTransactionalDataSource(new DataSource(options));
+        
+        // Initialize connection and log success
+        try {
+          if (!dataSource.isInitialized) {
+            await dataSource.initialize();
+          }
+          console.log("DB connected successfully");
+        } catch (error) {
+          console.error("Failed to connect to database:", error);
+          throw error;
+        }
+        
+        return dataSource;
       },
       inject: [],
     }),
@@ -43,7 +56,7 @@ export class DbConfig {
       synchronize: false, // Database First approach - no auto-sync
       migrationsRun: true, // Run migrations automatically on startup
       migrations: ["dist/database/migrations/*.js"], // Path to compiled migrations
-      entities: getEntities(),
+      //entities: getEntities(),
     };
   }
 
