@@ -1,0 +1,85 @@
+# Dependencies
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Documentation and Notes
+*.md
+documentation/
+docs/
+
+# Test files
+test/
+coverage/
+*.spec.ts
+*.test.ts
+jest.config.json
+
+# Environment files (should be mounted or injected)
+.env
+.env.*
+*.env
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+azure-pipelines.yml
+
+# Docker
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Hooks
+hooks/
+.husky/
+
+# Linting and formatting
+.eslintrc*
+.prettierrc*
+.editorconfig
+
+# TypeScript config (not needed in runtime)
+tsconfig*.json
+
+# Other
+*.log
+*.pid
+*.seed
+*.pid.lock
+.compodoc.json
+compodoc.json
+
+# Database files
+*.sql
+src/database/migrations/
+src/database/seed-*.ts
+
+# Scripts
+*.sh
+seal-env.sh
+
+# Templates
+pull_request_template.md
+
