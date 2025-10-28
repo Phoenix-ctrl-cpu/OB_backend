@@ -15,8 +15,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install all dependencies (including dev dependencies for build)
-# Using npm install since package-lock.json is not committed
-RUN npm install
+# Using npm install with --legacy-peer-deps to handle peer dependency conflicts
+RUN npm install --legacy-peer-deps
 
 # Copy source code and configuration files
 COPY . .
