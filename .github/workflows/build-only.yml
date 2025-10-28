@@ -1,4 +1,4 @@
-name: Build and Push to ECR (No Deploy)
+name: Build, Push to ECR, and Deploy to ECS
 
 on:
   push:
@@ -8,11 +8,17 @@ on:
 env:
   AWS_REGION: us-west-1
   ECR_REPOSITORY: cardinal-app
+  ECS_CLUSTER: cardinal-dev-cluster
+  ECS_SERVICE: cardinal-dev-task-service  
+  ECS_TASK_DEFINITION: cardinal-dev-task
+  CONTAINER_NAME: cardinal-app
 
 jobs:
-  build:
-    name: Build and Push to ECR
+  build-and-deploy:
+    name: Build, Push to ECR, and Deploy to ECS
     runs-on: ubuntu-latest
+    # Only deploy on push to develop/main, not on PRs
+    if: github.event_name == 'push'
     
     steps:
       - name: Checkout code
@@ -34,6 +40,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" == "pull_request" ]; then
             echo "image_tag=pr-${{ github.event.pull_request.number }}-${{ github.sha }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" == "main" ]; then
+            echo "image_tag=main-${{ github.sha }}" >> $GITHUB_OUTPUT
           else
             echo "image_tag=develop-${{ github.sha }}" >> $GITHUB_OUTPUT
           fi
@@ -46,13 +54,42 @@ jobs:
         run: |
           # Build Docker image
           docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:develop-latest
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}-latest
           
           # Push all tags
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:develop-latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}-latest
           
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Download current task definition
+        if: github.event_name == 'push'
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition ${{ steps.set-env.outputs.task_definition }} \
+            --region ${{ env.AWS_REGION }} \
+            --query taskDefinition > task-definition.json
+          
+          # Remove fields that cannot be used in RegisterTaskDefinition
+          cat task-definition.json | jq 'del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' > task-def-clean.json
+
+      - name: Fill in the new image ID in the Amazon ECS task definition
+        if: github.event_name == 'push'
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def-clean.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.build-image.outputs.image }}
+
+      - name: Deploy Amazon ECS task definition
+        if: github.event_name == 'push'
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ steps.set-env.outputs.ecs_service }}
+          cluster: ${{ steps.set-env.outputs.ecs_cluster }}
+          wait-for-service-stability: true
 
       - name: Build Summary
         run: |
@@ -63,8 +100,21 @@ jobs:
             echo "- **PR Number**: #${{ github.event.pull_request.number }}" >> $GITHUB_STEP_SUMMARY
           else
             echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Environment**: ${{ steps.set-env.outputs.environment }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **ECS Cluster**: ${{ steps.set-env.outputs.ecs_cluster }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **ECS Service**: ${{ steps.set-env.outputs.ecs_service }}" >> $GITHUB_STEP_SUMMARY
           fi
           echo "- **Commit SHA**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Build completed successfully!" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ github.event_name }}" == "push" ]; then
+            echo "✅ Build and deployment completed successfully!" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ Build completed successfully!" >> $GITHUB_STEP_SUMMARY
+          fi
 
+      - name: Notify on failure
+        if: failure() && github.event_name == 'push'
+        run: |
+          echo "## Deployment Failed :x:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The build or deployment to ECS failed. Please check the logs for more details." >> $GITHUB_STEP_SUMMARY

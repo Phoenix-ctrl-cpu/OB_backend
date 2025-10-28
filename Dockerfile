@@ -24,9 +24,6 @@ COPY . .
 # Build the application
 RUN npm run build
 
-# Remove dev dependencies
-RUN npm prune --production --legacy-peer-deps
-
 # Stage 2: Production Stage
 FROM node:20-alpine3.22 AS production
 
@@ -44,8 +41,14 @@ WORKDIR /app
 COPY --from=builder --chown=nestjs:nodejs /app/dist ./dist
 COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nestjs:nodejs /app/package*.json ./
+COPY --from=builder --chown=nestjs:nodejs /app/tsconfig*.json ./
 COPY --from=builder --chown=nestjs:nodejs /app/resources ./resources
 COPY --from=builder --chown=nestjs:nodejs /app/message ./message
+COPY --from=builder --chown=nestjs:nodejs /app/src/database ./src/database
+
+# Copy entrypoint script
+COPY --chown=nestjs:nodejs docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Create documentation directory if it will be used
 RUN mkdir -p documentation && chown nestjs:nodejs documentation
@@ -57,7 +60,7 @@ USER nestjs
 EXPOSE 3000
 
 # Use dumb-init to handle signals properly
-ENTRYPOINT ["dumb-init", "--"]
+ENTRYPOINT ["dumb-init", "--", "/usr/local/bin/docker-entrypoint.sh"]
 
 # Start the application
 CMD ["node", "dist/main.js"]

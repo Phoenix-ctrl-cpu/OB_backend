@@ -50,6 +50,7 @@ azure-pipelines.yml
 Dockerfile
 docker-compose*.yml
 .dockerignore
+# docker-entrypoint.sh - DO NOT IGNORE: Required for migrations and startup
 
 # Hooks
 hooks/
