@@ -27,7 +27,7 @@ RUN npm run build
 RUN npm prune --production
 
 # Stage 2: Production Stage
-FROM node:20.2.3-alpine AS production
+FROM node:20-alpine3.22 AS production
 
 # Install dumb-init for proper signal handling
 RUN apk add --no-cache dumb-init
