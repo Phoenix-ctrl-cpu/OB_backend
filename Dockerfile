@@ -37,8 +37,11 @@ RUN addgroup -g 1001 -S nodejs && \
 # Set working directory
 WORKDIR /app
 
-#Create writable logs directory before switching user
+#logs directory
 RUN mkdir -p /app/logs && chmod 777 /app/logs
+
+#tsconfig-paths
+RUN npm install tsconfig-paths
 
 # Copy built application from builder stage
 COPY --from=builder --chown=nestjs:nodejs /app/dist ./dist
