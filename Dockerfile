@@ -12,9 +12,6 @@ RUN apk add --no-cache \
 # Set working directory
 WORKDIR /app
 
-# Create logs directory with proper permissions
-RUN mkdir -p /app/logs && chmod 777 /app/logs
-
 # Copy package files
 COPY package*.json ./
 
@@ -28,8 +25,9 @@ COPY . .
 # Make entrypoint script executable
 RUN chmod +x docker-entrypoint.sh
 
-# Create documentation directory if it will be used
-RUN mkdir -p documentation
+# Create documentation and logs directories with proper permissions
+RUN mkdir -p documentation logs && \
+    chmod 777 logs
 
 # Expose the application port
 EXPOSE 3000
