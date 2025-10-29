@@ -12,7 +12,7 @@ export class SendEmailDto {
     example: "user@example.com",
     description: "Recipient email address",
   })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   to: string;
 
   @ApiProperty({
@@ -45,7 +45,7 @@ export class SendEmailDto {
     description: "Sender email address",
     required: false,
   })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   @IsOptional()
   from?: string;
 }
@@ -56,7 +56,7 @@ export class SendBulkEmailDto {
     description: "Array of recipient email addresses",
   })
   @IsArray()
-  @IsEmail({}, { each: true })
+  @IsEmail({}, { each: true, message: "Email must be a valid email address" })
   recipients: string[];
 
   @ApiProperty({
@@ -90,7 +90,7 @@ export class SendNotificationDto {
     example: "user@example.com",
     description: "Recipient email address",
   })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   to: string;
 
   @ApiProperty({
@@ -113,7 +113,7 @@ export class SendTemplateEmailDto {
     example: "user@example.com",
     description: "Recipient email address",
   })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   to: string;
 
   @ApiProperty({
@@ -137,7 +137,7 @@ export class SendTemplateEmailDto {
     description: "Sender email address",
     required: false,
   })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   @IsOptional()
   from?: string;
 }

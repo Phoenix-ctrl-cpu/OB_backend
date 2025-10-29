@@ -113,8 +113,8 @@ export class EmailService {
 
       this.logger.debug(`Sending email to: ${emailOptions.to}`);
       // TOOD: Uncomment this when sendgrid is configured
-      // const mailRes = await sgMail.send(msg);
-      // this.logger.debug(`Email sent successfully:: ${JSON.stringify(mailRes)}`);
+      const mailRes = await sgMail.send(msg);
+      this.logger.debug(`Email sent successfully:: ${JSON.stringify(mailRes)}`);
       this.logger.debug("Email sending simulated (SendGrid disabled)");
       this.logger.exit("sendEmail");
       return true;
@@ -154,12 +154,12 @@ export class EmailService {
       this.logger.debug(
         `Welcome email options: ${JSON.stringify(emailOptions)}`,
       );
-      // const result = await this.sendEmail(emailOptions);
-      // this.logger.exit("sendWelcomeEmail");
-      // return result;
-      this.logger.debug("Welcome email sending simulated (SendGrid disabled)");
+      const result = await this.sendEmail(emailOptions);
       this.logger.exit("sendWelcomeEmail");
-      return true;
+      return result;
+      // this.logger.debug("Welcome email sending simulated (SendGrid disabled)");
+      // this.logger.exit("sendWelcomeEmail");
+      // return true;
     } catch (error: unknown) {
       this.logger.error(
         `Failed to send welcome email: ${(error as Error).message}`,

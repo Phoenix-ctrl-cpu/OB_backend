@@ -23,5 +23,5 @@ logger:
         zippedArchive: true
         maxSize: '20m'
         #maxFiles: '14d'
-
-    formatter: 'JSON.stringify({ "timestamp": info.timestamp, "level": info.level.replace(/\u001b\[[0-9;]*m/g, ""), "severity": info.level.replace(/\u001b\[[0-9;]*m/g, "").toUpperCase(), "message": "[" + info.level.replace(/\u001b\[[0-9;]*m/g, "") + "] ["+ ((info.context) ? info.context : "None") + "] ", "stack": (info.stack) ? info.stack : "None", "context": info.context || "None", "service": "cardinal-education", "build_version": info.label })'
+ 
+    formatter: 'info.label +" - "+ info.timestamp +" [" + info.level + "] ["+ ((info.context) ? info.context : "None") + "] ["+((info.stack) ? info.stack : "None")+"] "+ info.message '

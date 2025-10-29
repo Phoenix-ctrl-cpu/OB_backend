@@ -34,7 +34,7 @@ export class CreateUserDetailsDto {
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
@@ -138,7 +138,7 @@ export class UpdateUserDetailsDto {
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })

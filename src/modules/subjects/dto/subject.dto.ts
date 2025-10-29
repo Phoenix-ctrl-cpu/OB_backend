@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsDate } from "class-validator";
+import { IsString, IsUUID, IsDate } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Subject } from "@subjectEntities/subject.entity";
 
@@ -9,10 +9,9 @@ export class CreateSubjectDto {
 }
 
 export class UpdateSubjectDto {
-  @ApiProperty({ example: "Mathematics", required: false })
+  @ApiProperty({ example: "Mathematics" })
   @IsString()
-  @IsOptional()
-  name?: string;
+  name: string;
 }
 
 export class SubjectResponseDto {
