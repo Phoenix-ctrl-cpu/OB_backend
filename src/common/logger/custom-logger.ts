@@ -151,7 +151,7 @@ export class CustomLogger {
     // Apply the formatter
     try {
       // Parse the formatter string and replace variables
-      const formattedMessage = formatter
+      let formattedMessage = formatter
         .replace(/info\.label/g, info.label)
         .replace(/info\.timestamp/g, info.timestamp)
         .replace(/info\.level/g, info.level)
@@ -172,6 +172,11 @@ export class CustomLogger {
         .replace(/\s*\+\s*/g, " ")
         .replace(/\s+/g, " ")
         .trim();
+
+      // Remove ANSI color codes for file logging
+      if (!useColors) {
+        formattedMessage = formattedMessage.replace(/\u001b\[[0-9;]*m/g, "");
+      }
 
       return formattedMessage;
     } catch (error) {

@@ -26,7 +26,6 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
     IssueModule,
     CategoryModule,
     HealthModule,
-    SubjectModule,
     ThrottlerModule.forRoot({
       ttl: 60, // Time window in seconds
       limit: 100, // Maximum number of requests per ttl
@@ -47,7 +46,14 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 export class AppModule implements NestModule {
   constructor() {}
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(ApiKeyAuthenticationMiddleware).forRoutes("*");
+    consumer
+      .apply(ApiKeyAuthenticationMiddleware)
+      .exclude(
+        { path: "health/liveness", method: RequestMethod.GET },
+        { path: "health/readiness", method: RequestMethod.GET },
+        { path: "health", method: RequestMethod.GET },
+      )
+      .forRoutes("*");
     consumer
       .apply(JwtAuthenticationMiddleware)
       .exclude(
@@ -55,6 +61,9 @@ export class AppModule implements NestModule {
         { path: "user/logout", method: RequestMethod.POST }, // User Logout
         { path: "user/forgot-password", method: RequestMethod.POST }, // User Forgot Password
         { path: "user/update-password", method: RequestMethod.POST }, // User Update Password
+        { path: "health/liveness", method: RequestMethod.GET },
+        { path: "health/readiness", method: RequestMethod.GET },
+        { path: "health", method: RequestMethod.GET },
       )
       .forRoutes("*");
   }

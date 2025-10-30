@@ -23,5 +23,5 @@ logger:
         zippedArchive: true
         maxSize: '20m'
         #maxFiles: '14d'
- 
+
     formatter: 'info.label +" - "+ info.timestamp +" [" + info.level + "] ["+ ((info.context) ? info.context : "None") + "] ["+((info.stack) ? info.stack : "None")+"] "+ info.message '

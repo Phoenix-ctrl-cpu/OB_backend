@@ -3,6 +3,11 @@ set -e
 
 echo "Starting Cardinal Backend..."
 
+# Ensure logs directory exists with proper permissions
+echo "Ensuring logs directory exists..."
+mkdir -p /app/logs
+chmod 777 /app/logs
+
 # Run database migrations
 echo "Running database migrations..."
 npm run migration:run || {

@@ -24,6 +24,12 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
 
+  // Register root route before setting global prefix
+  app.getHttpAdapter().get("/", (req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.send("<html><body><h1>Welcome to Cardinal Education</h1></body></html>");
+  });
+
   app.setGlobalPrefix("/api/cardinal-education-service/v1");
 
   app.useGlobalPipes(
