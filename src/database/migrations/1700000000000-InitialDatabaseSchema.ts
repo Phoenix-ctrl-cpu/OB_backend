@@ -74,7 +74,7 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
     // Create roles table
     await queryRunner.query(`
-      CREATE TABLE cardinals.roles (
+      CREATE TABLE roles (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           name VARCHAR(50) UNIQUE NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -87,7 +87,7 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
     // Create permissions table
     await queryRunner.query(`
-      CREATE TABLE cardinals.permissions (
+      CREATE TABLE permissions (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           name VARCHAR(100) UNIQUE NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -100,10 +100,10 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
     // Create role_permissions table
     await queryRunner.query(`
-      CREATE TABLE cardinals.role_permissions (
+      CREATE TABLE role_permissions (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          role_id UUID REFERENCES cardinals.roles(id) ON DELETE CASCADE,
-          permission_id UUID REFERENCES cardinals.permissions(id) ON DELETE CASCADE,
+          role_id UUID REFERENCES roles(id) ON DELETE CASCADE,
+          permission_id UUID REFERENCES permissions(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           created_by UUID,
@@ -114,7 +114,7 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
     // Create users table with all fields including reset tokens
     await queryRunner.query(`
-      CREATE TABLE cardinals.users (
+      CREATE TABLE users (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           email VARCHAR(255) UNIQUE NOT NULL,
           password_hash TEXT NOT NULL,
@@ -139,23 +139,23 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
     // Create user_roles table
     await queryRunner.query(`
-      CREATE TABLE cardinals.user_roles (
+      CREATE TABLE user_roles (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          user_id UUID NOT NULL REFERENCES cardinals.users(id) ON DELETE CASCADE,
-          role_id UUID NOT NULL REFERENCES cardinals.roles(id) ON DELETE CASCADE,
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(user_id, role_id)
       )
     `);
 
     // Create user_details table
     await queryRunner.query(`
-      CREATE TABLE cardinals.user_details (
+      CREATE TABLE user_details (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          user_id UUID NOT NULL REFERENCES cardinals.users(id) ON DELETE CASCADE,
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           gender VARCHAR(20),
           date_of_birth DATE CHECK (date_of_birth IS NULL OR date_of_birth <= CURRENT_DATE),
           secondary_email VARCHAR(255),
@@ -176,28 +176,28 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           notes TEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(user_id)
       )
     `);
 
     // Create subjects table
     await queryRunner.query(`
-      CREATE TABLE cardinals.subjects (
+      CREATE TABLE subjects (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           name VARCHAR(100) UNIQUE NOT NULL,
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create students table
     await queryRunner.query(`
-      CREATE TABLE cardinals.students (
+      CREATE TABLE students (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           email VARCHAR(255) UNIQUE NOT NULL,
           first_name VARCHAR(100) NOT NULL,
@@ -217,67 +217,67 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create assignments table
     await queryRunner.query(`
-      CREATE TABLE cardinals.assignments (
+      CREATE TABLE assignments (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           title VARCHAR(255) NOT NULL,
           description TEXT,
           duration INT,
-          tutor_id UUID NOT NULL REFERENCES cardinals.users(id),
+          tutor_id UUID NOT NULL REFERENCES users(id),
           status VARCHAR(50) DEFAULT 'active' CHECK (status IN ('active','inactive','pending')),
           client_rate NUMERIC(10,2),
           tutor_rate NUMERIC(10,2),
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create assignment_students table
     await queryRunner.query(`
-      CREATE TABLE cardinals.assignment_students (
+      CREATE TABLE assignment_students (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          assignment_id UUID NOT NULL REFERENCES cardinals.assignments(id) ON DELETE CASCADE,
-          student_id UUID NOT NULL REFERENCES cardinals.students(id) ON DELETE CASCADE,
+          assignment_id UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+          student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
           status VARCHAR(50) DEFAULT 'active' CHECK (status IN ('active','pending','completed')),
           target_date DATE,
           completion_date DATE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(assignment_id, student_id)
       )
     `);
 
     // Create assignment_subjects table
     await queryRunner.query(`
-      CREATE TABLE cardinals.assignment_subjects (
+      CREATE TABLE assignment_subjects (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          assignment_id UUID NOT NULL REFERENCES cardinals.assignments(id) ON DELETE CASCADE,
-          subject_id UUID NOT NULL REFERENCES cardinals.subjects(id) ON DELETE CASCADE,
+          assignment_id UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+          subject_id UUID NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(assignment_id, subject_id)
       )
     `);
 
     // Create assignment_sessions table with duration and payment fields
     await queryRunner.query(`
-      CREATE TABLE cardinals.assignment_sessions (
+      CREATE TABLE assignment_sessions (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          assignment_id UUID REFERENCES cardinals.assignments(id),
-          tutor_id UUID REFERENCES cardinals.users(id),
+          assignment_id UUID REFERENCES assignments(id),
+          tutor_id UUID REFERENCES users(id),
           date DATE,
           start_time TIME WITHOUT TIME ZONE,
           end_time TIME WITHOUT TIME ZONE,
@@ -289,14 +289,14 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create parents table
     await queryRunner.query(`
-      CREATE TABLE cardinals.parents (
+      CREATE TABLE parents (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           email VARCHAR(255) UNIQUE NOT NULL,
           first_name VARCHAR(100) NOT NULL,
@@ -311,56 +311,56 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create student_parents table
     await queryRunner.query(`
-      CREATE TABLE cardinals.student_parents (
+      CREATE TABLE student_parents (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          student_id UUID NOT NULL REFERENCES cardinals.students(id) ON DELETE CASCADE,
-          parent_id  UUID NOT NULL REFERENCES cardinals.parents(id) ON DELETE CASCADE,
+          student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+          parent_id  UUID NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(student_id, parent_id)
       )
     `);
 
     // Create students_subjects table
     await queryRunner.query(`
-      CREATE TABLE cardinals.students_subjects (
+      CREATE TABLE students_subjects (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          student_id UUID NOT NULL REFERENCES cardinals.students(id) ON DELETE CASCADE,
-          subject_id UUID NOT NULL REFERENCES cardinals.subjects(id) ON DELETE CASCADE,
+          student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+          subject_id UUID NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(student_id, subject_id)
       )
     `);
 
     // Create tutors_subjects table
     await queryRunner.query(`
-      CREATE TABLE cardinals.tutors_subjects (
+      CREATE TABLE tutors_subjects (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          tutor_id UUID NOT NULL REFERENCES cardinals.users(id) ON DELETE CASCADE,
-          subject_id UUID NOT NULL REFERENCES cardinals.subjects(id) ON DELETE CASCADE,
+          tutor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          subject_id UUID NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(tutor_id, subject_id)
       )
     `);
 
     // Create emails table
     await queryRunner.query(`
-      CREATE TABLE cardinals.emails (
+      CREATE TABLE emails (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           recipients TEXT,
           subject TEXT,
@@ -368,14 +368,14 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           source TEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create issues table
     await queryRunner.query(`
-      CREATE TABLE cardinals.issues (
+      CREATE TABLE issues (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           title VARCHAR(100) NOT NULL,
           category VARCHAR(100) NOT NULL,
@@ -383,21 +383,21 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
           is_deleted BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id)
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id)
       )
     `);
 
     // Create students_issues table
     await queryRunner.query(`
-      CREATE TABLE cardinals.students_issues (
+      CREATE TABLE students_issues (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          student_id UUID NOT NULL REFERENCES cardinals.students(id) ON DELETE CASCADE,
-          issue_id UUID NOT NULL REFERENCES cardinals.issues(id) ON DELETE CASCADE,
+          student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+          issue_id UUID NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          created_by UUID REFERENCES cardinals.users(id),
-          updated_by UUID REFERENCES cardinals.users(id),
+          created_by UUID REFERENCES users(id),
+          updated_by UUID REFERENCES users(id),
           UNIQUE(student_id, issue_id)
       )
     `);
@@ -405,31 +405,25 @@ export class InitialDatabaseSchema1700000000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop tables in reverse order
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.students_issues`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.issues`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.emails`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.tutors_subjects`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.students_subjects`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.student_parents`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.parents`);
-    await queryRunner.query(
-      `DROP TABLE IF EXISTS cardinals.assignment_sessions`,
-    );
-    await queryRunner.query(
-      `DROP TABLE IF EXISTS cardinals.assignment_subjects`,
-    );
-    await queryRunner.query(
-      `DROP TABLE IF EXISTS cardinals.assignment_students`,
-    );
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.assignments`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.students`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.subjects`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.user_details`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.user_roles`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.users`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.role_permissions`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.permissions`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cardinals.roles`);
+    await queryRunner.query(`DROP TABLE IF EXISTS students_issues`);
+    await queryRunner.query(`DROP TABLE IF EXISTS issues`);
+    await queryRunner.query(`DROP TABLE IF EXISTS emails`);
+    await queryRunner.query(`DROP TABLE IF EXISTS tutors_subjects`);
+    await queryRunner.query(`DROP TABLE IF EXISTS students_subjects`);
+    await queryRunner.query(`DROP TABLE IF EXISTS student_parents`);
+    await queryRunner.query(`DROP TABLE IF EXISTS parents`);
+    await queryRunner.query(`DROP TABLE IF EXISTS assignment_sessions`);
+    await queryRunner.query(`DROP TABLE IF EXISTS assignment_subjects`);
+    await queryRunner.query(`DROP TABLE IF EXISTS assignment_students`);
+    await queryRunner.query(`DROP TABLE IF EXISTS assignments`);
+    await queryRunner.query(`DROP TABLE IF EXISTS students`);
+    await queryRunner.query(`DROP TABLE IF EXISTS subjects`);
+    await queryRunner.query(`DROP TABLE IF EXISTS user_details`);
+    await queryRunner.query(`DROP TABLE IF EXISTS user_roles`);
+    await queryRunner.query(`DROP TABLE IF EXISTS users`);
+    await queryRunner.query(`DROP TABLE IF EXISTS role_permissions`);
+    await queryRunner.query(`DROP TABLE IF EXISTS permissions`);
+    await queryRunner.query(`DROP TABLE IF EXISTS roles`);
 
     // Drop functions and triggers
     await queryRunner.query(

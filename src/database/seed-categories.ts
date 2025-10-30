@@ -78,14 +78,14 @@ async function seedCategories() {
         // Check if category already exists
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const existingCategory: [] = await queryRunner.query(
-          "SELECT id FROM cardinals.categories WHERE name = $1",
+          "SELECT id FROM categories WHERE name = $1",
           [category.name],
         );
 
         if (existingCategory.length > 0) {
           // Update existing category
           await queryRunner.query(
-            `UPDATE cardinals.categories 
+            `UPDATE categories 
              SET description = $2, updated_at = CURRENT_TIMESTAMP, is_deleted = false 
              WHERE name = $1`,
             [category.name, category.description],
@@ -95,7 +95,7 @@ async function seedCategories() {
         } else {
           // Insert new category
           await queryRunner.query(
-            `INSERT INTO cardinals.categories (id, name, description, created_at, updated_at, is_deleted) 
+            `INSERT INTO categories (id, name, description, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)`,
             [category.name, category.description],
           );
@@ -119,7 +119,7 @@ async function seedCategories() {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const allCategories: { name: string; description: string }[] =
       await queryRunner.query(
-        "SELECT name, description FROM cardinals.categories WHERE is_deleted = false ORDER BY name",
+        "SELECT name, description FROM categories WHERE is_deleted = false ORDER BY name",
       );
     allCategories.forEach((cat) => {
       console.log(`  • ${cat.name}: ${cat.description}`);

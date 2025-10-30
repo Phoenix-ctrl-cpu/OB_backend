@@ -147,14 +147,14 @@ async function seedPermissionsAndRoles() {
       try {
         // Check if permission already exists
         const existingPermission: { id: string }[] = (await queryRunner.query(
-          `SELECT id FROM cardinals.permissions WHERE name = $1`,
+          `SELECT id FROM permissions WHERE name = $1`,
           [permission.name],
         )) as { id: string }[];
 
         if (existingPermission.length > 0) {
           // Update existing permission
           await queryRunner.query(
-            `UPDATE cardinals.permissions 
+            `UPDATE permissions 
              SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
              WHERE name = $1`,
             [permission.name],
@@ -165,7 +165,7 @@ async function seedPermissionsAndRoles() {
         } else {
           // Insert new permission
           const result: { id: string }[] = (await queryRunner.query(
-            `INSERT INTO cardinals.permissions (id, name, created_at, updated_at, is_deleted) 
+            `INSERT INTO permissions (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
              RETURNING id`,
             [permission.name],
@@ -192,14 +192,14 @@ async function seedPermissionsAndRoles() {
       try {
         // Check if role already exists
         const existingRole: { id: string }[] = (await queryRunner.query(
-          "SELECT id FROM cardinals.roles WHERE name = $1",
+          "SELECT id FROM roles WHERE name = $1",
           [role.name],
         )) as { id: string }[];
 
         if (existingRole.length > 0) {
           // Update existing role
           await queryRunner.query(
-            `UPDATE cardinals.roles 
+            `UPDATE roles 
              SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
              WHERE name = $1`,
             [role.name],
@@ -210,7 +210,7 @@ async function seedPermissionsAndRoles() {
         } else {
           // Insert new role
           const result: { id: string }[] = (await queryRunner.query(
-            `INSERT INTO cardinals.roles (id, name, created_at, updated_at, is_deleted) 
+            `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
              RETURNING id`,
             [role.name],
@@ -252,7 +252,7 @@ async function seedPermissionsAndRoles() {
         try {
           // Check if role-permission mapping already exists
           const existingMapping: { id: string }[] = (await queryRunner.query(
-            "SELECT id FROM cardinals.role_permissions WHERE role_id = $1 AND permission_id = $2",
+            "SELECT id FROM role_permissions WHERE role_id = $1 AND permission_id = $2",
             [roleId, permissionId],
           )) as { id: string }[];
 
@@ -261,7 +261,7 @@ async function seedPermissionsAndRoles() {
           } else {
             // Insert new role-permission mapping
             await queryRunner.query(
-              `INSERT INTO cardinals.role_permissions (id, role_id, permission_id, created_at, updated_at) 
+              `INSERT INTO role_permissions (id, role_id, permission_id, created_at, updated_at) 
                VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
               [roleId, permissionId],
             );
@@ -297,8 +297,8 @@ async function seedPermissionsAndRoles() {
 
       const permissions: { name: string }[] = (await queryRunner.query(
         `SELECT p.name 
-         FROM cardinals.permissions p
-         JOIN cardinals.role_permissions rp ON p.id = rp.permission_id
+         FROM permissions p
+         JOIN role_permissions rp ON p.id = rp.permission_id
          WHERE rp.role_id = $1
          ORDER BY p.name`,
         [roleId],
