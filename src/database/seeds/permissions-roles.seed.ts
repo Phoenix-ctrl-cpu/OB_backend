@@ -1,5 +1,5 @@
 import { DataSource } from "typeorm";
-import { getDatabaseConfig } from "../../resources/database.config";
+import { getDatabaseConfig } from "../../../resources/database.config";
 import * as dotenv from "dotenv";
 dotenv.config();
 
