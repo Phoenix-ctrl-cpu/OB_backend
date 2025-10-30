@@ -1,18 +1,19 @@
-import { IsString, IsOptional, IsUUID, IsDate } from "class-validator";
+import { IsString, IsUUID, IsDate, IsNotEmpty } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Subject } from "@subjectEntities/subject.entity";
 
 export class CreateSubjectDto {
   @ApiProperty({ example: "Mathematics" })
   @IsString()
+  @IsNotEmpty({ message: "Subject name cannot be empty" })
   name: string;
 }
 
 export class UpdateSubjectDto {
-  @ApiProperty({ example: "Mathematics", required: false })
+  @ApiProperty({ example: "Mathematics" })
   @IsString()
-  @IsOptional()
-  name?: string;
+  @IsNotEmpty({ message: "Subject name cannot be empty" })
+  name: string;
 }
 
 export class SubjectResponseDto {

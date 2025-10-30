@@ -17,7 +17,7 @@ import { User } from "@userEntities/user.entity";
 
 export class CreateUserDto {
   @ApiProperty({ example: "user@example.com" })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   email: string;
 
   @ApiProperty({ example: "password123" })
@@ -50,7 +50,7 @@ export class CreateUserDto {
 
 export class UpdateUserDto {
   @ApiProperty({ example: "user@example.com", required: false })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   @IsOptional()
   email?: string;
 
@@ -131,7 +131,7 @@ export class AdminResetPasswordDto {
 
 export class ForgotPasswordDto {
   @ApiProperty({ example: "user@example.com" })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   email: string;
 }
 
@@ -175,7 +175,7 @@ export class TrackLoginDto {
 export class CreateUserWithDetailsDto {
   // User fields
   @ApiProperty({ example: "user@example.com" })
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   email: string;
 
   @ApiProperty({ example: "password123" })
@@ -217,7 +217,7 @@ export class CreateUserWithDetailsDto {
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
@@ -327,7 +327,7 @@ export class UpdateUserWithDetailsDto {
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
