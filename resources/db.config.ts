@@ -21,18 +21,30 @@ import { CustomExceptionSource } from "@exception/custom-exception.types";
           );
         }
         const dataSource = addTransactionalDataSource(new DataSource(options));
-        
+
         // Initialize connection and log success
         try {
           if (!dataSource.isInitialized) {
             await dataSource.initialize();
           }
-          console.log("DB connected successfully");
+
+          // Log successful DB connection with details
+          console.log("✅ Database connected successfully!");
+          console.log(`📊 Database: ${options.database}`);
+          if ("host" in options && "port" in options) {
+            console.log(`🔌 Host: ${options.host}:${options.port}`);
+          }
+          if ("username" in options) {
+            console.log(`👤 User: ${options.username}`);
+          }
+          console.log(
+            `🔄 Connection established at: ${new Date().toISOString()}`,
+          );
         } catch (error) {
-          console.error("Failed to connect to database:", error);
+          console.error("❌ Failed to connect to database:", error);
           throw error;
         }
-        
+
         return dataSource;
       },
       inject: [],

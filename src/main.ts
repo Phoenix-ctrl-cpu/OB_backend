@@ -8,6 +8,7 @@ import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { ValidationPipe } from "@nestjs/common";
 import { join } from "path";
 import { NestExpressApplication } from "@nestjs/platform-express";
+import { Request, Response } from "express";
 
 async function bootstrap(): Promise<void> {
   initializeTransactionalContext();
@@ -25,9 +26,11 @@ async function bootstrap(): Promise<void> {
   });
 
   // Register root route before setting global prefix
-  app.getHttpAdapter().get("/", (req, res) => {
+  app.getHttpAdapter().get("/", (req: Request, res: Response) => {
     res.setHeader("Content-Type", "text/html");
-    res.send("<html><body><h1>Welcome to Cardinal Education</h1></body></html>");
+    res.send(
+      "<html><body><h1>Welcome to Cardinal Education</h1></body></html>",
+    );
   });
 
   app.setGlobalPrefix("/api/cardinal-education-service/v1");
@@ -71,7 +74,26 @@ async function bootstrap(): Promise<void> {
   });
 
   const PORT = parseInt(process.env.PORT, 10);
-  console.warn(`Application running on port:: ${PORT}`);
   await app.listen(PORT);
+
+  // Console log important URLs for easy access
+  const baseUrl = `http://localhost:${PORT}`;
+  console.log("\n" + "=".repeat(60));
+  console.log("🚀 Cardinal Education API Server Started Successfully!");
+  console.log("=".repeat(60));
+  console.log(`📍 Server URL:           ${baseUrl}`);
+  console.log(
+    `📚 Swagger Docs:         ${baseUrl}/api/cardinal-education-service`,
+  );
+  console.log(
+    `💚 Health Check:         ${baseUrl}/api/cardinal-education-service/v1/health`,
+  );
+  console.log(
+    `🔍 Liveness Probe:       ${baseUrl}/api/cardinal-education-service/v1/health/liveness`,
+  );
+  console.log(
+    `✅ Readiness Probe:      ${baseUrl}/api/cardinal-education-service/v1/health/readiness`,
+  );
+  console.log("=".repeat(60) + "\n");
 }
 bootstrap();

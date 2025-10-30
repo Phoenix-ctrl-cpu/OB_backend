@@ -56,14 +56,14 @@ async function seedRoles() {
         // Check if role already exists
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const existingRole: [] = await queryRunner.query(
-          "SELECT id FROM cardinals.roles WHERE name = $1",
+          "SELECT id FROM roles WHERE name = $1",
           [role.name],
         );
 
         if (existingRole.length > 0) {
           // Update existing role
           await queryRunner.query(
-            `UPDATE cardinals.roles 
+            `UPDATE roles 
              SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
              WHERE name = $1`,
             [role.name],
@@ -73,7 +73,7 @@ async function seedRoles() {
         } else {
           // Insert new role
           await queryRunner.query(
-            `INSERT INTO cardinals.roles (id, name, created_at, updated_at, is_deleted) 
+            `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)`,
             [role.name],
           );
