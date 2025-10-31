@@ -151,7 +151,7 @@ export function generatePasswordChangeEmailTemplate(
         </div>
         
         <div class="footer">
-          <p>This is an automated security notification from Cardinal Education.</p>
+          <p>This is an automated notification from Cardinal Education.</p>
           <p>© ${new Date().getFullYear()} Cardinal Education. All rights reserved.</p>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function generateAdminPasswordChangeNotificationTemplate(
             </p>
           </div>
           
-          <p>This notification is sent to all administrators for security tracking purposes.</p>
+          <p>This notification is sent to all administrators for tracking purposes.</p>
         </div>
         
         <div class="footer">

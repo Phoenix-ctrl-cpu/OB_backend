@@ -61,6 +61,20 @@ const PERMISSIONS = [
     name: "user-detail:update",
     description: "Update user detail information",
   },
+
+  // Student permissions
+  { name: "student:create", description: "Create new students" },
+  { name: "student:read", description: "View student details" },
+  { name: "student:list", description: "List all students" },
+  { name: "student:update", description: "Update student information" },
+  { name: "student:delete", description: "Delete students" },
+
+  // Parent permissions
+  { name: "parent:create", description: "Create new parents" },
+  { name: "parent:read", description: "View parent details" },
+  { name: "parent:list", description: "List all parents" },
+  { name: "parent:update", description: "Update parent information" },
+  { name: "parent:delete", description: "Delete parents" },
 ];
 
 // Define the roles to be inserted
@@ -114,6 +128,16 @@ const ROLE_PERMISSIONS = {
     "permission:assign",
     "user-detail:read",
     "user-detail:update",
+    "parent:create",
+    "parent:read",
+    "parent:list",
+    "parent:update",
+    "parent:delete",
+    "student:create",
+    "student:read",
+    "student:list",
+    "student:update",
+    "student:delete",
   ],
   master: [
     // Master has most permissions except permission management
@@ -142,6 +166,16 @@ const ROLE_PERMISSIONS = {
     "category:delete",
     "user-detail:read",
     "user-detail:update",
+    "parent:create",
+    "parent:read",
+    "parent:list",
+    "parent:update",
+    "parent:delete",
+    "student:create",
+    "student:read",
+    "student:list",
+    "student:update",
+    "student:delete",
   ],
   connect: [
     // Connect user has user and subject read/list permissions
@@ -154,6 +188,18 @@ const ROLE_PERMISSIONS = {
     "category:read",
     "category:list",
     "user-detail:read",
+    // Parent permissions
+    "parent:create",
+    "parent:read",
+    "parent:list",
+    "parent:update",
+    "parent:delete",
+    // Student permissions
+    "student:create",
+    "student:read",
+    "student:list",
+    "student:update",
+    "student:delete",
   ],
   tutor: [
     // Tutor has limited permissions - mostly read access
@@ -167,8 +213,107 @@ const ROLE_PERMISSIONS = {
   ],
 };
 
+/**
+ * Validates that all permissions referenced in ROLE_PERMISSIONS are defined in PERMISSIONS
+ * and that there are no duplicate permissions within a role
+ * @throws Error if any permission is not defined or if duplicates are found
+ */
+function validateRolePermissions(): void {
+  console.log("\n🔍 Validating role-permission mappings...");
+
+  // Create a Set of all defined permission names for fast lookup
+  const definedPermissions = new Set(PERMISSIONS.map((p) => p.name));
+
+  const undefinedErrors: string[] = [];
+  const duplicateErrors: string[] = [];
+  let totalValidated = 0;
+  let totalDuplicates = 0;
+
+  // Check each role's permissions
+  for (const [roleName, permissionNames] of Object.entries(ROLE_PERMISSIONS)) {
+    // Check for duplicates within this role's permissions
+    const permissionSet = new Set<string>();
+    const duplicatesInRole: string[] = [];
+
+    for (const permissionName of permissionNames) {
+      totalValidated++;
+
+      // Check if permission is undefined
+      if (!definedPermissions.has(permissionName)) {
+        undefinedErrors.push(
+          `Role "${roleName}" references undefined permission: "${permissionName}"`,
+        );
+      }
+
+      // Check for duplicates within the same role
+      if (permissionSet.has(permissionName)) {
+        if (!duplicatesInRole.includes(permissionName)) {
+          duplicatesInRole.push(permissionName);
+        }
+      } else {
+        permissionSet.add(permissionName);
+      }
+    }
+
+    // Report duplicates for this role
+    if (duplicatesInRole.length > 0) {
+      totalDuplicates += duplicatesInRole.length;
+      duplicatesInRole.forEach((perm) => {
+        duplicateErrors.push(
+          `Role "${roleName}" has duplicate permission: "${perm}"`,
+        );
+      });
+    }
+  }
+
+  // Report all validation errors
+  const hasErrors = undefinedErrors.length > 0 || duplicateErrors.length > 0;
+
+  if (hasErrors) {
+    console.error("\n❌ VALIDATION FAILED - Configuration errors detected:");
+    console.error("=====================================================");
+
+    if (undefinedErrors.length > 0) {
+      console.error("\n📋 Undefined Permissions:");
+      undefinedErrors.forEach((error) => console.error(`  • ${error}`));
+    }
+
+    if (duplicateErrors.length > 0) {
+      console.error("\n📋 Duplicate Permissions:");
+      duplicateErrors.forEach((error) => console.error(`  • ${error}`));
+    }
+
+    console.error("=====================================================\n");
+
+    const errorParts: string[] = [];
+    if (undefinedErrors.length > 0) {
+      errorParts.push(
+        `${undefinedErrors.length} undefined permission(s) found`,
+      );
+    }
+    if (duplicateErrors.length > 0) {
+      errorParts.push(
+        `${duplicateErrors.length} duplicate permission(s) found`,
+      );
+    }
+
+    throw new Error(
+      `Validation failed: ${errorParts.join(" and ")}. ` +
+        `Please fix the ROLE_PERMISSIONS configuration.`,
+    );
+  }
+
+  const uniquePermissions = totalValidated - totalDuplicates;
+  console.log(
+    `✅ Validation passed: All ${totalValidated} permission references are valid (${uniquePermissions} unique)`,
+  );
+}
+
 async function seedPermissionsAndRoles() {
   console.log("🚀 Starting permissions and roles seed script...");
+
+  // Validate role-permission mappings before proceeding
+  validateRolePermissions();
 
   // Create data source
   const dataSource = new DataSource(getDatabaseConfig());
@@ -189,34 +334,28 @@ async function seedPermissionsAndRoles() {
 
     for (const permission of PERMISSIONS) {
       try {
-        // Check if permission already exists
-        const existingPermission: { id: string }[] = (await queryRunner.query(
-          `SELECT id FROM permissions WHERE name = $1`,
-          [permission.name],
-        )) as { id: string }[];
-
-        if (existingPermission.length > 0) {
-          // Update existing permission
-          await queryRunner.query(
-            `UPDATE permissions 
-             SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
-             WHERE name = $1`,
-            [permission.name],
-          );
-          permissionMap.set(permission.name, existingPermission[0].id);
-          permissionsUpdated++;
-          console.log(`  🔄 Updated permission: ${permission.name}`);
-        } else {
-          // Insert new permission
-          const result: { id: string }[] = (await queryRunner.query(
+        // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
+        const result: { id: string; existed: boolean }[] =
+          (await queryRunner.query(
             `INSERT INTO permissions (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-             RETURNING id`,
+             ON CONFLICT (name) 
+             DO UPDATE SET 
+               updated_at = CURRENT_TIMESTAMP,
+               is_deleted = false
+             RETURNING id, (xmax = 0) AS existed`,
             [permission.name],
-          )) as { id: string }[];
-          permissionMap.set(permission.name, result[0].id);
+          )) as { id: string; existed: boolean }[];
+
+        permissionMap.set(permission.name, result[0].id);
+
+        // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
+        if (result[0].existed) {
           permissionsInserted++;
           console.log(`  ➕ Inserted permission: ${permission.name}`);
+        } else {
+          permissionsUpdated++;
+          console.log(`  🔄 Updated permission: ${permission.name}`);
         }
       } catch (error) {
         console.error(
@@ -234,34 +373,28 @@ async function seedPermissionsAndRoles() {
 
     for (const role of ROLES) {
       try {
-        // Check if role already exists
-        const existingRole: { id: string }[] = (await queryRunner.query(
-          "SELECT id FROM roles WHERE name = $1",
-          [role.name],
-        )) as { id: string }[];
-
-        if (existingRole.length > 0) {
-          // Update existing role
-          await queryRunner.query(
-            `UPDATE roles 
-             SET updated_at = CURRENT_TIMESTAMP, is_deleted = false 
-             WHERE name = $1`,
-            [role.name],
-          );
-          roleMap.set(role.name, existingRole[0]?.id || "");
-          rolesUpdated++;
-          console.log(`  🔄 Updated role: ${role.name}`);
-        } else {
-          // Insert new role
-          const result: { id: string }[] = (await queryRunner.query(
+        // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
+        const result: { id: string; existed: boolean }[] =
+          (await queryRunner.query(
             `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
              VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-             RETURNING id`,
+             ON CONFLICT (name) 
+             DO UPDATE SET 
+               updated_at = CURRENT_TIMESTAMP,
+               is_deleted = false
+             RETURNING id, (xmax = 0) AS existed`,
             [role.name],
-          )) as { id: string }[];
-          roleMap.set(role.name, result[0].id);
+          )) as { id: string; existed: boolean }[];
+
+        roleMap.set(role.name, result[0].id);
+
+        // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
+        if (result[0].existed) {
           rolesInserted++;
           console.log(`  ➕ Inserted role: ${role.name}`);
+        } else {
+          rolesUpdated++;
+          console.log(`  🔄 Updated role: ${role.name}`);
         }
       } catch (error) {
         console.error(`  ❌ Error processing role ${role.name}:`, error);
@@ -294,23 +427,25 @@ async function seedPermissionsAndRoles() {
         }
 
         try {
-          // Check if role-permission mapping already exists
-          const existingMapping: { id: string }[] = (await queryRunner.query(
-            "SELECT id FROM role_permissions WHERE role_id = $1 AND permission_id = $2",
+          // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
+          const result: { existed: boolean }[] = (await queryRunner.query(
+            `INSERT INTO role_permissions (id, role_id, permission_id, created_at, updated_at) 
+             VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+             ON CONFLICT (role_id, permission_id) 
+             DO UPDATE SET 
+               updated_at = CURRENT_TIMESTAMP
+             RETURNING (xmax = 0) AS existed`,
             [roleId, permissionId],
-          )) as { id: string }[];
+          )) as { existed: boolean }[];
 
-          if (existingMapping.length > 0) {
-            rolePermissionsSkipped++;
-          } else {
-            // Insert new role-permission mapping
-            await queryRunner.query(
-              `INSERT INTO role_permissions (id, role_id, permission_id, created_at, updated_at) 
-               VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-              [roleId, permissionId],
-            );
+          // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
+          if (result[0].existed) {
             rolePermissionsAssigned++;
             console.log(`    ✅ Assigned: ${permissionName}`);
+          } else {
+            rolePermissionsSkipped++;
+            // Optionally log skipped assignments for debugging
+            // console.log(`    ⏭️  Already assigned: ${permissionName}`);
           }
         } catch (error) {
           console.error(
@@ -383,4 +518,10 @@ if (require.main === module) {
     });
 }
 
-export { seedPermissionsAndRoles, PERMISSIONS, ROLES, ROLE_PERMISSIONS };
+export {
+  seedPermissionsAndRoles,
+  validateRolePermissions,
+  PERMISSIONS,
+  ROLES,
+  ROLE_PERMISSIONS,
+};
