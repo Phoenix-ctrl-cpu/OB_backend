@@ -8,7 +8,7 @@ export const INTERNAL_SERVER_ERROR = "An internal server error has occurred";
 export const INVALID_API_KEY = "Invalid API key";
 export const JWT_SECRET_NOT_SET = "JWT_SECRET is not set";
 export const ACCESS_TOKEN_EXPIRE_TIME_NOT_SET =
-  "ACCESS_TOKEN_EXPIRE_TIME is not set";
+  "ACCESS_TOKEN_EXPIRE_TIME is not set"; 
 
 // User related messages
 export const USER_NOT_FOUND = "User not found";
@@ -48,6 +48,10 @@ export const WELCOME_EMAIL_FAILED = "Failed to send welcome email";
 export const PASSWORD_RESET_EMAIL_SUBJECT =
   "Password Reset Request - Cardinal Education";
 export const WELCOME_EMAIL_SUBJECT = "Welcome to Cardinal Education!";
+export const PASSWORD_CHANGE_NOTIFICATION_SUBJECT =
+  "Password Changed - Cardinal Education";
+export const ADMIN_PASSWORD_CHANGE_NOTIFICATION_SUBJECT =
+  "Admin Notification: User Password Changed - Cardinal Education";
 
 // Having Trouble Form related messages
 export const HAVING_TROUBLE_FORM_SUBJECT_PREFIX =

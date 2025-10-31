@@ -57,6 +57,74 @@ export class UserService {
     private readonly permissionService: PermissionService,
   ) {}
 
+  /**
+   * Common method to send password change notifications to user and all admins
+   * @param user - The user whose password was changed
+   * @param changeType - Type of password change (user-initiated, admin-reset, forgot-password)
+   * @param changedByAdminEmail - Email of admin who changed it (optional, for admin-reset)
+   * @param plainPassword - The plain text password to include in email (optional)
+   * @returns Promise<void>
+   */
+  private async sendPasswordChangeNotifications(
+    user: User,
+    changeType: "user-initiated" | "admin-reset" | "forgot-password",
+    changedByAdminEmail?: string,
+    plainPassword?: string,
+  ): Promise<void> {
+    try {
+      const timestamp = new Date().toLocaleString("en-US", {
+        dateStyle: "full",
+        timeStyle: "long",
+      });
+
+      // Send email to the user
+      await this.emailService.sendPasswordChangeNotification({
+        firstName: user.firstName,
+        email: user.email,
+        changeType,
+        changedBy: changedByAdminEmail,
+        timestamp,
+        newPassword: plainPassword,
+      });
+
+      // Get all admin users to notify them
+      const adminUsers = await this.userRepository.findByType(UserType.ADMIN);
+
+      // Prepare bulk admin notifications in parallel
+      const adminNotifications = adminUsers.map((admin) =>
+        this.emailService.sendAdminPasswordChangeNotification(admin.email, {
+          adminFirstName: admin.firstName,
+          targetUserEmail: user.email,
+          targetUserFirstName: user.firstName,
+          changedByAdminEmail: changedByAdminEmail || user.email,
+          timestamp,
+          newPassword: plainPassword || "N/A", // Always include password
+        }),
+      );
+
+      // Send all admin notifications in parallel
+      if (adminNotifications.length > 0) {
+        await Promise.allSettled(adminNotifications);
+      }
+
+      const context =
+        changeType === "admin-reset"
+          ? ` (changed by admin: ${changedByAdminEmail})`
+          : changeType === "forgot-password"
+            ? " (via forgot password flow)"
+            : "";
+      this.logger.debug(
+        `Password change notifications sent for user: ${user.email}${context}`,
+      );
+    } catch (emailError: unknown) {
+      // Log email error but don't fail the password change
+      this.logger.error(
+        `Failed to send password change notification emails: ${(emailError as Error).message}`,
+        emailError,
+      );
+    }
+  }
+
   async createUser(data: Partial<User>): Promise<User> {
     this.logger.enter("createUser");
 
@@ -443,6 +511,14 @@ export class UserService {
         password: hashedNewPassword,
       });
 
+      // Send notification emails to user and admin (include password in all cases)
+      await this.sendPasswordChangeNotifications(
+        user,
+        "user-initiated",
+        undefined,
+        newPassword, // Include the plain password in email
+      );
+
       this.logger.exit("resetPassword");
       return {
         success: true,
@@ -501,6 +577,14 @@ export class UserService {
         password: hashedNewPassword,
         updatedBy: adminUser.sub,
       });
+
+      // Send notification emails to user and all admins (include password for admin-reset)
+      await this.sendPasswordChangeNotifications(
+        targetUser,
+        "admin-reset",
+        adminUser.email,
+        newPassword, // Include the plain password in email
+      );
 
       this.logger.exit("adminResetPassword");
       return {
@@ -651,6 +735,14 @@ export class UserService {
         password: hashedNewPassword,
       });
       await this.userRepository.clearResetToken(user.id);
+
+      // Send notification emails to user and all admins (include password for forgot-password)
+      await this.sendPasswordChangeNotifications(
+        user,
+        "forgot-password",
+        undefined,
+        newPassword, // Include the plain password in email
+      );
 
       this.logger.exit("updatePassword");
       return {

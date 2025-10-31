@@ -7,8 +7,16 @@ import { generateNotificationEmailTemplate } from "./templates/notification.temp
 import {
   WELCOME_EMAIL_SUBJECT,
   PASSWORD_RESET_EMAIL_SUBJECT,
+  PASSWORD_CHANGE_NOTIFICATION_SUBJECT,
+  ADMIN_PASSWORD_CHANGE_NOTIFICATION_SUBJECT,
 } from "@message/error.messages";
 import { generatePasswordResetEmailTemplate } from "@templates/passwordReset.template";
+import {
+  generatePasswordChangeEmailTemplate,
+  generateAdminPasswordChangeNotificationTemplate,
+  PasswordChangeEmailData,
+  AdminPasswordChangeNotificationData,
+} from "@templates/passwordChange.template";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
@@ -115,7 +123,6 @@ export class EmailService {
       // TOOD: Uncomment this when sendgrid is configured
       const mailRes = await sgMail.send(msg);
       this.logger.debug(`Email sent successfully:: ${JSON.stringify(mailRes)}`);
-      this.logger.debug("Email sending simulated (SendGrid disabled)");
       this.logger.exit("sendEmail");
       return true;
     } catch (error: unknown) {
@@ -150,16 +157,12 @@ export class EmailService {
       this.logger.debug(
         `Welcome email options prepared for: ${userData.email}`,
       );
-      // TODO: Uncomment this when sendgrid is configured
       this.logger.debug(
         `Welcome email options: ${JSON.stringify(emailOptions)}`,
       );
       const result = await this.sendEmail(emailOptions);
       this.logger.exit("sendWelcomeEmail");
       return result;
-      // this.logger.debug("Welcome email sending simulated (SendGrid disabled)");
-      // this.logger.exit("sendWelcomeEmail");
-      // return true;
     } catch (error: unknown) {
       this.logger.error(
         `Failed to send welcome email: ${(error as Error).message}`,
@@ -282,6 +285,90 @@ export class EmailService {
       );
       this.logger.exit("sendBulkEmails");
       throw error;
+    }
+  }
+
+  /**
+   * Send password change notification email to user
+   * @param userData - User data for password change notification
+   * @returns Promise<boolean> - Success status
+   */
+  async sendPasswordChangeNotification(
+    userData: PasswordChangeEmailData,
+  ): Promise<boolean> {
+    this.logger.enter("sendPasswordChangeNotification");
+    this.logger.debug(
+      `Sending password change notification to: ${userData.email} for user: ${userData.firstName}`,
+    );
+
+    try {
+      const emailOptions: EmailOptions = {
+        to: userData.email,
+        subject: PASSWORD_CHANGE_NOTIFICATION_SUBJECT,
+        html: generatePasswordChangeEmailTemplate(userData),
+        text: `Hello ${userData.firstName}, your password was recently changed. If you did not make this change, please contact support immediately.`,
+      };
+
+      this.logger.debug(
+        `Password change notification email options prepared for: ${userData.email}`,
+      );
+      const result = await this.sendEmail(emailOptions);
+      this.logger.debug(
+        `Password change notification email sent successfully to: ${userData.email}`,
+      );
+      this.logger.exit("sendPasswordChangeNotification");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send password change notification: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendPasswordChangeNotification");
+      // Don't throw error - we don't want to fail the password change if email fails
+      return false;
+    }
+  }
+
+  /**
+   * Send admin notification about password change
+   * @param adminEmail - Admin email address
+   * @param notificationData - Data for admin notification
+   * @returns Promise<boolean> - Success status
+   */
+  async sendAdminPasswordChangeNotification(
+    adminEmail: string,
+    notificationData: AdminPasswordChangeNotificationData,
+  ): Promise<boolean> {
+    this.logger.enter("sendAdminPasswordChangeNotification");
+    this.logger.debug(
+      `Sending admin password change notification to: ${adminEmail}`,
+    );
+
+    try {
+      const emailOptions: EmailOptions = {
+        to: adminEmail,
+        subject: ADMIN_PASSWORD_CHANGE_NOTIFICATION_SUBJECT,
+        html: generateAdminPasswordChangeNotificationTemplate(notificationData),
+        text: `Admin notification: Password for user ${notificationData.targetUserEmail} (${notificationData.targetUserFirstName}) was changed by ${notificationData.changedByAdminEmail} at ${notificationData.timestamp}.`,
+      };
+
+      this.logger.debug(
+        `Admin password change notification email options prepared for: ${adminEmail}`,
+      );
+      const result = await this.sendEmail(emailOptions);
+      this.logger.debug(
+        `Admin password change notification email sent successfully to: ${adminEmail}`,
+      );
+      this.logger.exit("sendAdminPasswordChangeNotification");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send admin password change notification: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendAdminPasswordChangeNotification");
+      // Don't throw error - we don't want to fail the password change if email fails
+      return false;
     }
   }
 }

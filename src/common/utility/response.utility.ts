@@ -9,11 +9,9 @@ import {
  * Interface for API success response
  */
 export interface ApiResponse<T> {
-  resData: {
-    data: T;
-    message: string;
-    status_code: number;
-  };
+  data: T;
+  message: string;
+  status_code: number;
 }
 
 /**
@@ -55,11 +53,9 @@ export class ResponseUtility {
     const statusCode = this.getReqMethodTypeStatusCode(method);
     this.logger.debug(`Status code :: ${statusCode}`);
     const successResponse = {
-      resData: {
-        data: data,
-        message: message,
-        status_code: statusCode,
-      },
+      data: data,
+      message: message,
+      status_code: statusCode,
     };
     this.logger.debug(`Response :: ${JSON.stringify(successResponse)}`);
     this.logger.exit(`getResponse`);
