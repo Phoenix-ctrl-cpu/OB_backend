@@ -16,6 +16,9 @@ import { IssueModule } from "./modules/issues/issue.module";
 import { CategoryModule } from "./modules/categories/category.module";
 import { HealthModule } from "./modules/health/health.module";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
+import { AssignmentModule } from "./modules/assignments/assignment.module";
+import { EmailModule } from "./modules/emails/email.module";
+import { UserDetailsModule } from "./modules/user-details/user-details.module";
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
     IssueModule,
     CategoryModule,
     HealthModule,
+    AssignmentModule,
+    EmailModule,
+    UserDetailsModule,
     ThrottlerModule.forRoot({
       ttl: 60, // Time window in seconds
       limit: 100, // Maximum number of requests per ttl
@@ -61,6 +67,7 @@ export class AppModule implements NestModule {
         { path: "user/logout", method: RequestMethod.POST }, // User Logout
         { path: "user/forgot-password", method: RequestMethod.POST }, // User Forgot Password
         { path: "user/update-password", method: RequestMethod.POST }, // User Update Password
+        { path: "public/email/having-trouble", method: RequestMethod.POST }, // Having Trouble Form Submission
         { path: "health/liveness", method: RequestMethod.GET },
         { path: "health/readiness", method: RequestMethod.GET },
         { path: "health", method: RequestMethod.GET },

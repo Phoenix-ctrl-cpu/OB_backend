@@ -11,7 +11,7 @@ import {
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { Gender } from "../../../common/enums/user.enums";
+import { Gender } from "@common/enums/user.enums";
 
 export class CreateUserDetailsDto {
   @ApiProperty({ example: "user-uuid-here" })

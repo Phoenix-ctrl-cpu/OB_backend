@@ -11,10 +11,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { RequestMethod } from "@nestjs/common";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { Response, Request } from "express";
-import { CurrentUser } from "src/common/decorators/current-user.decorator";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import { CurrentUser } from "@common/decorators/current-user.decorator";
+import { JwtUser } from "@common/types/jwt-user.type";
 import {
   ApiOkResponse,
   ApiOperation,
@@ -47,7 +47,7 @@ import {
   RESET_PASSWORD_API_OPERATION,
   LOGOUT_API_OPERATION,
   LOGOUT_SUCCESS_RESPONSE,
-} from "src/common/swagger/constants/user/user.crud.constants";
+} from "@swagger/user/user.crud.constants";
 import {
   CreateUserWithDetailsDto,
   UpdateUserWithDetailsDto,
@@ -63,7 +63,7 @@ import {
 import {
   PaginatedResponseDto,
   UserSearchPaginationDto,
-} from "src/common/dto/pagination.dto";
+} from "@common/dto/pagination.dto";
 import { RequirePermissions } from "@common/decorators/permissions.decorator";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";

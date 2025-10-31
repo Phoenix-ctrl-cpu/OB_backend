@@ -11,7 +11,7 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { User } from "@userEntities/user.entity";
-import { UserType, UserStatus } from "../../../common/enums/user.enums";
+import { UserType, UserStatus } from "@common/enums/user.enums";
 
 @Injectable()
 export class UserRepository {

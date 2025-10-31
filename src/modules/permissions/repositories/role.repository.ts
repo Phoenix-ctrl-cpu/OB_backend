@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, FindOptionsWhere, FindManyOptions, Not } from "typeorm";
-import { Role } from "../entities/role.entity";
+import { Role } from "@permissionEntities/role.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
 
 /**

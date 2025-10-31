@@ -1,0 +1,54 @@
+export const ASSIGN_PARENT_TO_STUDENT_API_OPERATION = {
+  summary: "Assign Parent to Student",
+  description: "Creates a relationship between a student and a parent",
+};
+
+export const ASSIGN_PARENT_TO_STUDENT_SUCCESS_RESPONSE = {
+  description: "Parent successfully assigned to student",
+};
+
+export const REMOVE_PARENT_FROM_STUDENT_API_OPERATION = {
+  summary: "Remove Parent from Student",
+  description: "Removes the relationship between a student and a parent",
+};
+
+export const REMOVE_PARENT_FROM_STUDENT_SUCCESS_RESPONSE = {
+  description: "Parent successfully removed from student",
+};
+
+export const GET_PARENTS_BY_STUDENT_API_OPERATION = {
+  summary: "Get Parents by Student",
+  description: "Retrieves all parents associated with a specific student",
+};
+
+export const GET_PARENTS_BY_STUDENT_SUCCESS_RESPONSE = {
+  description: "Parents successfully retrieved for the student",
+};
+
+export const GET_STUDENTS_BY_PARENT_API_OPERATION = {
+  summary: "Get Students by Parent",
+  description: "Retrieves all students associated with a specific parent",
+};
+
+export const GET_STUDENTS_BY_PARENT_SUCCESS_RESPONSE = {
+  description: "Students successfully retrieved for the parent",
+};
+
+export const GET_ALL_STUDENT_PARENT_RELATIONSHIPS_API_OPERATION = {
+  summary: "Get All Student-Parent Relationships",
+  description: "Retrieves all student-parent relationships with pagination",
+};
+
+export const GET_ALL_STUDENT_PARENT_RELATIONSHIPS_SUCCESS_RESPONSE = {
+  description: "All student-parent relationships successfully retrieved",
+};
+
+export const GET_STUDENTS_WITH_PARENTS_API_OPERATION = {
+  summary: "Get Students with Parents",
+  description:
+    "Retrieves a paginated list of students with their associated parents",
+};
+
+export const GET_STUDENTS_WITH_PARENTS_SUCCESS_RESPONSE = {
+  description: "Students with their parents successfully retrieved",
+};

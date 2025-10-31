@@ -5,9 +5,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   ManyToOne,
+  OneToMany,
   JoinColumn,
 } from "typeorm";
-import { User } from "../../../modules/users/entities/user.entity";
+import { User } from "@userEntities/user.entity";
+import { StudentSubject } from "@subjectEntities/student-subject.entity";
 
 @Entity({ name: "subjects" })
 export class Subject {
@@ -39,4 +41,7 @@ export class Subject {
   @ManyToOne(() => User)
   @JoinColumn({ name: "updated_by" })
   updatedByUser: User;
+
+  @OneToMany(() => StudentSubject, (studentSubject) => studentSubject.subject)
+  students: StudentSubject[];
 }

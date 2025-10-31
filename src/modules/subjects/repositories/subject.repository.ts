@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Repository, ILike, FindManyOptions } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
-import { Subject } from "../entities/subject.entity";
+import { Subject } from "@subjectEntities/subject.entity";
 
 @Injectable()
 export class SubjectRepository {

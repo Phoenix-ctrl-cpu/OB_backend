@@ -1,6 +1,6 @@
 import { IsString, IsOptional, MaxLength, IsUUID } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { Issue } from "../entities/issue.entity";
+import { Issue } from "@issueEntities/issue.entity";
 
 export class CreateIssueDto {
   @ApiProperty({ example: "Login Issues" })
@@ -41,6 +41,18 @@ export class UpdateIssueDto {
   @IsOptional()
   @IsString()
   description?: string;
+}
+
+export class AssignIssueToStudentDto {
+  @ApiProperty({ example: "student-uuid-here" })
+  @IsUUID()
+  studentId: string;
+}
+
+export class RemoveIssueFromStudentDto {
+  @ApiProperty({ example: "student-uuid-here" })
+  @IsUUID()
+  studentId: string;
 }
 
 export class CategoryDto {

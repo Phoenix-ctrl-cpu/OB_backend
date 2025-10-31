@@ -1,15 +1,21 @@
 import { Injectable } from "@nestjs/common";
 import { CustomLogger } from "@logger/custom-logger";
 import { IssueRepository } from "./repositories/issue.repository";
+import { StudentsIssuesRepository } from "./repositories/students-issues.repository";
 import { Issue } from "./entities/issue.entity";
+import { StudentsIssues } from "./entities/students-issues.entity";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import {
+  ISSUE_ASSIGNED_SUCCESSFULLY,
+  ISSUE_REMOVED_SUCCESSFULLY,
+} from "@message/error.messages";
+import { JwtUser } from "@common/types/jwt-user.type";
 import { IssueResponseDto, mapIssueToResponseDto } from "./dto/issue.dto";
-import { PaginationConfig } from "src/common/config/pagination.config";
-import { PaginatedResponseDto } from "src/common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
+import { PaginatedResponseDto } from "@common/dto/pagination.dto";
 import { CategoryService } from "../categories/category.service";
 
 @Injectable()
@@ -18,6 +24,7 @@ export class IssueService {
   constructor(
     private readonly issueRepository: IssueRepository,
     private readonly categoryService: CategoryService,
+    private readonly studentsIssuesRepository: StudentsIssuesRepository,
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
   ) {}
 
@@ -349,6 +356,149 @@ export class IssueService {
       this.databaseErrorHandler.handleDatabaseError(
         error,
         "getIssuesByCategory",
+        this.constructor.name,
+      );
+    }
+  }
+
+  // Student-Issue relationship methods
+  async assignIssueToStudent(
+    issueId: string,
+    studentId: string,
+    createdBy?: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("assignIssueToStudent");
+    try {
+      // Check if issue exists
+      const issue = await this.issueRepository.findById(issueId);
+      if (!issue) {
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignIssueToStudent",
+          ),
+        );
+      }
+
+      // Check if assignment already exists
+      const existingAssignment =
+        await this.studentsIssuesRepository.findAssignment(studentId, issueId);
+      if (existingAssignment) {
+        throw new AppException(
+          ErrorCodes.ISSUE_ALREADY_ASSIGNED,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignIssueToStudent",
+          ),
+        );
+      }
+
+      await this.studentsIssuesRepository.assignIssueToStudent(
+        studentId,
+        issueId,
+        createdBy,
+      );
+
+      this.logger.exit("assignIssueToStudent");
+      return {
+        success: true,
+        message: ISSUE_ASSIGNED_SUCCESSFULLY,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error assigning issue to student: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("assignIssueToStudent");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "assignIssueToStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async removeIssueFromStudent(
+    issueId: string,
+    studentId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    this.logger.enter("removeIssueFromStudent");
+    try {
+      // Check if assignment exists
+      const existingAssignment =
+        await this.studentsIssuesRepository.findAssignment(studentId, issueId);
+      if (!existingAssignment) {
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_ASSIGNED,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "removeIssueFromStudent",
+          ),
+        );
+      }
+
+      await this.studentsIssuesRepository.removeIssueFromStudent(
+        studentId,
+        issueId,
+      );
+
+      this.logger.exit("removeIssueFromStudent");
+      return {
+        success: true,
+        message: ISSUE_REMOVED_SUCCESSFULLY,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error removing issue from student: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("removeIssueFromStudent");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "removeIssueFromStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getStudentIssues(studentId: string): Promise<StudentsIssues[]> {
+    this.logger.enter("getStudentIssues");
+    try {
+      const studentIssues =
+        await this.studentsIssuesRepository.getIssuesByStudent(studentId);
+      this.logger.exit("getStudentIssues");
+      return studentIssues;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting student issues: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getStudentIssues");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getStudentIssues",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getIssueStudents(issueId: string): Promise<StudentsIssues[]> {
+    this.logger.enter("getIssueStudents");
+    try {
+      const issueStudents =
+        await this.studentsIssuesRepository.getStudentsByIssue(issueId);
+      this.logger.exit("getIssueStudents");
+      return issueStudents;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting issue students: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getIssueStudents");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getIssueStudents",
         this.constructor.name,
       );
     }

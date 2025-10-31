@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
-import { UserRole } from "../entities/user-role.entity";
+import { UserRole } from "@permissionEntities/user-role.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
 import { CustomLogger } from "@logger/custom-logger";
 

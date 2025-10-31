@@ -1,14 +1,24 @@
 import { SnakeNamingStrategy } from "typeorm-naming-strategies";
-import { User } from "../src/modules/users/entities/user.entity";
-import { Permission } from "../src/modules/permissions/entities/permission.entity";
-import { Role } from "../src/modules/permissions/entities/role.entity";
-import { UserRole } from "../src/modules/permissions/entities/user-role.entity";
-import { RolePermission } from "../src/modules/permissions/entities/role-permission.entity";
-import { UserDetails } from "../src/modules/user-details/entities/user-details.entity";
-import { Subject } from "../src/modules/subjects/entities/subject.entity";
-import { TutorSubject } from "../src/modules/subjects/entities/tutor-subject.entity";
-import { Category } from "../src/modules/categories/entities/category.entity";
-import { Issue } from "../src/modules/issues/entities/issue.entity";
+import { User } from "@userEntities/user.entity";
+import { Permission } from "@permissionEntities/permission.entity";
+import { Role } from "@permissionEntities/role.entity";
+import { UserRole } from "@permissionEntities/user-role.entity";
+import { RolePermission } from "@permissionEntities/role-permission.entity";
+import { UserDetails } from "@userDetailsEntities/user-details.entity";
+import { Subject } from "@subjectEntities/subject.entity";
+import { TutorSubject } from "@subjectEntities/tutor-subject.entity";
+import { Category } from "@categoryEntities/category.entity";
+import { Issue } from "@issueEntities/issue.entity";
+import { AssignmentStudent } from "@assignmentEntities/assignment-student.entity";
+import { AssignmentSubject } from "@assignmentEntities/assignment-subject.entity";
+import { Assignment } from "@assignmentEntities/assignment.entity";
+import { Email } from "@emailEntities/email.entity";
+import { StudentsIssues } from "@issueEntities/students-issues.entity";
+import { AssignmentSession } from "@assignmentEntities/assignment-session.entity";
+import { StudentSubject } from "@subjectEntities/student-subject.entity";
+import { Parent } from "@userEntities/parent.entity";
+import { Student } from "@userEntities/student.entity";
+import { StudentParent } from "@userEntities/student-parent.entity";
 
 /**
  * Shared Database Configuration
@@ -32,6 +42,7 @@ export const getDatabaseConfig = () => ({
   logger: "debug" as const,
   entities: [
     User,
+    AssignmentSession,
     Permission,
     Role,
     RolePermission,
@@ -41,6 +52,15 @@ export const getDatabaseConfig = () => ({
     TutorSubject,
     Category,
     Issue,
+    AssignmentStudent,
+    AssignmentSubject,
+    Assignment,
+    Email,
+    StudentsIssues,
+    StudentParent,
+    Student,
+    Parent,
+    StudentSubject,
   ],
   namingStrategy: new SnakeNamingStrategy(),
   // Connection pooling configuration for PostgreSQL
@@ -66,6 +86,7 @@ export const getDatabaseConfig = () => ({
  */
 export const getEntities = () => [
   User,
+  AssignmentSession,
   Permission,
   Role,
   RolePermission,
@@ -75,4 +96,13 @@ export const getEntities = () => [
   TutorSubject,
   Category,
   Issue,
+  AssignmentStudent,
+  AssignmentSubject,
+  Assignment,
+  Email,
+  StudentsIssues,
+  StudentParent,
+  Student,
+  Parent,
+  StudentSubject,
 ];

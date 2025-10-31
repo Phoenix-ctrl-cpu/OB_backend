@@ -1,3 +1,5 @@
+// Register tsconfig paths to resolve TypeScript path aliases
+import "tsconfig-paths/register";
 import { DataSource } from "typeorm";
 import { SnakeNamingStrategy } from "typeorm-naming-strategies";
 import * as dotenv from "dotenv";

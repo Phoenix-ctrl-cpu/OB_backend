@@ -42,6 +42,16 @@ import {
   ISSUE_ALREADY_ASSIGNED,
   ISSUE_NOT_ASSIGNED,
   CATEGORY_NOT_FOUND,
+  ASSIGNMENT_SUBJECT_ALREADY_EXISTS,
+  ASSIGNMENT_STUDENT_ALREADY_EXISTS,
+  ASSIGNMENT_ALREADY_ACTIVE,
+  ASSIGNMENT_ALREADY_INACTIVE,
+  ASSIGNMENT_UPDATE_FAILED,
+  EMAIL_NOT_FOUND,
+  PARENT_NOT_FOUND,
+  STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS,
+  STUDENT_PARENT_RELATIONSHIP_NOT_FOUND,
+  PARENT_ID_ALREADY_EXISTS,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -270,5 +280,57 @@ export const ErrorCodes = {
     "CE-2340",
     HttpStatusCode.NOT_FOUND,
     CATEGORY_NOT_FOUND,
+  ),
+  ASSIGNMENT_STUDENT_ALREADY_EXISTS: new CustomAppError(
+    "CE-2815",
+    HttpStatusCode.BAD_REQUEST,
+    ASSIGNMENT_STUDENT_ALREADY_EXISTS,
+  ),
+  ASSIGNMENT_SUBJECT_ALREADY_EXISTS: new CustomAppError(
+    "CE-2816",
+    HttpStatusCode.BAD_REQUEST,
+    ASSIGNMENT_SUBJECT_ALREADY_EXISTS,
+  ),
+  ASSIGNMENT_ALREADY_ACTIVE: new CustomAppError(
+    "CE-2817",
+    HttpStatusCode.BAD_REQUEST,
+    ASSIGNMENT_ALREADY_ACTIVE,
+  ),
+  ASSIGNMENT_ALREADY_INACTIVE: new CustomAppError(
+    "CE-2818",
+    HttpStatusCode.BAD_REQUEST,
+    ASSIGNMENT_ALREADY_INACTIVE,
+  ),
+  ASSIGNMENT_UPDATE_FAILED: new CustomAppError(
+    "CE-2819",
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    ASSIGNMENT_UPDATE_FAILED,
+  ),
+  EMAIL_NOT_FOUND: new CustomAppError(
+    "CE-2813",
+    HttpStatusCode.NOT_FOUND,
+    EMAIL_NOT_FOUND,
+  ),
+  // Parent related error codes
+  PARENT_NOT_FOUND: new CustomAppError(
+    "CE-3001",
+    HttpStatusCode.NOT_FOUND,
+    PARENT_NOT_FOUND,
+  ),
+  // Student-Parent relationship error codes
+  STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS: new CustomAppError(
+    "CE-3004",
+    HttpStatusCode.BAD_REQUEST,
+    STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS,
+  ),
+  STUDENT_PARENT_RELATIONSHIP_NOT_FOUND: new CustomAppError(
+    "CE-3005",
+    HttpStatusCode.NOT_FOUND,
+    STUDENT_PARENT_RELATIONSHIP_NOT_FOUND,
+  ),
+  PARENT_ID_ALREADY_EXISTS: new CustomAppError(
+    "CE-3003",
+    HttpStatusCode.BAD_REQUEST,
+    PARENT_ID_ALREADY_EXISTS,
   ),
 };

@@ -1,6 +1,6 @@
 import { ErrorCodes } from "@exception/error-codes";
 import * as jwt from "jsonwebtoken";
-import { JwtUser, JwtUserPayload } from "../types/jwt-user.type";
+import { JwtUser, JwtUserPayload } from "@common/types/jwt-user.type";
 
 export class JwtAuthUtil {
   private static readonly JWT_SECRET = process.env.JWT_SECRET;

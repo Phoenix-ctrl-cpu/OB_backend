@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as yaml from "yaml";
-import { LoggerConfig } from "../types/logger.type";
+import { LoggerConfig } from "@common/types/logger.type";
 
 export class CustomLogger {
   private context: string;

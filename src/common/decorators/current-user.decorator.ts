@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
-import { JwtUser } from "../types/jwt-user.type";
+import { JwtUser } from "@common/types/jwt-user.type";
 
 /**
  * Custom decorator to extract current user from request

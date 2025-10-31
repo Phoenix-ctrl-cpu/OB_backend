@@ -5,7 +5,7 @@ import {
 } from "./common/exception/custom-exception.types";
 import { CustomLogger } from "./common/logger/custom-logger";
 import { HttpStatusCode } from "./common/exception/http-status-codes";
-import { JwtAuthUtil } from "./common/auth/jwt-auth.util";
+import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
 import { ErrorCodes } from "@exception/error-codes";
 import { JwtUser, JwtUserPayload } from "./common/types/jwt-user.type";
 import { NextFunction } from "express";

@@ -3,8 +3,11 @@ import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { CustomLogger } from "@logger/custom-logger";
 import { SubjectRepository } from "./repositories/subject.repository";
 import { TutorSubjectRepository } from "./repositories/tutor-subject.repository";
-import { UserRepository } from "../users/repositories/user.repository";
+import { StudentSubjectRepository } from "./repositories/student-subject.repository";
+import { UserRepository } from "@userRepositories/user.repository";
+import { StudentRepository } from "@userRepositories/student.repository";
 import { Subject } from "./entities/subject.entity";
+import { StudentSubject } from "./entities/student-subject.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
 import {
   SubjectListResponseDto,
@@ -17,12 +20,17 @@ import {
   TutorSubjectListResponseDto,
   mapTutorSubjectToResponseDto,
 } from "./dto/tutor-subject.dto";
-import { PaginatedResponseDto } from "src/common/dto/pagination.dto";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import {
+  AssignSubjectToStudentDto,
+  StudentSubjectResponseDto,
+  StudentSubjectListResponseDto,
+} from "./dto/student-subject.dto";
+import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import { JwtUser } from "@common/types/jwt-user.type";
 import { AppException } from "@exception/app.exception";
 import { ErrorCodes } from "@exception/error-codes";
-import { PaginationConfig } from "src/common/config/pagination.config";
-import { UserType } from "src/common/enums/user.enums";
+import { PaginationConfig } from "@common/config/pagination.config";
+import { UserType } from "@common/enums/user.enums";
 
 @Injectable()
 export class SubjectService {
@@ -31,7 +39,9 @@ export class SubjectService {
   constructor(
     private readonly subjectRepository: SubjectRepository,
     private readonly tutorSubjectRepository: TutorSubjectRepository,
+    private readonly studentSubjectRepository: StudentSubjectRepository,
     private readonly userRepository: UserRepository,
+    private readonly studentRepository: StudentRepository,
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
   ) {}
 
@@ -582,5 +592,266 @@ export class SubjectService {
         this.constructor.name,
       );
     }
+  }
+
+  // Student-Subject Assignment Methods
+  async assignSubjectToStudent(
+    assignDto: AssignSubjectToStudentDto,
+    currentUser: JwtUser,
+  ): Promise<StudentSubjectResponseDto> {
+    this.logger.enter("assignSubjectToStudent");
+    this.logger.debug(
+      `Assigning subject ${assignDto.subjectId} to student ${assignDto.studentId}`,
+    );
+
+    try {
+      // Check if assignment already exists
+      const existingAssignment = await this.studentSubjectRepository.exists(
+        assignDto.studentId,
+        assignDto.subjectId,
+      );
+
+      if (existingAssignment) {
+        throw new AppException(
+          ErrorCodes.DUPLICATE_ENTRY,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignSubjectToStudent",
+          ),
+        );
+      }
+
+      // Verify student exists
+      const student = await this.studentRepository.findById(
+        assignDto.studentId,
+      );
+      if (!student) {
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignSubjectToStudent",
+          ),
+        );
+      }
+
+      // Verify subject exists
+      const subject = await this.subjectRepository.findById(
+        assignDto.subjectId,
+      );
+      if (!subject) {
+        throw new AppException(
+          ErrorCodes.SUBJECT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignSubjectToStudent",
+          ),
+        );
+      }
+
+      // Create the assignment
+      const studentSubject = await this.studentSubjectRepository.create({
+        studentId: assignDto.studentId,
+        subjectId: assignDto.subjectId,
+        createdBy: currentUser.sub,
+        updatedBy: currentUser.sub,
+      });
+
+      this.logger.exit("assignSubjectToStudent");
+      return this.mapStudentSubjectToResponseDto(studentSubject);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error assigning subject to student: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("assignSubjectToStudent");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "assignSubjectToStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async removeSubjectFromStudent(
+    studentId: string,
+    subjectId: string,
+  ): Promise<void> {
+    this.logger.enter("removeSubjectFromStudent");
+    this.logger.debug(
+      `Removing subject ${subjectId} from student ${studentId}`,
+    );
+
+    try {
+      const studentSubjectAssignment =
+        await this.studentSubjectRepository.findByStudentAndSubject(
+          studentId,
+          subjectId,
+        );
+
+      if (!studentSubjectAssignment) {
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "removeSubjectFromStudent",
+          ),
+        );
+      }
+
+      await this.studentSubjectRepository.delete(studentSubjectAssignment.id);
+      this.logger.exit("removeSubjectFromStudent");
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error removing subject from student: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("removeSubjectFromStudent");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "removeSubjectFromStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getStudentsBySubject(
+    subjectId: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<StudentSubjectListResponseDto> {
+    this.logger.enter("getStudentsBySubject");
+    this.logger.debug(`Getting students for subject ${subjectId}`);
+
+    try {
+      const { data, total } =
+        await this.studentSubjectRepository.findBySubjectId(
+          subjectId,
+          page,
+          limit,
+        );
+
+      const totalPages = Math.ceil(total / limit);
+
+      this.logger.exit("getStudentsBySubject");
+      return {
+        data: data.map((item) => this.mapStudentSubjectToResponseDto(item)),
+        total,
+        page,
+        limit,
+        totalPages,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting students by subject: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getStudentsBySubject");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getStudentsBySubject",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getSubjectsByStudent(
+    studentId: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<StudentSubjectListResponseDto> {
+    this.logger.enter("getSubjectsByStudent");
+    this.logger.debug(`Getting subjects for student ${studentId}`);
+
+    try {
+      const { data, total } =
+        await this.studentSubjectRepository.findByStudentId(
+          studentId,
+          page,
+          limit,
+        );
+
+      const totalPages = Math.ceil(total / limit);
+
+      this.logger.exit("getSubjectsByStudent");
+      return {
+        data: data.map((item) => this.mapStudentSubjectToResponseDto(item)),
+        total,
+        page,
+        limit,
+        totalPages,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting subjects by student: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getSubjectsByStudent");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getSubjectsByStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllStudentSubjectAssignments(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<StudentSubjectListResponseDto> {
+    this.logger.enter("getAllStudentSubjectAssignments");
+
+    try {
+      const { data, total } = await this.studentSubjectRepository.findAll(
+        page,
+        limit,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+
+      this.logger.exit("getAllStudentSubjectAssignments");
+      return {
+        data: data.map((item) => this.mapStudentSubjectToResponseDto(item)),
+        total,
+        page,
+        limit,
+        totalPages,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting all student subject assignments: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllStudentSubjectAssignments");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllStudentSubjectAssignments",
+        this.constructor.name,
+      );
+    }
+  }
+
+  private mapStudentSubjectToResponseDto(
+    studentSubject: StudentSubject,
+  ): StudentSubjectResponseDto {
+    return {
+      id: studentSubject.id,
+      studentId: studentSubject.studentId,
+      subjectId: studentSubject.subjectId,
+      student: {
+        id: studentSubject.student?.id,
+        firstName: studentSubject.student?.firstName,
+        lastName: studentSubject.student?.lastName,
+        email: studentSubject.student?.email,
+      },
+      subject: {
+        id: studentSubject.subject?.id,
+        name: studentSubject.subject?.name,
+      },
+      createdAt: studentSubject.createdAt,
+      updatedAt: studentSubject.updatedAt,
+      createdBy: studentSubject.createdBy,
+      updatedBy: studentSubject.updatedBy,
+    };
   }
 }

@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { CustomLogger } from "@logger/custom-logger";
 import { UserRepository } from "./repositories/user.repository";
 import * as bcryptLib from "bcrypt";
-import { JwtAuthUtil } from "../../common/auth/jwt-auth.util";
+import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
 
 // Type definitions for bcrypt until @types/bcrypt is installed
 interface BcryptModule {
@@ -15,7 +15,7 @@ const bcrypt = bcryptLib as BcryptModule;
 import { EmailService } from "../email/email.service";
 import * as crypto from "crypto";
 import { AppConfig } from "../../app.config";
-import { UserType, UserStatus } from "../../common/enums/user.enums";
+import { UserType, UserStatus } from "@common/enums/user.enums";
 import {
   PASSWORD_RESET_SUCCESSFULLY,
   PASSWORD_UPDATED_SUCCESSFULLY,
@@ -37,14 +37,14 @@ import {
   UpdateUserWithDetailsDto,
   UserResponseDto,
 } from "./dto/user.dto";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import { JwtUser } from "@common/types/jwt-user.type";
 
 import { User } from "@userEntities/user.entity";
 import { UserDetails } from "@userDetailsEntities/user-details.entity";
 import { CreateUserDetailsDto } from "../user-details/dto/user-details.dto";
 import { PermissionService } from "../permissions/services/permission.service";
 import { RoleResponseDto } from "../permissions/dto";
-import { PaginationConfig } from "src/common/config/pagination.config";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class UserService {

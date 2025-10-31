@@ -20,11 +20,12 @@ import {
   ApiBearerAuth,
   ApiSecurity,
   ApiBody,
+  ApiExcludeController,
 } from "@nestjs/swagger";
 import { Response } from "express";
 import { RequestMethod } from "@nestjs/common";
 import { PermissionService } from "../services/permission.service";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { RequireRoles } from "@common/decorators/permissions.decorator";
 import { RoleGuard } from "@common/guards/role.guard";
 import {
@@ -43,6 +44,7 @@ import {
  * Controller for managing permissions, roles, and user-role assignments
  * @class PermissionController
  */
+@ApiExcludeController() // Hide entire controller from Swagger
 @ApiTags("Permission Management")
 @ApiSecurity("apiSecretKey")
 @ApiBearerAuth("accessToken")

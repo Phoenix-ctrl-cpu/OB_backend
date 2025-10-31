@@ -1,6 +1,6 @@
 import { Controller, Get, Res, Param } from "@nestjs/common";
 import { RequestMethod } from "@nestjs/common";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import {
   ApiOkResponse,
@@ -12,7 +12,7 @@ import { UserDetailsService } from "./user-details.service";
 import {
   GET_USER_DETAILS_BY_USER_ID_API_OPERATION,
   GET_USER_DETAILS_BY_USER_ID_SUCCESS_RESPONSE,
-} from "src/common/swagger/constants/user-details/user-details.crud.constants";
+} from "@swagger/user-details/user-details.crud.constants";
 import { UserDetailsResponseDto } from "./dto/user-details.dto";
 
 @ApiTags("User Details")

@@ -10,8 +10,8 @@ import {
   Matches,
 } from "class-validator";
 import { Type } from "class-transformer";
-import { PaginationConfig } from "../config/pagination.config";
-import { UserType, UserStatus } from "../enums/user.enums";
+import { PaginationConfig } from "@common/config/pagination.config";
+import { UserType, UserStatus } from "@common/enums/user.enums";
 
 // Allowed user types for filtering (excludes admin for security)
 export const ALLOWED_USER_TYPES = [

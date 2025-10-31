@@ -12,7 +12,7 @@ import {
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { UserType, UserStatus, Gender } from "../../../common/enums/user.enums";
+import { UserType, UserStatus, Gender } from "@common/enums/user.enums";
 import { User } from "@userEntities/user.entity";
 
 export class CreateUserDto {

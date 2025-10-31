@@ -10,7 +10,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { RequestMethod } from "@nestjs/common";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import {
   ApiOkResponse,
@@ -29,11 +29,16 @@ import {
   TutorSubjectListResponseDto,
 } from "./dto/tutor-subject.dto";
 import {
+  AssignSubjectToStudentDto,
+  StudentSubjectResponseDto,
+  StudentSubjectListResponseDto,
+} from "./dto/student-subject.dto";
+import {
   PaginatedResponseDto,
   BaseSearchPaginationDto,
-} from "src/common/dto/pagination.dto";
-import { CurrentUser } from "src/common/decorators/current-user.decorator";
-import { JwtUser } from "src/common/types/jwt-user.type";
+} from "@common/dto/pagination.dto";
+import { CurrentUser } from "@common/decorators/current-user.decorator";
+import { JwtUser } from "@common/types/jwt-user.type";
 import {
   CREATE_SUBJECT_API_OPERATION,
   CREATE_SUBJECT_SUCCESS_RESPONSE,
@@ -45,7 +50,7 @@ import {
   GET_ALL_SUBJECTS_SUCCESS_RESPONSE,
   GET_SUBJECT_BY_ID_API_OPERATION,
   GET_SUBJECT_BY_ID_SUCCESS_RESPONSE,
-} from "src/common/swagger/constants/subject/subject.crud.constants";
+} from "@swagger/subject/subject.crud.constants";
 import {
   ASSIGN_SUBJECT_TO_TUTOR_API_OPERATION,
   ASSIGN_SUBJECT_TO_TUTOR_SUCCESS_RESPONSE,
@@ -57,7 +62,19 @@ import {
   GET_SUBJECTS_BY_TUTOR_SUCCESS_RESPONSE,
   GET_ALL_TUTOR_SUBJECT_ASSIGNMENTS_API_OPERATION,
   GET_ALL_TUTOR_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE,
-} from "src/common/swagger/constants/subject/tutor-subject.crud.constants";
+} from "@swagger/subject/tutor-subject.crud.constants";
+import {
+  ASSIGN_SUBJECT_TO_STUDENT_API_OPERATION,
+  ASSIGN_SUBJECT_TO_STUDENT_SUCCESS_RESPONSE,
+  REMOVE_SUBJECT_FROM_STUDENT_API_OPERATION,
+  REMOVE_SUBJECT_FROM_STUDENT_SUCCESS_RESPONSE,
+  GET_STUDENTS_BY_SUBJECT_API_OPERATION,
+  GET_STUDENTS_BY_SUBJECT_SUCCESS_RESPONSE,
+  GET_SUBJECTS_BY_STUDENT_API_OPERATION,
+  GET_SUBJECTS_BY_STUDENT_SUCCESS_RESPONSE,
+  GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_API_OPERATION,
+  GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE,
+} from "@swagger/subject/student-subject.crud.constants";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";
 import { RequirePermissions } from "@common/decorators/permissions.decorator";
@@ -256,6 +273,108 @@ export class SubjectController extends BaseController {
       res,
       "getAllTutorSubjectAssignments",
       () => this.subjectService.getAllTutorSubjectAssignments(page, limit),
+      RequestMethod.GET,
+    );
+  }
+
+  // Student-Subject Assignment APIs
+
+  @Post("assign-student")
+  @ApiOperation(ASSIGN_SUBJECT_TO_STUDENT_API_OPERATION)
+  @ApiBody({ type: AssignSubjectToStudentDto })
+  @ApiOkResponse({
+    ...ASSIGN_SUBJECT_TO_STUDENT_SUCCESS_RESPONSE,
+    type: StudentSubjectResponseDto,
+  })
+  @RequirePermissions("subject:assign")
+  async assignSubjectToStudent(
+    @Res() res: Response,
+    @Body() assignDto: AssignSubjectToStudentDto,
+    @CurrentUser() currentUser: JwtUser,
+  ) {
+    return this.handleRequest(
+      res,
+      "assignSubjectToStudent",
+      () => this.subjectService.assignSubjectToStudent(assignDto, currentUser),
+      RequestMethod.POST,
+    );
+  }
+
+  @Post("remove-student/:studentId/:subjectId")
+  @ApiOperation(REMOVE_SUBJECT_FROM_STUDENT_API_OPERATION)
+  @ApiOkResponse(REMOVE_SUBJECT_FROM_STUDENT_SUCCESS_RESPONSE)
+  @RequirePermissions("subject:assign")
+  async removeSubjectFromStudent(
+    @Res() res: Response,
+    @Param("studentId") studentId: string,
+    @Param("subjectId") subjectId: string,
+  ) {
+    return this.handleRequest(
+      res,
+      "removeSubjectFromStudent",
+      () => this.subjectService.removeSubjectFromStudent(studentId, subjectId),
+      RequestMethod.POST,
+    );
+  }
+
+  @Get("students/:subjectId")
+  @ApiOperation(GET_STUDENTS_BY_SUBJECT_API_OPERATION)
+  @ApiOkResponse({
+    ...GET_STUDENTS_BY_SUBJECT_SUCCESS_RESPONSE,
+    type: StudentSubjectListResponseDto,
+  })
+  @RequirePermissions("subject:read")
+  async getStudentsBySubject(
+    @Res() res: Response,
+    @Param("subjectId") subjectId: string,
+    @Query("page") page: number = 1,
+    @Query("limit") limit: number = 10,
+  ) {
+    return this.handleRequest(
+      res,
+      "getStudentsBySubject",
+      () => this.subjectService.getStudentsBySubject(subjectId, page, limit),
+      RequestMethod.GET,
+    );
+  }
+
+  @Get("subjects/:studentId/students")
+  @ApiOperation(GET_SUBJECTS_BY_STUDENT_API_OPERATION)
+  @ApiOkResponse({
+    ...GET_SUBJECTS_BY_STUDENT_SUCCESS_RESPONSE,
+    type: StudentSubjectListResponseDto,
+  })
+  @RequirePermissions("subject:read")
+  async getSubjectsByStudent(
+    @Res() res: Response,
+    @Param("studentId") studentId: string,
+    @Query("page") page: number = 1,
+    @Query("limit") limit: number = 10,
+  ) {
+    return this.handleRequest(
+      res,
+      "getSubjectsByStudent",
+      () => this.subjectService.getSubjectsByStudent(studentId, page, limit),
+      RequestMethod.GET,
+    );
+  }
+
+  @Get("student-assignments/all")
+  @ApiOperation(GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_API_OPERATION)
+  @ApiOkResponse({
+    ...GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE,
+    type: StudentSubjectListResponseDto,
+  })
+  @RequirePermissions("subject:read")
+  async getAllStudentSubjectAssignments(
+    @Res() res: Response,
+    @Query("page") page: number = 1,
+    @Query("limit") limit: number = 10,
+  ) {
+    return this.handleRequest(
+      res,
+      "getAllStudentSubjectAssignments",
+      () => this.subjectService.getAllStudentSubjectAssignments(page, limit),
       RequestMethod.GET,
     );
   }

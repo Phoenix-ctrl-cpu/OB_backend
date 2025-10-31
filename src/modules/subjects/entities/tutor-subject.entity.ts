@@ -7,8 +7,8 @@ import {
   ManyToOne,
   JoinColumn,
 } from "typeorm";
-import { User } from "../../../modules/users/entities/user.entity";
-import { Subject } from "./subject.entity";
+import { User } from "@userEntities/user.entity";
+import { Subject } from "@subjectEntities/subject.entity";
 
 @Entity("tutors_subjects")
 export class TutorSubject {

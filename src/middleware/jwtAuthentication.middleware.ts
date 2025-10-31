@@ -1,12 +1,12 @@
 import { Injectable, NestMiddleware } from "@nestjs/common";
 import { Request, Response, NextFunction } from "express";
-import { JwtAuthUtil } from "../common/auth/jwt-auth.util";
+import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { CustomLogger } from "@logger/custom-logger";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
 import { UserGuardDto } from "src/modules/users/dto/user.dto";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import { JwtUser } from "@common/types/jwt-user.type";
 
 @Injectable()
 /**

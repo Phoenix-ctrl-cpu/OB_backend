@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { RequestMethod } from "@nestjs/common";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import {
   ApiOkResponse,
@@ -32,21 +32,31 @@ import {
   GET_ISSUE_BY_ID_SUCCESS_RESPONSE,
   GET_ISSUES_BY_CATEGORY_API_OPERATION,
   GET_ISSUES_BY_CATEGORY_SUCCESS_RESPONSE,
-} from "src/common/swagger/constants/issue/issue.crud.constants";
+  ASSIGN_ISSUE_TO_STUDENT_API_OPERATION,
+  ASSIGN_ISSUE_TO_STUDENT_SUCCESS_RESPONSE,
+  REMOVE_ISSUE_FROM_STUDENT_API_OPERATION,
+  REMOVE_ISSUE_FROM_STUDENT_SUCCESS_RESPONSE,
+  GET_STUDENT_ISSUES_API_OPERATION,
+  GET_STUDENT_ISSUES_SUCCESS_RESPONSE,
+  GET_ISSUE_STUDENTS_API_OPERATION,
+  GET_ISSUE_STUDENTS_SUCCESS_RESPONSE,
+} from "@swagger/issue/issue.crud.constants";
 import {
   CreateIssueDto,
   UpdateIssueDto,
+  AssignIssueToStudentDto,
+  RemoveIssueFromStudentDto,
   IssueResponseDto,
 } from "./dto/issue.dto";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";
 import { RequirePermissions } from "@common/decorators/permissions.decorator";
-import { JwtUser } from "src/common/types/jwt-user.type";
+import { JwtUser } from "@common/types/jwt-user.type";
 import { CurrentUser } from "@common/decorators/current-user.decorator";
 import {
   PaginatedResponseDto,
   BaseSearchPaginationDto,
-} from "src/common/dto/pagination.dto";
+} from "@common/dto/pagination.dto";
 
 @ApiTags("Issue")
 @Controller("issue")
@@ -165,6 +175,79 @@ export class IssueController extends BaseController {
         return { success: true };
       },
       RequestMethod.POST,
+    );
+  }
+
+  // Student-Issue relationship endpoints
+  @Post(":id/assign-student")
+  @ApiOperation(ASSIGN_ISSUE_TO_STUDENT_API_OPERATION)
+  @ApiBody({ type: AssignIssueToStudentDto })
+  @ApiOkResponse(ASSIGN_ISSUE_TO_STUDENT_SUCCESS_RESPONSE)
+  @RequirePermissions("issue:student-assign")
+  async assignIssueToStudent(
+    @Res() res: Response,
+    @Param("id") issueId: string,
+    @Body() assignIssueToStudentDto: AssignIssueToStudentDto,
+  ) {
+    return this.handleRequest(
+      res,
+      "assignIssueToStudent",
+      () =>
+        this.issueService.assignIssueToStudent(
+          issueId,
+          assignIssueToStudentDto.studentId,
+        ),
+      RequestMethod.POST,
+    );
+  }
+
+  @Post(":id/remove-student")
+  @ApiOperation(REMOVE_ISSUE_FROM_STUDENT_API_OPERATION)
+  @ApiBody({ type: RemoveIssueFromStudentDto })
+  @ApiOkResponse(REMOVE_ISSUE_FROM_STUDENT_SUCCESS_RESPONSE)
+  @RequirePermissions("issue:student-remove")
+  async removeIssueFromStudent(
+    @Res() res: Response,
+    @Param("id") issueId: string,
+    @Body() removeIssueFromStudentDto: RemoveIssueFromStudentDto,
+  ) {
+    return this.handleRequest(
+      res,
+      "removeIssueFromStudent",
+      () =>
+        this.issueService.removeIssueFromStudent(
+          issueId,
+          removeIssueFromStudentDto.studentId,
+        ),
+      RequestMethod.POST,
+    );
+  }
+
+  @Get("student/:studentId/issues")
+  @ApiOperation(GET_STUDENT_ISSUES_API_OPERATION)
+  @ApiOkResponse(GET_STUDENT_ISSUES_SUCCESS_RESPONSE)
+  async getStudentIssues(
+    @Res() res: Response,
+    @Param("studentId") studentId: string,
+  ) {
+    return this.handleRequest(
+      res,
+      "getStudentIssues",
+      () => this.issueService.getStudentIssues(studentId),
+      RequestMethod.GET,
+    );
+  }
+
+  @Get(":id/students")
+  @ApiOperation(GET_ISSUE_STUDENTS_API_OPERATION)
+  @ApiOkResponse(GET_ISSUE_STUDENTS_SUCCESS_RESPONSE)
+  @RequirePermissions("issue:student-list")
+  async getIssueStudents(@Res() res: Response, @Param("id") issueId: string) {
+    return this.handleRequest(
+      res,
+      "getIssueStudents",
+      () => this.issueService.getIssueStudents(issueId),
+      RequestMethod.GET,
     );
   }
 }

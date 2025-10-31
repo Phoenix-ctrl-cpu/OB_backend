@@ -6,7 +6,7 @@ import {
   UpdateDateColumn,
   OneToMany,
 } from "typeorm";
-import { Issue } from "../../issues/entities/issue.entity";
+import { Issue } from "@issueEntities/issue.entity";
 
 @Entity({ name: "categories" })
 export class Category {

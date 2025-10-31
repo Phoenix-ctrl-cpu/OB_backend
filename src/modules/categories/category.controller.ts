@@ -7,7 +7,7 @@ import {
   ApiSecurity,
 } from "@nestjs/swagger";
 import { Response } from "express";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 import { CategoryService } from "./category.service";
 
 @ApiTags("Category")

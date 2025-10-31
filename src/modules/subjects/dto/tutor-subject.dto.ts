@@ -1,8 +1,8 @@
 import { IsUUID, IsDate, IsOptional } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { TutorSubject } from "../entities/tutor-subject.entity";
-import { User } from "../../users/entities/user.entity";
-import { Subject } from "../entities/subject.entity";
+import { TutorSubject } from "@subjectEntities/tutor-subject.entity";
+import { User } from "@userEntities/user.entity";
+import { Subject } from "@subjectEntities/subject.entity";
 
 export class AssignSubjectToTutorDto {
   @ApiProperty({

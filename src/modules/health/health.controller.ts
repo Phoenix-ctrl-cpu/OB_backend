@@ -7,7 +7,7 @@ import {
   DiskHealthIndicator,
 } from "@nestjs/terminus";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { BaseController } from "src/common/controller/base.controller";
+import { BaseController } from "@common/controller/base.controller";
 
 @ApiTags("Health")
 @Controller("health")

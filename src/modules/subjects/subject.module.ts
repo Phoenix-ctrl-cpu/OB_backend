@@ -4,9 +4,12 @@ import { SubjectController } from "./subject.controller";
 import { SubjectService } from "./subject.service";
 import { SubjectRepository } from "./repositories/subject.repository";
 import { TutorSubjectRepository } from "./repositories/tutor-subject.repository";
+import { StudentSubjectRepository } from "./repositories/student-subject.repository";
 import { Subject } from "./entities/subject.entity";
 import { TutorSubject } from "./entities/tutor-subject.entity";
-import { User } from "../users/entities/user.entity";
+import { StudentSubject } from "./entities/student-subject.entity";
+import { User } from "@userEntities/user.entity";
+import { Student } from "@userEntities/student.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
 import { PermissionModule } from "../permissions/permission.module";
 import { UserModule } from "../users/user.module";
@@ -15,7 +18,13 @@ import { PermissionGuard } from "@common/guards/permission.guard";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Subject, TutorSubject, User]),
+    TypeOrmModule.forFeature([
+      Subject,
+      TutorSubject,
+      StudentSubject,
+      User,
+      Student,
+    ]),
     PermissionModule,
     UserModule,
   ],
@@ -24,10 +33,16 @@ import { PermissionGuard } from "@common/guards/permission.guard";
     SubjectService,
     SubjectRepository,
     TutorSubjectRepository,
+    StudentSubjectRepository,
     DatabaseErrorHandlerService,
     PermissionGuard,
     RoleGuard,
   ],
-  exports: [SubjectRepository, TutorSubjectRepository, SubjectService],
+  exports: [
+    SubjectRepository,
+    TutorSubjectRepository,
+    StudentSubjectRepository,
+    SubjectService,
+  ],
 })
 export class SubjectModule {}

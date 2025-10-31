@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
-import { TutorSubject } from "../entities/tutor-subject.entity";
+import { TutorSubject } from "@subjectEntities/tutor-subject.entity";
 
 @Injectable()
 export class TutorSubjectRepository {

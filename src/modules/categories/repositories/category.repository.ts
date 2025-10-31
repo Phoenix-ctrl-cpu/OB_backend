@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Repository } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
-import { Category } from "../entities/category.entity";
+import { Category } from "@categoryEntities/category.entity";
 
 @Injectable()
 export class CategoryRepository {

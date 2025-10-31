@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { RoleRepository } from "../repositories/role.repository";
-import { PermissionRepository } from "../repositories/permission.repository";
-import { RolePermissionRepository } from "../repositories/role-permission.repository";
-import { UserRoleRepository } from "../repositories/user-role.repository";
+import { RoleRepository } from "@permissionRepositories/role.repository";
+import { PermissionRepository } from "@permissionRepositories/permission.repository";
+import { RolePermissionRepository } from "@permissionRepositories/role-permission.repository";
+import { UserRoleRepository } from "@permissionRepositories/user-role.repository";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
@@ -19,10 +19,10 @@ import {
   RolePermissionResponseDto,
   UserRoleResponseDto,
 } from "../dto";
-import { Role } from "../entities/role.entity";
-import { Permission } from "../entities/permission.entity";
-import { RolePermission } from "../entities/role-permission.entity";
-import { UserRole } from "../entities/user-role.entity";
+import { Role } from "@permissionEntities/role.entity";
+import { Permission } from "@permissionEntities/permission.entity";
+import { RolePermission } from "@permissionEntities/role-permission.entity";
+import { UserRole } from "@permissionEntities/user-role.entity";
 
 /**
  * Service for managing permissions, roles, and user-role assignments
