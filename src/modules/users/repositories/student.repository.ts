@@ -42,6 +42,7 @@ export class StudentRepository {
   async findById(id: string): Promise<Student | null> {
     return this.studentRepository.findOne({
       where: { id },
+      relations: ["studentParents", "studentParents.parent"],
     });
   }
 
