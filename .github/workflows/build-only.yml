@@ -50,7 +50,14 @@ jobs:
           SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
           NOTIFY_RECIPIENTS: ${{ vars.NOTIFY_RECIPIENTS }}
         run: |
-          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            RECIPIENTS_JSON="[]"
+          else
+            RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>/dev/null || echo "[]")
+          fi
+          if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
+            RECIPIENTS_JSON="[]"
+          fi
           echo "- From: $SENDGRID_FROM_EMAIL" >> $GITHUB_STEP_SUMMARY
           echo "- To: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
 
@@ -148,7 +155,14 @@ jobs:
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
           set -e
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "Error: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
           RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
+          if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
+            RECIPIENTS_JSON="[]"
+          fi
           SUBJECT="[Deploy success] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
 
           read -r -d '' HTML <<EOF || true
@@ -239,7 +253,14 @@ jobs:
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
           set -e
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "Error: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
           RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
+          if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
+            RECIPIENTS_JSON="[]"
+          fi
           SUBJECT="[Deploy failure] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
 
           read -r -d '' HTML <<EOF || true
