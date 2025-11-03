@@ -73,7 +73,17 @@ export class StudentRepository {
       createdTo,
     } = options;
 
-    const queryBuilder = this.studentRepository.createQueryBuilder("student");
+    const queryBuilder = this.studentRepository
+      .createQueryBuilder("student")
+      .distinct(true)
+      .leftJoinAndSelect("student.studentParents", "studentParents")
+      .leftJoin("studentParents.parent", "parent")
+      .addSelect([
+        "studentParents.id",
+        "parent.id",
+        "parent.firstName",
+        "parent.lastName",
+      ]);
 
     // Apply filters
     if (status) {
