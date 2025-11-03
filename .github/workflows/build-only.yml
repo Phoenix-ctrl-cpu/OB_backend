@@ -154,15 +154,33 @@ jobs:
           ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
-          set -e
-          if [ -z "$NOTIFY_RECIPIENTS" ]; then
-            echo "Error: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+          echo "=== SendGrid Notification Debug ===" >> $GITHUB_STEP_SUMMARY
+          if [ -z "$SENDGRID_API_KEY" ]; then
+            echo "ERROR: SENDGRID_API_KEY is not set" >> $GITHUB_STEP_SUMMARY
             exit 1
           fi
-          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
+          if [ -z "$SENDGRID_FROM_EMAIL" ]; then
+            echo "ERROR: SENDGRID_FROM_EMAIL is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "ERROR: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          echo "From: $SENDGRID_FROM_EMAIL" >> $GITHUB_STEP_SUMMARY
+          echo "Recipients: $NOTIFY_RECIPIENTS" >> $GITHUB_STEP_SUMMARY
+          
+          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>&1)
+          JQ_EXIT=$?
+          if [ $JQ_EXIT -ne 0 ]; then
+            echo "ERROR: Failed to parse recipients: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
           if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
             RECIPIENTS_JSON="[]"
           fi
+          echo "Recipients JSON: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
+          
           SUBJECT="[Deploy success] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
 
           read -r -d '' HTML <<EOF || true
@@ -203,17 +221,29 @@ jobs:
           $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
           EOF
 
-          RESP=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+          PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}' 2>&1)
+          JQ_PAYLOAD_EXIT=$?
+          if [ $JQ_PAYLOAD_EXIT -ne 0 ]; then
+            echo "ERROR: Failed to build JSON payload: $PAYLOAD" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST https://api.sendgrid.com/v3/mail/send \
             -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
             -H "Content-Type: application/json" \
-            -w "\n%{http_code}" \
-            -d "$(jq -n \
-                  --arg from "$SENDGRID_FROM_EMAIL" \
-                  --arg subject "$SUBJECT" \
-                  --arg html "$HTML" \
-                  --arg text "$PLAIN" \
-                  --argjson tos "$RECIPIENTS_JSON" \
-                  '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')")
+            -d "$PAYLOAD" 2>&1)
+          CURL_EXIT=$?
+          if [ $CURL_EXIT -ne 0 ]; then
+            echo "ERROR: curl failed with exit code $CURL_EXIT: $RESP" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          
           STATUS="${RESP##*$'\n'}"; BODY="${RESP%$'\n'$STATUS}"
           echo "SendGrid success HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
           if [ "$STATUS" != "202" ]; then
@@ -221,6 +251,7 @@ jobs:
             echo "${BODY}" >> $GITHUB_STEP_SUMMARY
             exit 1
           fi
+          echo "✅ Email notification sent successfully" >> $GITHUB_STEP_SUMMARY
 
       - name: Build Summary
         run: |
@@ -252,15 +283,33 @@ jobs:
           ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
-          set -e
-          if [ -z "$NOTIFY_RECIPIENTS" ]; then
-            echo "Error: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+          echo "=== SendGrid Notification Debug ===" >> $GITHUB_STEP_SUMMARY
+          if [ -z "$SENDGRID_API_KEY" ]; then
+            echo "ERROR: SENDGRID_API_KEY is not set" >> $GITHUB_STEP_SUMMARY
             exit 1
           fi
-          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
+          if [ -z "$SENDGRID_FROM_EMAIL" ]; then
+            echo "ERROR: SENDGRID_FROM_EMAIL is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "ERROR: NOTIFY_RECIPIENTS is not set" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          echo "From: $SENDGRID_FROM_EMAIL" >> $GITHUB_STEP_SUMMARY
+          echo "Recipients: $NOTIFY_RECIPIENTS" >> $GITHUB_STEP_SUMMARY
+          
+          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>&1)
+          JQ_EXIT=$?
+          if [ $JQ_EXIT -ne 0 ]; then
+            echo "ERROR: Failed to parse recipients: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
           if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
             RECIPIENTS_JSON="[]"
           fi
+          echo "Recipients JSON: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
+          
           SUBJECT="[Deploy failure] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
 
           read -r -d '' HTML <<EOF || true
@@ -301,20 +350,33 @@ jobs:
           $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
           EOF
 
-          RESP=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+          PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}' 2>&1)
+          JQ_PAYLOAD_EXIT=$?
+          if [ $JQ_PAYLOAD_EXIT -ne 0 ]; then
+            echo "ERROR: Failed to build JSON payload: $PAYLOAD" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST https://api.sendgrid.com/v3/mail/send \
             -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
             -H "Content-Type: application/json" \
-            -w "\n%{http_code}" \
-            -d "$(jq -n \
-                  --arg from "$SENDGRID_FROM_EMAIL" \
-                  --arg subject "$SUBJECT" \
-                  --arg html "$HTML" \
-                  --arg text "$PLAIN" \
-                  --argjson tos "$RECIPIENTS_JSON" \
-                  '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')")
+            -d "$PAYLOAD" 2>&1)
+          CURL_EXIT=$?
+          if [ $CURL_EXIT -ne 0 ]; then
+            echo "ERROR: curl failed with exit code $CURL_EXIT: $RESP" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          
           STATUS="${RESP##*$'\n'}"; BODY="${RESP%$'\n'$STATUS}"
           echo "SendGrid failure HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
           if [ "$STATUS" != "202" ]; then
             echo "SendGrid failure payload error body:" >> $GITHUB_STEP_SUMMARY
             echo "${BODY}" >> $GITHUB_STEP_SUMMARY
           fi
+          echo "✅ Email notification sent successfully" >> $GITHUB_STEP_SUMMARY
