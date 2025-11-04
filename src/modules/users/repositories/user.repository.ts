@@ -5,7 +5,6 @@ import {
   Between,
   MoreThanOrEqual,
   LessThanOrEqual,
-  Not,
   ILike,
 } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -188,9 +187,6 @@ export class UserRepository {
     if (type) {
       baseConditions.type = type;
       this.logger.debug(`Added type filter: ${type}`);
-    } else {
-      baseConditions.type = Not(UserType.ADMIN);
-      this.logger.debug(`Added default type filter: Not(ADMIN)`);
     }
 
     // Add status filter if provided (default to ACTIVE if not specified)

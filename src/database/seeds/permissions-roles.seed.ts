@@ -141,13 +141,6 @@ const ROLE_PERMISSIONS = {
   ],
   Reader: [
     // Master has most permissions except permission management
-    "user:create",
-    "user:read",
-    "user:list",
-    "user:update",
-    "user:delete",
-    "user:admin-reset-password",
-    "user:status-update",
     "subject:create",
     "subject:read",
     "subject:list",
@@ -179,8 +172,6 @@ const ROLE_PERMISSIONS = {
   ],
   Connect: [
     // Connect user has user and subject read/list permissions
-    "user:read",
-    "user:list",
     "subject:read",
     "subject:list",
     "issue:read",
