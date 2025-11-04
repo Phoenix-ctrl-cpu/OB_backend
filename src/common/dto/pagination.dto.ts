@@ -15,7 +15,7 @@ import { UserType, UserStatus } from "@common/enums/user.enums";
 
 // Allowed user types for filtering (excludes admin for security)
 export const ALLOWED_USER_TYPES = [
-  UserType.MASTER,
+  UserType.READER,
   UserType.CONNECT,
   UserType.TUTOR,
 ] as const;

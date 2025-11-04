@@ -253,7 +253,7 @@ export class IssueService {
 
       this.logger.debug("Checking user permissions for update");
       if (
-        currentUser.type === "admin" ||
+        (currentUser.type ?? "").toLowerCase() === "admin" ||
         currentUser.sub === existingIssue.createdBy
       ) {
         this.logger.debug("User has permission to update issue");

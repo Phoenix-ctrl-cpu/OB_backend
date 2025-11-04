@@ -217,7 +217,7 @@ export class PermissionService {
         );
       }
 
-      if (role.name === "admin") {
+      if (role.name === "Admin") {
         this.logger.debug(`Cannot delete system role: ${role.name}`);
         throw new AppException(
           ErrorCodes.CANNOT_DELETE_SYSTEM_ROLE,
@@ -714,10 +714,17 @@ export class PermissionService {
     this.logger.debug(`Checking role for user ${userId}: ${roleName}`);
 
     try {
+      const normalizedTarget = (roleName ?? "").trim().toLowerCase();
+      if (!normalizedTarget) {
+        this.logger.debug("Empty role name provided; returning false");
+        this.logger.exit("userHasRole");
+        return false;
+      }
       const userRoles =
         await this.userRoleRepository.getEffectiveUserRoles(userId);
       const hasRole = userRoles.some(
-        (userRole) => userRole.role.name === roleName,
+        (userRole) =>
+          (userRole.role?.name ?? "").toLowerCase() === normalizedTarget,
       );
 
       this.logger.debug(`User ${userId} has role ${roleName}: ${hasRole}`);

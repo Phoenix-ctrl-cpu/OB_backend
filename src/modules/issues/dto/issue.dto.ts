@@ -1,57 +1,87 @@
-import { IsString, IsOptional, MaxLength, IsUUID } from "class-validator";
+import {
+  IsString,
+  IsOptional,
+  MaxLength,
+  IsUUID,
+  IsNotEmpty,
+  MinLength,
+} from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { Issue } from "@issueEntities/issue.entity";
 
 export class CreateIssueDto {
   @ApiProperty({ example: "Login Issues" })
-  @IsString()
-  @MaxLength(100)
+  @IsNotEmpty({ message: "Title is required" })
+  @IsString({ message: "Title must be a string" })
+  @MinLength(3, { message: "Title must be at least 3 characters" })
+  @MaxLength(100, { message: "Title must not exceed 100 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   title: string;
 
   @ApiProperty({
-    example: "uuid-of-category",
+    example: "550e8400-e29b-41d4-a716-446655440000",
     description: "Category ID from the categories table",
   })
-  @IsUUID()
+  @IsNotEmpty({ message: "Category ID is required" })
+  @IsUUID("4", { message: "Category ID must be a valid UUID" })
   categoryId: string;
 
   @ApiProperty({ example: "User cannot login to the system", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Description must be a string" })
+  @MinLength(1, {
+    message: "Description must be at least 1 character when provided",
+  })
+  @MaxLength(5000, {
+    message: "Description must not exceed 5000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 }
 
 export class UpdateIssueDto {
   @ApiProperty({ example: "Login Issues", required: false })
   @IsOptional()
-  @IsString()
-  @MaxLength(100)
+  @IsString({ message: "Title must be a string" })
+  @MinLength(3, { message: "Title must be at least 3 characters" })
+  @MaxLength(100, { message: "Title must not exceed 100 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   title?: string;
 
   @ApiProperty({
-    example: "uuid-of-category",
+    example: "550e8400-e29b-41d4-a716-446655440000",
     description: "Category ID from the categories table",
     required: false,
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID("4", { message: "Category ID must be a valid UUID" })
   categoryId?: string;
 
   @ApiProperty({ example: "User cannot login to the system", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Description must be a string" })
+  @MinLength(1, {
+    message: "Description must be at least 1 character when provided",
+  })
+  @MaxLength(5000, {
+    message: "Description must not exceed 5000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 }
 
 export class AssignIssueToStudentDto {
-  @ApiProperty({ example: "student-uuid-here" })
-  @IsUUID()
+  @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
+  @IsNotEmpty({ message: "Student ID is required" })
+  @IsUUID("4", { message: "Student ID must be a valid UUID" })
   studentId: string;
 }
 
 export class RemoveIssueFromStudentDto {
-  @ApiProperty({ example: "student-uuid-here" })
-  @IsUUID()
+  @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
+  @IsNotEmpty({ message: "Student ID is required" })
+  @IsUUID("4", { message: "Student ID must be a valid UUID" })
   studentId: string;
 }
 

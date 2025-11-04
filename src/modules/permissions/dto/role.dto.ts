@@ -1,4 +1,10 @@
-import { IsString, IsOptional, IsUUID, Length } from "class-validator";
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  Length,
+  IsNotEmpty,
+} from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 /**
@@ -25,6 +31,7 @@ export class UpdateRoleDto {
     maxLength: 50,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   @Length(1, 50)
   name?: string;

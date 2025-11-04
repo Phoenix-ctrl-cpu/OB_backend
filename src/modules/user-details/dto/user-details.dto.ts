@@ -8,6 +8,7 @@ import {
   IsEnum,
   Min,
   Max,
+  IsNotEmpty,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
@@ -24,86 +25,103 @@ export class CreateUserDetailsDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsEnum(Gender)
   gender?: Gender;
 
   @ApiProperty({ example: "1990-01-15", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsDateString()
   dateOfBirth?: string;
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   mobilePhone?: string;
 
   @ApiProperty({ example: "+1234567891", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   homePhone?: string;
 
   @ApiProperty({ example: "+1234567892", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   workPhone?: string;
 
   @ApiProperty({ example: "123 Main St", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   street?: string;
 
   @ApiProperty({ example: "New York", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   city?: string;
 
   @ApiProperty({ example: "NY", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   state?: string;
 
   @ApiProperty({ example: "10001", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   zip?: string;
 
   @ApiProperty({ example: "Lincoln High School", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   highSchool?: string;
 
   @ApiProperty({ example: "Harvard University", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   undergradUniversity?: string;
 
   @ApiProperty({ example: "Computer Science", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   major?: string;
 
   @ApiProperty({ example: "Mathematics", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   minor?: string;
 
   @ApiProperty({ example: "MIT", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   school?: string;
 
   @ApiProperty({ example: "12th Grade", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   grade?: string;
 
   @ApiProperty({ example: 50.0, required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsNumber()
   @Min(0)
   @Max(999999.99)
@@ -112,11 +130,13 @@ export class CreateUserDetailsDto {
 
   @ApiProperty({ example: "Student notes here", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   notes?: string;
 
   @ApiProperty({ example: "creator-uuid-here", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsUUID()
   createdBy?: string;
 }
@@ -128,86 +148,103 @@ export class UpdateUserDetailsDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsEnum(Gender)
   gender?: Gender;
 
   @ApiProperty({ example: "1990-01-15", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsDateString()
   dateOfBirth?: string;
 
   @ApiProperty({ example: "secondary@example.com", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsEmail({}, { message: "Email must be a valid email address" })
   secondaryEmail?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   mobilePhone?: string;
 
   @ApiProperty({ example: "+1234567891", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   homePhone?: string;
 
   @ApiProperty({ example: "+1234567892", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   workPhone?: string;
 
   @ApiProperty({ example: "123 Main St", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   street?: string;
 
   @ApiProperty({ example: "New York", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   city?: string;
 
   @ApiProperty({ example: "NY", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   state?: string;
 
   @ApiProperty({ example: "10001", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   zip?: string;
 
   @ApiProperty({ example: "Lincoln High School", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   highSchool?: string;
 
   @ApiProperty({ example: "Harvard University", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   undergradUniversity?: string;
 
   @ApiProperty({ example: "Computer Science", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   major?: string;
 
   @ApiProperty({ example: "Mathematics", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   minor?: string;
 
   @ApiProperty({ example: "MIT", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   school?: string;
 
   @ApiProperty({ example: "12th Grade", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   grade?: string;
 
   @ApiProperty({ example: 75.0, required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsNumber()
   @Min(0)
   @Max(999999.99)
@@ -216,11 +253,13 @@ export class UpdateUserDetailsDto {
 
   @ApiProperty({ example: "Updated student notes", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   notes?: string;
 
   @ApiProperty({ example: "updater-uuid-here", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsUUID()
   updatedBy?: string;
 }

@@ -79,8 +79,7 @@ export class Student {
   homePhone: string;
 
   @Column({ name: "date_of_birth", type: "date", nullable: true })
-  @IsNotEmpty()
-  dateOfBirth: Date;
+  dateOfBirth: string | null;
 
   @Column({
     type: "enum",

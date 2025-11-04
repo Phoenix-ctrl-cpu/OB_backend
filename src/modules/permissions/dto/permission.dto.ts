@@ -1,4 +1,4 @@
-import { IsString, IsOptional, Length } from "class-validator";
+import { IsString, IsOptional, Length, IsNotEmpty } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { RoleResponseDto } from "./role.dto";
 
@@ -26,6 +26,7 @@ export class UpdatePermissionDto {
     maxLength: 100,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   @Length(1, 100)
   name?: string;

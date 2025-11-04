@@ -49,7 +49,7 @@ import {
 @ApiSecurity("apiSecretKey")
 @ApiBearerAuth("accessToken")
 @UseGuards(RoleGuard) // Apply role guard at controller level
-@RequireRoles("admin") // Only admin roles can access
+@RequireRoles("Admin", "admin") // Allow both for backward compatibility
 @Controller("permissions")
 export class PermissionController extends BaseController {
   constructor(private readonly permissionService: PermissionService) {

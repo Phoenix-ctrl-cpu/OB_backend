@@ -1,18 +1,40 @@
-import { IsString, IsUUID, IsDate, IsNotEmpty } from "class-validator";
+import {
+  IsString,
+  IsUUID,
+  IsDate,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Matches,
+} from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { Subject } from "@subjectEntities/subject.entity";
 
 export class CreateSubjectDto {
   @ApiProperty({ example: "Mathematics" })
-  @IsString()
-  @IsNotEmpty({ message: "Subject name cannot be empty" })
+  @IsNotEmpty({ message: "Subject name is required" })
+  @IsString({ message: "Subject name must be a string" })
+  @MinLength(2, { message: "Subject name must be at least 2 characters" })
+  @MaxLength(100, { message: "Subject name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9\s\-&',().]+$/, {
+    message:
+      "Subject name can only contain letters, numbers, spaces, and common punctuation (&, ', -, comma, period, parentheses)",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name: string;
 }
 
 export class UpdateSubjectDto {
   @ApiProperty({ example: "Mathematics" })
-  @IsString()
-  @IsNotEmpty({ message: "Subject name cannot be empty" })
+  @IsString({ message: "Subject name must be a string" })
+  @MinLength(2, { message: "Subject name must be at least 2 characters" })
+  @MaxLength(100, { message: "Subject name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9\s\-&',().]+$/, {
+    message:
+      "Subject name can only contain letters, numbers, spaces, and common punctuation (&, ', -, comma, period, parentheses)",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name: string;
 }
 

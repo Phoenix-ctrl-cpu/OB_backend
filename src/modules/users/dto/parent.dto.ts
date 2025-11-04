@@ -1,101 +1,268 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsString, IsOptional, IsEmail, IsDateString } from "class-validator";
+import {
+  IsString,
+  IsOptional,
+  IsEmail,
+  IsDateString,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Matches,
+} from "class-validator";
+import { Transform } from "class-transformer";
 import { Student } from "@userEntities/student.entity";
 import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
 
 export class CreateParentDto {
   @ApiProperty({ example: "jane.doe@example.com" })
-  @IsEmail()
+  @IsNotEmpty({ message: "Email is required" })
+  @IsEmail({}, { message: "Invalid email format" })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
 
   @ApiProperty({ example: "Jane" })
-  @IsString()
+  @IsNotEmpty({ message: "First name is required" })
+  @IsString({ message: "First name must be a string" })
+  @MinLength(1, { message: "First name must be at least 1 character" })
+  @MaxLength(100, { message: "First name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-']+$/, {
+    message:
+      "First name can only contain letters, spaces, hyphens, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   firstName: string;
 
   @ApiProperty({ example: "Doe" })
-  @IsString()
+  @IsNotEmpty({ message: "Last name is required" })
+  @IsString({ message: "Last name must be a string" })
+  @MinLength(1, { message: "Last name must be at least 1 character" })
+  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-']+$/, {
+    message:
+      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
 
   @ApiProperty({ example: "123 Main St", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Street must be a string" })
+  @MinLength(1, {
+    message: "Street must be at least 1 character when provided",
+  })
+  @MaxLength(255, { message: "Street must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
   @ApiProperty({ example: "New York", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "City must be a string" })
+  @MinLength(1, { message: "City must be at least 1 character when provided" })
+  @MaxLength(100, { message: "City must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+    message:
+      "City can only contain letters, spaces, hyphens, periods, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
   @ApiProperty({ example: "NY", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "State must be a string" })
+  @MinLength(2, {
+    message: "State must be at least 2 characters when provided",
+  })
+  @MaxLength(100, { message: "State must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+    message:
+      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
   @ApiProperty({ example: "10001", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Zip code must be a string" })
+  @MinLength(5, {
+    message: "Zip code must be at least 5 characters when provided",
+  })
+  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
+  @Matches(/^[0-9\-\s]+$/, {
+    message: "Zip code can only contain numbers, hyphens, and spaces",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Mobile phone must be a string" })
+  @MinLength(10, {
+    message: "Mobile phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Mobile phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
   @ApiProperty({ example: "+1234567891", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Home phone must be a string" })
+  @MinLength(10, {
+    message: "Home phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Home phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
   @ApiProperty({ example: "+1234567892", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Work phone must be a string" })
+  @MinLength(10, {
+    message: "Work phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Work phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 }
 
 export class UpdateParentDto {
   @ApiProperty({ example: "Jane", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "First name must be a string" })
+  @MinLength(1, { message: "First name must be at least 1 character" })
+  @MaxLength(100, { message: "First name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-']+$/, {
+    message:
+      "First name can only contain letters, spaces, hyphens, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
 
   @ApiProperty({ example: "Doe", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Last name must be a string" })
+  @MinLength(1, { message: "Last name must be at least 1 character" })
+  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-']+$/, {
+    message:
+      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
 
   @ApiProperty({ example: "123 Main St", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Street must be a string" })
+  @MinLength(1, {
+    message: "Street must be at least 1 character when provided",
+  })
+  @MaxLength(255, { message: "Street must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
   @ApiProperty({ example: "New York", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "City must be a string" })
+  @MinLength(1, { message: "City must be at least 1 character when provided" })
+  @MaxLength(100, { message: "City must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+    message:
+      "City can only contain letters, spaces, hyphens, periods, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
   @ApiProperty({ example: "NY", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "State must be a string" })
+  @MinLength(2, {
+    message: "State must be at least 2 characters when provided",
+  })
+  @MaxLength(100, { message: "State must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+    message:
+      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
   @ApiProperty({ example: "10001", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Zip code must be a string" })
+  @MinLength(5, {
+    message: "Zip code must be at least 5 characters when provided",
+  })
+  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
+  @Matches(/^[0-9\-\s]+$/, {
+    message: "Zip code can only contain numbers, hyphens, and spaces",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
   @ApiProperty({ example: "+1234567890", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Mobile phone must be a string" })
+  @MinLength(10, {
+    message: "Mobile phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Mobile phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
   @ApiProperty({ example: "+1234567891", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Home phone must be a string" })
+  @MinLength(10, {
+    message: "Home phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Home phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
   @ApiProperty({ example: "+1234567892", required: false })
   @IsOptional()
-  @IsString()
+  @IsString({ message: "Work phone must be a string" })
+  @MinLength(10, {
+    message: "Work phone must be at least 10 characters when provided",
+  })
+  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
+  @Matches(
+    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
+    {
+      message: "Work phone must be a valid phone number format",
+    },
+  )
+  @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 }
 

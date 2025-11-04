@@ -3,10 +3,10 @@
  * Defines the different types of users in the system
  */
 export enum UserType {
-  ADMIN = "admin",
-  MASTER = "master",
-  CONNECT = "connect",
-  TUTOR = "tutor",
+  ADMIN = "Admin",
+  READER = "Reader",
+  CONNECT = "Connect",
+  TUTOR = "Tutor",
 }
 
 /**

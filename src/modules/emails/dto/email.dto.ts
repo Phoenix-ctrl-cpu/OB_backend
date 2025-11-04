@@ -28,13 +28,15 @@ export class UpdateEmailDto {
     example: "user1@example.com,user2@example.com",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   recipients?: string;
 
   @ApiProperty({ example: "Welcome to our platform", required: false })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   subject?: string;
 
   @ApiProperty({
@@ -42,13 +44,15 @@ export class UpdateEmailDto {
       "Thank you for joining our platform. We are excited to have you on board!",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   body?: string;
 
   @ApiProperty({ example: "system", required: false })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   source?: string;
 }
 

@@ -117,7 +117,7 @@ CREATE TABLE users (
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     -- user type
-    type VARCHAR(20) NOT NULL CHECK (type IN ('admin','master','connect','tutor')),
+    type VARCHAR(20) NOT NULL CHECK (type IN ('Admin','Reader','Connect','Tutor')),
     status VARCHAR(20) DEFAULT 'active' CHECK (status IN ('active','inactive','suspended','pending')),
 
     -- login tracking fields

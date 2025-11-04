@@ -992,9 +992,19 @@ export class UserService {
       const newUser = await this.createUser(userData);
       delete newUser.password;
       // Assign role to user
-      const role: RoleResponseDto = await this.permissionService.getRoleByName(
-        newUser.type.toLowerCase(),
-      );
+      const roleName = String(newUser.type);
+      const role: RoleResponseDto =
+        await this.permissionService.getRoleByName(roleName);
+      if (!role) {
+        this.logger.error(`Role not found for type: ${roleName}`);
+        throw new AppException(
+          ErrorCodes.ROLE_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "createUserWithDetails",
+          ),
+        );
+      }
       await this.permissionService.assignRoleToUser({
         userId: newUser.id,
         roleId: role.id,

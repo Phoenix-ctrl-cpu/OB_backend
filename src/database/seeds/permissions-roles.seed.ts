@@ -80,26 +80,26 @@ const PERMISSIONS = [
 // Define the roles to be inserted
 const ROLES = [
   {
-    name: "admin",
+    name: "Admin",
     description: "Administrator with full system access",
   },
   {
-    name: "master",
-    description: "Master user with elevated privileges",
+    name: "Reader",
+    description: "Reader user with elevated privileges",
   },
   {
-    name: "connect",
+    name: "Connect",
     description: "Connect user for managing connections and communications",
   },
   {
-    name: "tutor",
+    name: "Tutor",
     description: "Tutor with basic access to teaching resources",
   },
 ];
 
 // Define role-permission mappings
 const ROLE_PERMISSIONS = {
-  admin: [
+  Admin: [
     // Admin has all permissions
     "user:create",
     "user:read",
@@ -139,7 +139,7 @@ const ROLE_PERMISSIONS = {
     "student:update",
     "student:delete",
   ],
-  master: [
+  Reader: [
     // Master has most permissions except permission management
     "user:create",
     "user:read",
@@ -177,7 +177,7 @@ const ROLE_PERMISSIONS = {
     "student:update",
     "student:delete",
   ],
-  connect: [
+  Connect: [
     // Connect user has user and subject read/list permissions
     "user:read",
     "user:list",
@@ -201,7 +201,7 @@ const ROLE_PERMISSIONS = {
     "student:update",
     "student:delete",
   ],
-  tutor: [
+  Tutor: [
     // Tutor has limited permissions - mostly read access
     "subject:read",
     "subject:list",

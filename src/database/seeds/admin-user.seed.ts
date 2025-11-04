@@ -37,7 +37,7 @@ const ADMIN_USER = {
   password: "Admin@123", // This will be hashed before inserting
   firstName: "Admin",
   lastName: "User",
-  type: "admin",
+  type: "Admin",
   status: "active",
 };
 
@@ -126,7 +126,7 @@ async function seedAdminUser() {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const adminRole: { id: string }[] = await queryRunner.query(
       "SELECT id FROM roles WHERE name = $1",
-      ["admin"],
+      ["Admin"],
     );
 
     if (adminRole.length === 0) {

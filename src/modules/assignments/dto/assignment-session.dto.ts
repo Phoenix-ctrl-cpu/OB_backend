@@ -62,6 +62,7 @@ export class CreateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   notes?: string;
 }
@@ -73,6 +74,7 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsDateString()
   date?: string;
 
@@ -82,6 +84,7 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   startTime?: string;
 
@@ -91,6 +94,7 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsNumber()
   @Min(1)
   duration?: number;
@@ -101,6 +105,7 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
+  @IsNotEmpty()
   @IsString()
   notes?: string;
 }

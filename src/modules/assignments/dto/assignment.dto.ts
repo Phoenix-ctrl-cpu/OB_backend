@@ -8,6 +8,7 @@ import {
   IsDate,
   ArrayMinSize,
   ValidateIf,
+  IsNotEmpty,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { User } from "@userEntities/user.entity";
@@ -22,13 +23,15 @@ export class CreateAssignmentDto {
   title: string;
 
   @ApiProperty({ example: "Complete calculus problems", required: false })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   description?: string;
 
   @ApiProperty({ example: 3600, required: false })
-  @IsNumber()
   @IsOptional()
+  @IsNotEmpty()
+  @IsNumber()
   duration?: number;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
@@ -36,8 +39,9 @@ export class CreateAssignmentDto {
   tutorId: string;
 
   @ApiProperty({ example: 50, required: false })
-  @IsNumber({ maxDecimalPlaces: 2 })
   @IsOptional()
+  @IsNotEmpty()
+  @IsNumber({ maxDecimalPlaces: 2 })
   clientRate?: number;
 
   @ApiProperty({
@@ -75,26 +79,30 @@ export class CreateAssignmentDto {
 
 export class UpdateAssignmentDto {
   @ApiProperty({ example: "Math Assignment 1", required: false })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   title?: string;
 
   @ApiProperty({ example: "Complete calculus problems", required: false })
-  @IsString()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   description?: string;
 
   @ApiProperty({ example: 3600, required: false })
-  @IsNumber()
   @IsOptional()
+  @IsNotEmpty()
+  @IsNumber()
   duration?: number;
 
   @ApiProperty({
     example: "550e8400-e29b-41d4-a716-446655440000",
     required: false,
   })
-  @IsUUID()
   @IsOptional()
+  @IsNotEmpty()
+  @IsUUID()
   tutorId?: string;
 
   @ApiProperty({
@@ -102,14 +110,16 @@ export class UpdateAssignmentDto {
     enum: ["active", "inactive", "pending"],
     required: false,
   })
+  @IsOptional()
+  @IsNotEmpty()
   @IsString()
   @IsIn(["active", "inactive", "pending"])
-  @IsOptional()
   status?: string;
 
   @ApiProperty({ example: 50, required: false })
-  @IsNumber({ maxDecimalPlaces: 2 })
   @IsOptional()
+  @IsNotEmpty()
+  @IsNumber({ maxDecimalPlaces: 2 })
   clientRate?: number;
 
   @ApiProperty({
@@ -177,9 +187,10 @@ export class UpdateAssignmentStudentDto {
     enum: ["active", "inactive", "pending", "completed"],
     required: false,
   })
+  @IsOptional()
+  @IsNotEmpty()
   @IsString()
   @IsIn(["active", "inactive", "pending", "completed"])
-  @IsOptional()
   status?: string;
 
   @ApiProperty({ example: "2025-12-31", required: false })
@@ -217,8 +228,9 @@ export class UpdateAssignmentSubjectDto {
     example: "550e8400-e29b-41d4-a716-446655440000",
     required: false,
   })
-  @IsUUID()
   @IsOptional()
+  @IsNotEmpty()
+  @IsUUID()
   updatedBy?: string;
 }
 
