@@ -202,6 +202,38 @@ export class UserRoleRepository {
   }
 
   /**
+   * Remove all roles from user (bulk delete)
+   * @param userId - User ID
+   * @returns Promise<number> - Number of roles removed
+   */
+  async removeAllRolesFromUser(userId: string): Promise<number> {
+    try {
+      this.logger.enter("removeAllRolesFromUser");
+      this.logger.debug(`Removing all roles from user: ${userId}`);
+
+      const deleteResult = await this.userRoleRepository
+        .createQueryBuilder()
+        .delete()
+        .from(UserRole)
+        .where("userId = :userId", { userId })
+        .execute();
+      const affectedCount = deleteResult.affected || 0;
+
+      this.logger.debug(`Removed ${affectedCount} roles from user: ${userId}`);
+      this.logger.exit("removeAllRolesFromUser");
+
+      return affectedCount;
+    } catch (error) {
+      this.logger.error(`Error removing all roles from user`, error);
+      return this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "UserRoleRepository",
+        "removeAllRolesFromUser",
+      );
+    }
+  }
+
+  /**
    * Update user role status
    * @param userId - User ID
    * @param roleId - Role ID

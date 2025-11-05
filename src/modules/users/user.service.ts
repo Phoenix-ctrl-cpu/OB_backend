@@ -1107,6 +1107,7 @@ export class UserService {
       const userData: Partial<User> = {};
       if (data.firstName !== undefined) userData.firstName = data.firstName;
       if (data.lastName !== undefined) userData.lastName = data.lastName;
+      if (data.type !== undefined) userData.type = data.type;
 
       // Add audit information
       userData.updatedBy = currentUser.sub;
@@ -1116,6 +1117,43 @@ export class UserService {
       if (Object.keys(userData).length > 1) {
         // More than just updatedBy
         updatedUser = await this.userRepository.updateUser(userId, userData);
+      }
+
+      // Handle role update if type has changed
+      if (data.type !== undefined && data.type !== existingUser.type) {
+        this.logger.debug(
+          `User type changed from ${existingUser.type} to ${data.type}. Updating user roles.`,
+        );
+
+        // Get the new role based on the new type
+        const newRoleName = data.type;
+        const newRole = await this.permissionService.getRoleByName(newRoleName);
+        if (!newRole) {
+          this.logger.error(`Role not found for type: ${newRoleName}`);
+          throw new AppException(
+            ErrorCodes.ROLE_NOT_FOUND,
+            new CustomExceptionSource(
+              this.constructor.name,
+              "updateUserWithDetails",
+            ),
+          );
+        }
+
+        // Remove all existing roles with a single bulk delete operation
+        const removedCount: number =
+          await this.permissionService.removeAllRolesFromUser(userId);
+        this.logger.debug(
+          `Removed ${removedCount} existing roles from user ${userId}`,
+        );
+
+        // Assign the new role
+        this.logger.debug(
+          `Assigning new role ${newRole.name} to user ${userId}`,
+        );
+        await this.permissionService.assignRoleToUser({
+          userId: userId,
+          roleId: newRole.id,
+        });
       }
 
       let updatedUserDetails = null as UserDetails | null;

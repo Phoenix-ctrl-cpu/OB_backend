@@ -635,6 +635,47 @@ export class PermissionService {
     }
   }
 
+  /**
+   * Remove all roles from user (bulk delete)
+   * @param userId - User ID
+   * @returns Promise<number> - Number of roles removed
+   */
+  async removeAllRolesFromUser(userId: string): Promise<number> {
+    this.logger.enter("removeAllRolesFromUser");
+    this.logger.debug(`Removing all roles from user: ${userId}`);
+
+    try {
+      const sanitizedUserId = (userId ?? "").trim();
+      if (!sanitizedUserId) {
+        this.logger.error("removeAllRolesFromUser called with empty userId");
+        throw new AppException(
+          ErrorCodes.BAD_REQUEST_ERROR,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "removeAllRolesFromUser",
+          ),
+        );
+      }
+      const removedCount: number =
+        await this.userRoleRepository.removeAllRolesFromUser(sanitizedUserId);
+      this.logger.debug(
+        `Successfully removed ${removedCount} roles from user: ${sanitizedUserId}`,
+      );
+      this.logger.exit("removeAllRolesFromUser");
+      return removedCount;
+    } catch (error) {
+      this.logger.error(`Error removing all roles from user`, error);
+      if (error instanceof AppException) {
+        throw error;
+      }
+      return this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "PermissionService",
+        "removeAllRolesFromUser",
+      );
+    }
+  }
+
   // ==================== PERMISSION CHECKING ====================
 
   /**

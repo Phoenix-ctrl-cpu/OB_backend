@@ -533,6 +533,17 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
 
+  @ApiProperty({
+    example: UserType.TUTOR,
+    enum: UserType,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(UserType, {
+    message: "Type must be a valid user type",
+  })
+  type?: UserType;
+
   // User Details fields
   @ApiProperty({
     example: Gender.MALE,
