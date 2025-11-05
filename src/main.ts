@@ -5,7 +5,7 @@ import { initializeTransactionalContext } from "typeorm-transactional";
 import { AppModule } from "./app.module";
 import { Application } from "./application";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
-import { ValidationPipe } from "@nestjs/common";
+import { ValidationPipe, BadRequestException } from "@nestjs/common";
 import { join } from "path";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Request, Response } from "express";
@@ -40,6 +40,34 @@ async function bootstrap(): Promise<void> {
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
+      exceptionFactory: (errors) => {
+        // Return only the first error message
+        if (errors.length > 0) {
+          const firstError = errors[0];
+          const firstConstraint = Object.values(
+            firstError.constraints || {},
+          )[0];
+          const rawMessage =
+            firstConstraint || "Invalid input provided in the request";
+          const message =
+            typeof rawMessage === "string"
+              ? rawMessage
+              : Array.isArray(rawMessage)
+                ? (rawMessage as string[]).join(", ")
+                : String(rawMessage);
+
+          return new BadRequestException({
+            statusCode: 400,
+            message,
+            error: "Bad Request",
+          });
+        }
+        return new BadRequestException({
+          statusCode: 400,
+          message: "Invalid input provided in the request",
+          error: "Bad Request",
+        });
+      },
     }),
   );
 
