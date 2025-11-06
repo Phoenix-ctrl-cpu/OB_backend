@@ -51,14 +51,14 @@ export class StudentParentResponseDto {
 
   @ApiProperty({
     description: "User who created the relationship",
-    example: "123e4567-e89b-12d3-a456-426614174000",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
     description: "User who last updated the relationship",
-    example: "123e4567-e89b-12d3-a456-426614174000",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;
@@ -125,7 +125,7 @@ export class ParentListResponseDto {
 // Query DTOs for pagination, searching, and sorting
 export class StudentParentQueryDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter relationships created from this date (YYYY-MM-DD)",
   })
@@ -134,7 +134,7 @@ export class StudentParentQueryDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter relationships created until this date (YYYY-MM-DD)",
   })
@@ -143,7 +143,7 @@ export class StudentParentQueryDto extends BaseSearchPaginationDto {
   createdTo?: string;
 
   @ApiProperty({
-    example: "student",
+    example: "OPTIONAL",
     required: false,
     description: "Search by student name or email",
   })
@@ -152,7 +152,7 @@ export class StudentParentQueryDto extends BaseSearchPaginationDto {
   studentSearch?: string;
 
   @ApiProperty({
-    example: "parent",
+    example: "OPTIONAL",
     required: false,
     description: "Search by parent name or email",
   })
@@ -163,7 +163,7 @@ export class StudentParentQueryDto extends BaseSearchPaginationDto {
 
 export class ParentsByStudentQueryDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter parents created from this date (YYYY-MM-DD)",
   })
@@ -172,7 +172,7 @@ export class ParentsByStudentQueryDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter parents created until this date (YYYY-MM-DD)",
   })
@@ -183,7 +183,7 @@ export class ParentsByStudentQueryDto extends BaseSearchPaginationDto {
 
 export class StudentsByParentQueryDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter students created from this date (YYYY-MM-DD)",
   })
@@ -192,7 +192,7 @@ export class StudentsByParentQueryDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter students created until this date (YYYY-MM-DD)",
   })
@@ -203,7 +203,7 @@ export class StudentsByParentQueryDto extends BaseSearchPaginationDto {
 
 export class StudentsWithParentsQueryDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter students created from this date (YYYY-MM-DD)",
   })
@@ -212,7 +212,7 @@ export class StudentsWithParentsQueryDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter students created until this date (YYYY-MM-DD)",
   })
@@ -248,77 +248,77 @@ export class StudentWithParentsDto {
 
   @ApiProperty({
     description: "Student street address",
-    example: "123 Main St",
+    example: "OPTIONAL",
     required: false,
   })
   street?: string;
 
   @ApiProperty({
     description: "Student city",
-    example: "New York",
+    example: "OPTIONAL",
     required: false,
   })
   city?: string;
 
   @ApiProperty({
     description: "Student state",
-    example: "NY",
+    example: "OPTIONAL",
     required: false,
   })
   state?: string;
 
   @ApiProperty({
     description: "Student zip code",
-    example: "10001",
+    example: "OPTIONAL",
     required: false,
   })
   zip?: string;
 
   @ApiProperty({
     description: "Student school",
-    example: "ABC High School",
+    example: "OPTIONAL",
     required: false,
   })
   school?: string;
 
   @ApiProperty({
     description: "Student grade",
-    example: "10th",
+    example: "OPTIONAL",
     required: false,
   })
   grade?: string;
 
   @ApiProperty({
     description: "Student gender",
-    example: "male",
+    example: "OPTIONAL",
     required: false,
   })
   gender?: string;
 
   @ApiProperty({
     description: "Student notes",
-    example: "Excellent student",
+    example: "OPTIONAL",
     required: false,
   })
   notes?: string;
 
   @ApiProperty({
     description: "Student mobile phone",
-    example: "+1234567890",
+    example: "OPTIONAL",
     required: false,
   })
   mobilePhone?: string;
 
   @ApiProperty({
     description: "Student home phone",
-    example: "+1234567890",
+    example: "OPTIONAL",
     required: false,
   })
   homePhone?: string;
 
   @ApiProperty({
     description: "Student date of birth",
-    example: "2005-01-01",
+    example: "OPTIONAL",
     required: false,
   })
   dateOfBirth?: Date;

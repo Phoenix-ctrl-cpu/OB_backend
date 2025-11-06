@@ -1,4 +1,4 @@
-import { IsUUID, IsDate, IsOptional } from "class-validator";
+import { IsUUID, IsDate, IsOptional, IsNotEmpty } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { TutorSubject } from "@subjectEntities/tutor-subject.entity";
 import { User } from "@userEntities/user.entity";
@@ -6,17 +6,19 @@ import { Subject } from "@subjectEntities/subject.entity";
 
 export class AssignSubjectToTutorDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "123-455-755-443",
     description: "UUID of the tutor user",
   })
-  @IsUUID()
+  @IsNotEmpty({ message: "Tutor ID is required" })
+  @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
   tutorId: string;
 
   @ApiProperty({
     example: "550e8400-e29b-41d4-a716-446655440001",
     description: "UUID of the subject to assign",
   })
-  @IsUUID()
+  @IsNotEmpty({ message: "Subject ID is required" })
+  @IsUUID("4", { message: "Subject ID must be a valid UUID" })
   subjectId: string;
 }
 
@@ -41,12 +43,12 @@ export class TutorSubjectResponseDto {
   @IsDate()
   updatedAt: Date;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, example: "OPTIONAL" })
   @IsOptional()
   @IsUUID()
   createdBy?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, example: "OPTIONAL" })
   @IsOptional()
   @IsUUID()
   updatedBy?: string;

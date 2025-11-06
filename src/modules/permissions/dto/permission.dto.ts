@@ -1,4 +1,12 @@
-import { IsString, IsOptional, Length, IsNotEmpty } from "class-validator";
+import {
+  IsString,
+  IsOptional,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Matches,
+} from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { RoleResponseDto } from "./role.dto";
 
@@ -11,8 +19,15 @@ export class CreatePermissionDto {
     example: "create_assignment",
     maxLength: 100,
   })
-  @IsString()
-  @Length(1, 100)
+  @IsNotEmpty({ message: "Permission name is required" })
+  @IsString({ message: "Permission name must be a string" })
+  @MinLength(1, { message: "Permission name must be at least 1 character" })
+  @MaxLength(100, { message: "Permission name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9_\-]+$/, {
+    message:
+      "Permission name can only contain letters, numbers, underscores, and hyphens",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name: string;
 }
 
@@ -26,9 +41,14 @@ export class UpdatePermissionDto {
     maxLength: 100,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
-  @Length(1, 100)
+  @IsString({ message: "Permission name must be a string" })
+  @MinLength(1, { message: "Permission name must be at least 1 character" })
+  @MaxLength(100, { message: "Permission name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9_\-]+$/, {
+    message:
+      "Permission name can only contain letters, numbers, underscores, and hyphens",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name?: string;
 }
 

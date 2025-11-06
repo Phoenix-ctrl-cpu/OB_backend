@@ -20,14 +20,14 @@ export class CreateIssueDto {
   title: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "Category ID from the categories table",
     description: "Category ID from the categories table",
   })
   @IsNotEmpty({ message: "Category ID is required" })
   @IsUUID("4", { message: "Category ID must be a valid UUID" })
   categoryId: string;
 
-  @ApiProperty({ example: "User cannot login to the system", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Description must be a string" })
   @MinLength(1, {
@@ -41,7 +41,7 @@ export class CreateIssueDto {
 }
 
 export class UpdateIssueDto {
-  @ApiProperty({ example: "Login Issues", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Title must be a string" })
   @MinLength(3, { message: "Title must be at least 3 characters" })
@@ -50,7 +50,7 @@ export class UpdateIssueDto {
   title?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     description: "Category ID from the categories table",
     required: false,
   })
@@ -58,7 +58,7 @@ export class UpdateIssueDto {
   @IsUUID("4", { message: "Category ID must be a valid UUID" })
   categoryId?: string;
 
-  @ApiProperty({ example: "User cannot login to the system", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Description must be a string" })
   @MinLength(1, {
@@ -106,7 +106,7 @@ export class IssueResponseDto {
   @ApiProperty({ type: CategoryDto })
   category: CategoryDto;
 
-  @ApiProperty({ example: "User cannot login to the system", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   description?: string;
 
   @ApiProperty({ example: "2023-01-01T00:00:00.000Z" })
@@ -118,7 +118,7 @@ export class IssueResponseDto {
   @ApiProperty({ example: "creator-uuid-here" })
   createdBy: string;
 
-  @ApiProperty({ example: "updater-uuid-here", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   updatedBy?: string;
 }
 

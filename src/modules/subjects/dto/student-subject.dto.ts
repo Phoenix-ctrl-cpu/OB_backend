@@ -6,18 +6,18 @@ export class AssignSubjectToStudentDto {
     description: "Student ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
   })
-  @IsNotEmpty()
-  @IsString()
-  @IsUUID()
+  @IsNotEmpty({ message: "Student ID is required" })
+  @IsString({ message: "Student ID must be a string" })
+  @IsUUID("4", { message: "Student ID must be a valid UUID" })
   studentId: string;
 
   @ApiProperty({
     description: "Subject ID",
     example: "123e4567-e89b-12d3-a456-426614174001",
   })
-  @IsNotEmpty()
-  @IsString()
-  @IsUUID()
+  @IsNotEmpty({ message: "Subject ID is required" })
+  @IsString({ message: "Subject ID must be a string" })
+  @IsUUID("4", { message: "Subject ID must be a valid UUID" })
   subjectId: string;
 }
 
@@ -74,14 +74,14 @@ export class StudentSubjectResponseDto {
 
   @ApiProperty({
     description: "Created by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174003",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
     description: "Updated by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174003",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;

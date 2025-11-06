@@ -2,9 +2,12 @@ import {
   IsString,
   IsOptional,
   IsUUID,
-  Length,
   IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Matches,
 } from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 /**
@@ -16,8 +19,15 @@ export class CreateRoleDto {
     example: "admin",
     maxLength: 50,
   })
-  @IsString()
-  @Length(1, 50)
+  @IsNotEmpty({ message: "Role name is required" })
+  @IsString({ message: "Role name must be a string" })
+  @MinLength(1, { message: "Role name must be at least 1 character" })
+  @MaxLength(50, { message: "Role name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z0-9_\-\s]+$/, {
+    message:
+      "Role name can only contain letters, numbers, underscores, hyphens, and spaces",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name: string;
 }
 
@@ -31,9 +41,14 @@ export class UpdateRoleDto {
     maxLength: 50,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
-  @Length(1, 50)
+  @IsString({ message: "Role name must be a string" })
+  @MinLength(1, { message: "Role name must be at least 1 character" })
+  @MaxLength(50, { message: "Role name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z0-9_\-\s]+$/, {
+    message:
+      "Role name can only contain letters, numbers, underscores, hyphens, and spaces",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   name?: string;
 }
 
@@ -96,8 +111,15 @@ export class AssignPermissionsToRoleDto {
     ],
     type: [String],
   })
-  @IsString({ each: true })
-  @IsUUID("4", { each: true })
+  @IsNotEmpty({ message: "Permission IDs are required" })
+  @IsString({
+    each: true,
+    message: "Each permission ID must be a string",
+  })
+  @IsUUID("4", {
+    each: true,
+    message: "Each permission ID must be a valid UUID",
+  })
   permissionIds: string[];
 }
 
@@ -109,13 +131,15 @@ export class AssignRoleToUserDto {
     description: "User ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
   })
-  @IsUUID("4")
+  @IsNotEmpty({ message: "User ID is required" })
+  @IsUUID("4", { message: "User ID must be a valid UUID" })
   userId: string;
 
   @ApiProperty({
     description: "Role ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
   })
-  @IsUUID("4")
+  @IsNotEmpty({ message: "Role ID is required" })
+  @IsUUID("4", { message: "Role ID must be a valid UUID" })
   roleId: string;
 }

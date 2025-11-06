@@ -14,14 +14,22 @@ import { Student } from "@userEntities/student.entity";
 import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
 
 export class CreateParentDto {
-  @ApiProperty({ example: "jane.doe@example.com" })
+  @ApiProperty({
+    example: "test@gmail.com",
+    description: "Parent's email address",
+    required: true,
+  })
   @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Invalid email format" })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
 
-  @ApiProperty({ example: "Jane" })
+  @ApiProperty({
+    example: "Jane",
+    description: "Parent's first name",
+    required: true,
+  })
   @IsNotEmpty({ message: "First name is required" })
   @IsString({ message: "First name must be a string" })
   @MinLength(1, { message: "First name must be at least 1 character" })
@@ -33,7 +41,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   firstName: string;
 
-  @ApiProperty({ example: "Doe" })
+  @ApiProperty({
+    example: "Doe",
+    description: "Parent's last name",
+    required: true,
+  })
   @IsNotEmpty({ message: "Last name is required" })
   @IsString({ message: "Last name must be a string" })
   @MinLength(1, { message: "Last name must be at least 1 character" })
@@ -45,7 +57,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Street address (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
@@ -55,7 +71,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "City (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -67,7 +87,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "State (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -81,7 +105,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Zip code (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -94,7 +122,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Mobile phone number (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -110,7 +142,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Home phone number (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -126,7 +162,11 @@ export class CreateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Work phone number (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
   @MinLength(10, {
@@ -144,7 +184,11 @@ export class CreateParentDto {
 }
 
 export class UpdateParentDto {
-  @ApiProperty({ example: "Jane", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Parent's first name (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
   @MinLength(1, { message: "First name must be at least 1 character" })
@@ -156,7 +200,11 @@ export class UpdateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
 
-  @ApiProperty({ example: "Doe", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Parent's last name (optional)",
+    required: false,
+  })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
   @MinLength(1, { message: "Last name must be at least 1 character" })
@@ -168,17 +216,26 @@ export class UpdateParentDto {
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Street address (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "Street must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  street?: string;
+  street?: string | null;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "City (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -187,10 +244,14 @@ export class UpdateParentDto {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
-  @Transform(({ value }) => (value as string)?.trim())
-  city?: string;
+  city?: string | null;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "State (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -201,10 +262,14 @@ export class UpdateParentDto {
     message:
       "State can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
-  @Transform(({ value }) => (value as string)?.trim())
-  state?: string;
+  state?: string | null;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Zip code (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -214,10 +279,14 @@ export class UpdateParentDto {
   @Matches(/^[0-9\-\s]+$/, {
     message: "Zip code can only contain numbers, hyphens, and spaces",
   })
-  @Transform(({ value }) => (value as string)?.trim())
-  zip?: string;
+  zip?: string | null;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Mobile phone number (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -230,10 +299,14 @@ export class UpdateParentDto {
       message: "Mobile phone must be a valid phone number format",
     },
   )
-  @Transform(({ value }) => (value as string)?.trim())
-  mobilePhone?: string;
+  mobilePhone?: string | null;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Home phone number (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -246,10 +319,14 @@ export class UpdateParentDto {
       message: "Home phone must be a valid phone number format",
     },
   )
-  @Transform(({ value }) => (value as string)?.trim())
-  homePhone?: string;
+  homePhone?: string | null;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({
+    example: "OPTIONAL",
+    description: "Work phone number (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
   @MinLength(10, {
@@ -262,8 +339,7 @@ export class UpdateParentDto {
       message: "Work phone must be a valid phone number format",
     },
   )
-  @Transform(({ value }) => (value as string)?.trim())
-  workPhone?: string;
+  workPhone?: string | null;
 }
 
 export class ParentResponseDto {
@@ -279,25 +355,25 @@ export class ParentResponseDto {
   @ApiProperty({ example: "Doe" })
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   zip?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   homePhone?: string;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   workPhone?: string;
 
   @ApiProperty({ example: false })
@@ -310,18 +386,22 @@ export class ParentResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440003",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;
 
-  @ApiProperty({ type: [Student], required: false })
+  @ApiProperty({
+    type: [Student],
+    example: "OPTIONAL",
+    required: false,
+  })
   students?: Student[];
 }
 
@@ -338,25 +418,25 @@ export class ParentWithStudentsResponseDto {
   @ApiProperty({ example: "Doe" })
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   zip?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   homePhone?: string;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   workPhone?: string;
 
   @ApiProperty({ example: false })
@@ -369,13 +449,13 @@ export class ParentWithStudentsResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440003",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;
@@ -385,12 +465,12 @@ export class ParentWithStudentsResponseDto {
 }
 
 export class ParentQueryDto extends BaseSearchPaginationDto {
-  @ApiProperty({ example: "2025-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString()
   createdFrom?: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString()
   createdTo?: string;

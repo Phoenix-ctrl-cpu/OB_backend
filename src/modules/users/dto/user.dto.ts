@@ -71,7 +71,7 @@ export class CreateUserDto {
   type?: UserType;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
@@ -80,21 +80,21 @@ export class CreateUserDto {
 }
 
 export class UpdateUserDto {
-  @ApiProperty({ example: "user@example.com", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Email must be a valid email address" })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email?: string;
 
-  @ApiProperty({ example: "password123", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Password must be a string" })
   @MinLength(6, { message: "Password must be at least 6 characters" })
   @MaxLength(100, { message: "Password must not exceed 100 characters" })
   password?: string;
 
-  @ApiProperty({ example: "John", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
   @MinLength(1, { message: "First name must be at least 1 character" })
@@ -106,7 +106,7 @@ export class UpdateUserDto {
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
 
-  @ApiProperty({ example: "Doe", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
   @MinLength(1, { message: "Last name must be at least 1 character" })
@@ -142,7 +142,7 @@ export class UpdateUserDto {
   status?: UserStatus;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
@@ -243,7 +243,7 @@ export class UpdateUserStatusDto {
   status: UserStatus;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
@@ -324,7 +324,7 @@ export class CreateUserWithDetailsDto {
   })
   gender?: Gender;
 
-  @ApiProperty({ example: "1990-01-15", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString(
     {},
@@ -332,14 +332,14 @@ export class CreateUserWithDetailsDto {
   )
   dateOfBirth?: string;
 
-  @ApiProperty({ example: "secondary@example.com", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Secondary email must be a valid email address" })
   @MaxLength(255, { message: "Secondary email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   secondaryEmail?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -355,7 +355,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -371,7 +371,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
   @MinLength(10, {
@@ -387,7 +387,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
@@ -397,7 +397,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -409,7 +409,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -423,7 +423,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -436,7 +436,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "High school must be a string" })
   @MinLength(1, {
@@ -446,7 +446,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   highSchool?: string;
 
-  @ApiProperty({ example: "Harvard University", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Undergrad university must be a string" })
   @MinLength(1, {
@@ -458,7 +458,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   undergradUniversity?: string;
 
-  @ApiProperty({ example: "Computer Science", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Major must be a string" })
   @MinLength(1, { message: "Major must be at least 1 character when provided" })
@@ -466,7 +466,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   major?: string;
 
-  @ApiProperty({ example: "Mathematics", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Minor must be a string" })
   @MinLength(1, { message: "Minor must be at least 1 character when provided" })
@@ -474,7 +474,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   minor?: string;
 
-  @ApiProperty({ example: "MIT", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "School must be a string" })
   @MinLength(1, {
@@ -484,7 +484,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "12th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Grade must be a string" })
   @MinLength(1, { message: "Grade must be at least 1 character when provided" })
@@ -492,7 +492,7 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
-  @ApiProperty({ example: 50.0, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsNumber({}, { message: "Hourly rate must be a number" })
   @Min(0, { message: "Hourly rate must be at least 0" })
@@ -500,7 +500,7 @@ export class CreateUserWithDetailsDto {
   @Type(() => Number)
   hourlyRate?: number;
 
-  @ApiProperty({ example: "Student notes here", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
@@ -509,7 +509,7 @@ export class CreateUserWithDetailsDto {
 }
 
 export class UpdateUserWithDetailsDto {
-  @ApiProperty({ example: "John", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
   @MinLength(1, { message: "First name must be at least 1 character" })
@@ -521,7 +521,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
 
-  @ApiProperty({ example: "Doe", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
   @MinLength(1, { message: "Last name must be at least 1 character" })
@@ -557,7 +557,7 @@ export class UpdateUserWithDetailsDto {
   })
   gender?: Gender;
 
-  @ApiProperty({ example: "1990-01-15", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString(
     {},
@@ -565,14 +565,14 @@ export class UpdateUserWithDetailsDto {
   )
   dateOfBirth?: string;
 
-  @ApiProperty({ example: "secondary@example.com", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Secondary email must be a valid email address" })
   @MaxLength(255, { message: "Secondary email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   secondaryEmail?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -588,7 +588,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -604,7 +604,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
-  @ApiProperty({ example: "+1234567892", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
   @MinLength(10, {
@@ -620,7 +620,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
@@ -630,7 +630,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -642,7 +642,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -656,7 +656,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -669,7 +669,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "High school must be a string" })
   @MinLength(1, {
@@ -679,7 +679,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   highSchool?: string;
 
-  @ApiProperty({ example: "Harvard University", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Undergrad university must be a string" })
   @MinLength(1, {
@@ -691,7 +691,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   undergradUniversity?: string;
 
-  @ApiProperty({ example: "Computer Science", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Major must be a string" })
   @MinLength(1, { message: "Major must be at least 1 character when provided" })
@@ -699,7 +699,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   major?: string;
 
-  @ApiProperty({ example: "Mathematics", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Minor must be a string" })
   @MinLength(1, { message: "Minor must be at least 1 character when provided" })
@@ -707,7 +707,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   minor?: string;
 
-  @ApiProperty({ example: "MIT", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "School must be a string" })
   @MinLength(1, {
@@ -717,7 +717,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "12th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Grade must be a string" })
   @MinLength(1, { message: "Grade must be at least 1 character when provided" })
@@ -725,7 +725,7 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
-  @ApiProperty({ example: 50.0, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsNumber({}, { message: "Hourly rate must be a number" })
   @Min(0, { message: "Hourly rate must be at least 0" })
@@ -733,7 +733,7 @@ export class UpdateUserWithDetailsDto {
   @Type(() => Number)
   hourlyRate?: number;
 
-  @ApiProperty({ example: "Updated student notes", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
@@ -785,34 +785,34 @@ export class UserResponseDto {
   })
   status?: UserStatus;
 
-  @ApiProperty({ example: 0, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   signInCount?: number;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   currentSignInAt?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   lastSignInAt?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   currentSignInIp?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   lastSignInIp?: string;
 
   @ApiProperty({ example: false })
   isDeleted: boolean;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   createdBy?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   updatedBy?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   resetToken?: string;
 
-  @ApiProperty({ example: null, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   resetTokenExpiry?: string;
 
   @ApiProperty({ example: "2024-01-01T00:00:00.000Z" })
@@ -867,7 +867,7 @@ export const mapPaginatedUsersToResponseDto = (paginatedData: {
 
 export class LogoutDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
     description: "User ID (required only when JWT token is invalid/expired)",
   })

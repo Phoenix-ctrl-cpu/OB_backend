@@ -48,7 +48,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
@@ -58,7 +58,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -70,7 +70,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -84,7 +84,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -97,7 +97,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "School must be a string" })
   @MinLength(1, {
@@ -107,7 +107,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "10th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Grade must be a string" })
   @MinLength(1, { message: "Grade must be at least 1 character when provided" })
@@ -115,7 +115,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
-  @ApiProperty({ example: "male", enum: Gender, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   @IsOptional()
   @IsEnum(Gender, {
     message:
@@ -123,14 +123,14 @@ export class CreateStudentDto {
   })
   gender?: Gender;
 
-  @ApiProperty({ example: "Student notes", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -146,7 +146,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -162,7 +162,7 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
-  @ApiProperty({ example: "2000-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString(
     {},
@@ -172,7 +172,7 @@ export class CreateStudentDto {
 }
 
 export class UpdateStudentDto {
-  @ApiProperty({ example: "John", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
   @MinLength(1, { message: "First name must be at least 1 character" })
@@ -184,7 +184,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
 
-  @ApiProperty({ example: "Doe", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
   @MinLength(1, { message: "Last name must be at least 1 character" })
@@ -196,7 +196,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Street must be a string" })
   @MinLength(1, {
@@ -206,7 +206,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
@@ -218,7 +218,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
   @MinLength(2, {
@@ -232,7 +232,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
   @MinLength(5, {
@@ -245,7 +245,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "School must be a string" })
   @MinLength(1, {
@@ -255,7 +255,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "10th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Grade must be a string" })
   @MinLength(1, { message: "Grade must be at least 1 character when provided" })
@@ -263,7 +263,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
-  @ApiProperty({ example: "male", enum: Gender, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   @IsOptional()
   @IsEnum(Gender, {
     message:
@@ -271,14 +271,14 @@ export class UpdateStudentDto {
   })
   gender?: Gender;
 
-  @ApiProperty({ example: "Student notes", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
   @MinLength(10, {
@@ -294,7 +294,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
   @MinLength(10, {
@@ -310,7 +310,7 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
-  @ApiProperty({ example: "2000-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString(
     {},
@@ -318,7 +318,7 @@ export class UpdateStudentDto {
   )
   dateOfBirth?: string;
 
-  @ApiProperty({ example: "active", enum: StudentStatus, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: StudentStatus, required: false })
   @IsOptional()
   @IsEnum(StudentStatus, {
     message:
@@ -340,40 +340,40 @@ export class StudentResponseDto {
   @ApiProperty({ example: "Doe" })
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   school?: string;
 
-  @ApiProperty({ example: "10th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   grade?: string;
 
-  @ApiProperty({ example: "male", enum: Gender, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   gender?: Gender;
 
-  @ApiProperty({ example: "Student notes", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   notes?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   homePhone?: string;
 
-  @ApiProperty({ example: "2000-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   dateOfBirth?: Date;
 
-  @ApiProperty({ example: "active", enum: StudentStatus })
+  @ApiProperty({ example: "OPTIONAL", enum: StudentStatus })
   status: StudentStatus;
 
   @ApiProperty({ example: false })
@@ -386,18 +386,22 @@ export class StudentResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440003",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;
 
-  @ApiProperty({ type: [Parent], required: false })
+  @ApiProperty({
+    type: [Parent],
+    example: "OPTIONAL",
+    required: false,
+  })
   parents?: Parent[];
 }
 
@@ -414,40 +418,40 @@ export class StudentWithParentsResponseDto {
   @ApiProperty({ example: "Doe" })
   lastName: string;
 
-  @ApiProperty({ example: "123 Main St", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   street?: string;
 
-  @ApiProperty({ example: "New York", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   city?: string;
 
-  @ApiProperty({ example: "NY", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   state?: string;
 
-  @ApiProperty({ example: "10001", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   zip?: string;
 
-  @ApiProperty({ example: "Lincoln High School", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   school?: string;
 
-  @ApiProperty({ example: "10th Grade", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   grade?: string;
 
-  @ApiProperty({ example: "male", enum: Gender, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   gender?: Gender;
 
-  @ApiProperty({ example: "Student notes", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   notes?: string;
 
-  @ApiProperty({ example: "+1234567890", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   mobilePhone?: string;
 
-  @ApiProperty({ example: "+1234567891", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   homePhone?: string;
 
-  @ApiProperty({ example: "2000-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   dateOfBirth?: Date;
 
-  @ApiProperty({ example: "active", enum: StudentStatus })
+  @ApiProperty({ example: "OPTIONAL", enum: StudentStatus })
   status: StudentStatus;
 
   @ApiProperty({ example: false })
@@ -460,13 +464,13 @@ export class StudentWithParentsResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
+    example: "OPTIONAL",
     required: false,
   })
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440003",
+    example: "OPTIONAL",
     required: false,
   })
   updatedBy?: string;
@@ -476,17 +480,17 @@ export class StudentWithParentsResponseDto {
 }
 
 export class StudentQueryDto extends BaseSearchPaginationDto {
-  @ApiProperty({ example: "active", enum: StudentStatus, required: false })
+  @ApiProperty({ example: "OPTIONAL", enum: StudentStatus, required: false })
   @IsOptional()
   @IsEnum(StudentStatus)
   status?: StudentStatus;
 
-  @ApiProperty({ example: "2025-01-01", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString()
   createdFrom?: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsDateString()
   createdTo?: string;

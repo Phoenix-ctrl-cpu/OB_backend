@@ -9,7 +9,11 @@ import {
   ArrayMinSize,
   ValidateIf,
   IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Min,
 } from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { User } from "@userEntities/user.entity";
 import { Subject } from "@subjectEntities/subject.entity";
@@ -19,29 +23,43 @@ import { Parent } from "@userEntities/parent.entity";
 
 export class CreateAssignmentDto {
   @ApiProperty({ example: "Math Assignment 1" })
-  @IsString()
+  @IsNotEmpty({ message: "Title is required" })
+  @IsString({ message: "Title must be a string" })
+  @MinLength(1, { message: "Title must be at least 1 character" })
+  @MaxLength(255, { message: "Title must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   title: string;
 
-  @ApiProperty({ example: "Complete calculus problems", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Description must be a string" })
+  @MinLength(1, {
+    message: "Description must be at least 1 character when provided",
+  })
+  @MaxLength(5000, { message: "Description must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 
-  @ApiProperty({ example: 3600, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsNumber()
+  @IsNumber({}, { message: "Duration must be a valid number" })
+  @Min(1, { message: "Duration must be at least 1 second" })
   duration?: number;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsUUID()
+  @IsNotEmpty({ message: "Tutor ID is required" })
+  @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
   tutorId: string;
 
-  @ApiProperty({ example: 50, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    {
+      message: "Client rate must be a valid number with up to 2 decimal places",
+    },
+  )
+  @Min(0, { message: "Client rate must be at least 0" })
   clientRate?: number;
 
   @ApiProperty({
@@ -55,9 +73,13 @@ export class CreateAssignmentDto {
     type: [String],
     isArray: true,
   })
-  @IsArray()
+  @IsNotEmpty({ message: "Student IDs are required" })
+  @IsArray({ message: "Student IDs must be an array" })
   @ArrayMinSize(1, { message: "At least one student ID is required" })
-  @IsUUID(4, { each: true })
+  @IsUUID(4, {
+    each: true,
+    message: "Each student ID must be a valid UUID",
+  })
   studentIds: string[];
 
   @ApiProperty({
@@ -71,55 +93,70 @@ export class CreateAssignmentDto {
     type: [String],
     isArray: true,
   })
-  @IsArray()
+  @IsNotEmpty({ message: "Subject IDs are required" })
+  @IsArray({ message: "Subject IDs must be an array" })
   @ArrayMinSize(1, { message: "At least one subject ID is required" })
-  @IsUUID(4, { each: true })
+  @IsUUID(4, {
+    each: true,
+    message: "Each subject ID must be a valid UUID",
+  })
   subjectIds: string[];
 }
 
 export class UpdateAssignmentDto {
-  @ApiProperty({ example: "Math Assignment 1", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Title must be a string" })
+  @MinLength(1, { message: "Title must be at least 1 character" })
+  @MaxLength(255, { message: "Title must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   title?: string;
 
-  @ApiProperty({ example: "Complete calculus problems", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Description must be a string" })
+  @MinLength(1, {
+    message: "Description must be at least 1 character when provided",
+  })
+  @MaxLength(5000, { message: "Description must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 
-  @ApiProperty({ example: 3600, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsNumber()
+  @IsNumber({}, { message: "Duration must be a valid number" })
+  @Min(1, { message: "Duration must be at least 1 second" })
   duration?: number;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsUUID()
+  @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
   tutorId?: string;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending"],
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
-  @IsIn(["active", "inactive", "pending"])
+  @IsString({ message: "Status must be a string" })
+  @IsIn(["active", "inactive", "pending"], {
+    message: "Status must be one of: active, inactive, pending",
+  })
   status?: string;
 
-  @ApiProperty({ example: 50, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    {
+      message: "Client rate must be a valid number with up to 2 decimal places",
+    },
+  )
+  @Min(0, { message: "Client rate must be at least 0" })
   clientRate?: number;
 
   @ApiProperty({
@@ -134,11 +171,14 @@ export class UpdateAssignmentDto {
     isArray: true,
   })
   @ValidateIf((o: UpdateAssignmentDto) => o.studentIds !== undefined)
-  @IsArray()
+  @IsArray({ message: "Student IDs must be an array" })
   @ArrayMinSize(1, {
     message: "At least one student ID is required when studentIds is provided",
   })
-  @IsUUID(4, { each: true })
+  @IsUUID(4, {
+    each: true,
+    message: "Each student ID must be a valid UUID",
+  })
   @IsOptional()
   studentIds?: string[];
 
@@ -154,83 +194,93 @@ export class UpdateAssignmentDto {
     isArray: true,
   })
   @ValidateIf((o: UpdateAssignmentDto) => o.subjectIds !== undefined)
-  @IsArray()
+  @IsArray({ message: "Subject IDs must be an array" })
   @ArrayMinSize(1, {
     message: "At least one subject ID is required when subjectIds is provided",
   })
-  @IsUUID(4, { each: true })
+  @IsUUID(4, {
+    each: true,
+    message: "Each subject ID must be a valid UUID",
+  })
   @IsOptional()
   subjectIds?: string[];
 }
 
 export class CreateAssignmentStudentDto {
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsUUID()
+  @IsNotEmpty({ message: "Assignment ID is required" })
+  @IsUUID("4", { message: "Assignment ID must be a valid UUID" })
   assignmentId: string;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsUUID()
+  @IsNotEmpty({ message: "Student ID is required" })
+  @IsUUID("4", { message: "Student ID must be a valid UUID" })
   studentId: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   targetDate?: Date;
 
-  @ApiProperty({ example: "2025-12-30", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   completionDate?: Date;
 }
 
 export class UpdateAssignmentStudentDto {
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
-  @IsIn(["active", "inactive", "pending", "completed"])
+  @IsString({ message: "Status must be a string" })
+  @IsIn(["active", "inactive", "pending", "completed"], {
+    message: "Status must be one of: active, inactive, pending, completed",
+  })
   status?: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   targetDate?: Date;
 
-  @ApiProperty({ example: "2025-12-30", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   completionDate?: Date;
 }
 
 export class UpdateAssignmentStudentStatusDto {
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
     required: true,
   })
-  @IsString()
-  @IsIn(["active", "inactive", "pending", "completed"])
+  @IsNotEmpty({ message: "Status is required" })
+  @IsString({ message: "Status must be a string" })
+  @IsIn(["active", "inactive", "pending", "completed"], {
+    message: "Status must be one of: active, inactive, pending, completed",
+  })
   status?: string;
 }
 
 export class CreateAssignmentSubjectDto {
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsUUID()
+  @IsNotEmpty({ message: "Assignment ID is required" })
+  @IsUUID("4", { message: "Assignment ID must be a valid UUID" })
   assignmentId: string;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsUUID()
+  @IsNotEmpty({ message: "Subject ID is required" })
+  @IsUUID("4", { message: "Subject ID must be a valid UUID" })
   subjectId: string;
 }
 
 export class UpdateAssignmentSubjectDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsUUID()
+  @IsUUID("4", { message: "Updated by must be a valid UUID" })
   updatedBy?: string;
 }
 
@@ -245,18 +295,18 @@ export class AssignmentStudentResponseDto {
   studentId: string;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
   })
   @IsString()
   status: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsDate()
   @IsOptional()
   targetDate?: Date;
 
-  @ApiProperty({ example: "2025-12-30", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsDate()
   @IsOptional()
   completionDate?: Date;
@@ -303,12 +353,12 @@ export class AssignmentResponseDto {
   @IsString()
   title: string;
 
-  @ApiProperty({ example: "Complete calculus problems", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsString()
   @IsOptional()
   description?: string;
 
-  @ApiProperty({ example: 3600, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   duration?: number;
@@ -318,18 +368,18 @@ export class AssignmentResponseDto {
   tutorId: string;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
   })
   @IsString()
   status: string;
 
-  @ApiProperty({ example: 50, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   clientRate?: number;
 
-  @ApiProperty({ example: 40, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   tutorRate?: number;
@@ -347,7 +397,7 @@ export class AssignmentResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsUUID()
@@ -355,7 +405,7 @@ export class AssignmentResponseDto {
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsUUID()
@@ -365,19 +415,27 @@ export class AssignmentResponseDto {
   @ApiProperty({ type: () => User })
   tutor: User;
 
-  @ApiProperty({ type: () => User, required: false })
+  @ApiProperty({ type: () => User, example: "OPTIONAL", required: false })
   @IsOptional()
   createdByUser?: User;
 
-  @ApiProperty({ type: () => User, required: false })
+  @ApiProperty({ type: () => User, example: "OPTIONAL", required: false })
   @IsOptional()
   updatedByUser?: User;
 
-  @ApiProperty({ type: [AssignmentStudentResponseDto], required: false })
+  @ApiProperty({
+    type: [AssignmentStudentResponseDto],
+    example: "OPTIONAL",
+    required: false,
+  })
   @IsOptional()
   students?: AssignmentStudentResponseDto[];
 
-  @ApiProperty({ type: [AssignmentSubjectResponseDto], required: false })
+  @ApiProperty({
+    type: [AssignmentSubjectResponseDto],
+    example: "OPTIONAL",
+    required: false,
+  })
   @IsOptional()
   subjects?: AssignmentSubjectResponseDto[];
 }
@@ -419,18 +477,18 @@ export class StudentWithParentsResponseDto {
   studentId: string;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
   })
   @IsString()
   status: string;
 
-  @ApiProperty({ example: "2025-12-31", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsDate()
   @IsOptional()
   targetDate?: Date;
 
-  @ApiProperty({ example: "2025-12-30", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsDate()
   @IsOptional()
   completionDate?: Date;
@@ -446,7 +504,7 @@ export class StudentWithParentsResponseDto {
   @ApiProperty({ type: () => Student })
   student: Student;
 
-  @ApiProperty({ type: [Parent], required: false })
+  @ApiProperty({ type: [Parent], example: "OPTIONAL", required: false })
   @IsOptional()
   parents?: Parent[];
 }
@@ -461,12 +519,12 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   @IsString()
   title: string;
 
-  @ApiProperty({ example: "Complete calculus problems", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsString()
   @IsOptional()
   description?: string;
 
-  @ApiProperty({ example: 3600, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   duration?: number;
@@ -476,18 +534,18 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   tutorId: string;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     enum: ["active", "inactive", "pending", "completed"],
   })
   @IsString()
   status: string;
 
-  @ApiProperty({ example: 50, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   clientRate?: number;
 
-  @ApiProperty({ example: 40, required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsNumber()
   @IsOptional()
   tutorRate?: number;
@@ -505,7 +563,7 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsUUID()
@@ -513,7 +571,7 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   createdBy?: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
   })
   @IsUUID()
@@ -523,19 +581,27 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   @ApiProperty({ type: () => User })
   tutor: User;
 
-  @ApiProperty({ type: () => User, required: false })
+  @ApiProperty({ type: () => User, example: "OPTIONAL", required: false })
   @IsOptional()
   createdByUser?: User;
 
-  @ApiProperty({ type: () => User, required: false })
+  @ApiProperty({ type: () => User, example: "OPTIONAL", required: false })
   @IsOptional()
   updatedByUser?: User;
 
-  @ApiProperty({ type: [StudentWithParentsResponseDto], required: false })
+  @ApiProperty({
+    type: [StudentWithParentsResponseDto],
+    example: "OPTIONAL",
+    required: false,
+  })
   @IsOptional()
   students?: StudentWithParentsResponseDto[];
 
-  @ApiProperty({ type: [AssignmentSubjectResponseDto], required: false })
+  @ApiProperty({
+    type: [AssignmentSubjectResponseDto],
+    example: "OPTIONAL",
+    required: false,
+  })
   @IsOptional()
   subjects?: AssignmentSubjectResponseDto[];
 }

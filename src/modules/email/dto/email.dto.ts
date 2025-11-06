@@ -4,49 +4,77 @@ import {
   IsOptional,
   IsArray,
   IsObject,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+  ArrayMinSize,
 } from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class SendEmailDto {
   @ApiProperty({
-    example: "user@example.com",
+    example: "Recipient email address",
     description: "Recipient email address",
   })
-  @IsEmail({}, { message: "Email must be a valid email address" })
+  @IsNotEmpty({ message: "Recipient email is required" })
+  @IsEmail({}, { message: "Recipient email must be a valid email address" })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
 
   @ApiProperty({
     example: "Welcome to Cardinal Education",
     description: "Email subject",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Subject is required" })
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
+  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject: string;
 
   @ApiProperty({
-    example: "<h1>Welcome!</h1><p>Thank you for joining us.</p>",
+    example: "OPTIONAL",
     description: "HTML content of the email",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsString({ message: "HTML content must be a string" })
+  @MinLength(1, {
+    message: "HTML content must be at least 1 character when provided",
+  })
+  @MaxLength(100000, {
+    message: "HTML content must not exceed 100000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   html?: string;
 
   @ApiProperty({
-    example: "Welcome! Thank you for joining us.",
+    example: "OPTIONAL",
     description: "Plain text content of the email",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsString({ message: "Text content must be a string" })
+  @MinLength(1, {
+    message: "Text content must be at least 1 character when provided",
+  })
+  @MaxLength(100000, {
+    message: "Text content must not exceed 100000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   text?: string;
 
   @ApiProperty({
-    example: "noreply@cardinal-education.com",
+    example: "OPTIONAL",
     description: "Sender email address",
     required: false,
   })
-  @IsEmail({}, { message: "Email must be a valid email address" })
   @IsOptional()
+  @IsEmail({}, { message: "Sender email must be a valid email address" })
+  @MaxLength(255, { message: "Sender email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   from?: string;
 }
 
@@ -55,56 +83,93 @@ export class SendBulkEmailDto {
     example: ["user1@example.com", "user2@example.com"],
     description: "Array of recipient email addresses",
   })
-  @IsArray()
-  @IsEmail({}, { each: true, message: "Email must be a valid email address" })
+  @IsNotEmpty({ message: "Recipients are required" })
+  @IsArray({ message: "Recipients must be an array" })
+  @ArrayMinSize(1, { message: "At least one recipient is required" })
+  @IsEmail(
+    {},
+    {
+      each: true,
+      message: "Each recipient must be a valid email address",
+    },
+  )
   recipients: string[];
 
   @ApiProperty({
-    example: "Important Announcement",
+    example: "OPTIONAL",
     description: "Email subject",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Subject is required" })
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
+  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject: string;
 
   @ApiProperty({
-    example: "<h1>Important Update</h1><p>Please read this announcement.</p>",
+    example: "OPTIONAL",
     description: "HTML content of the email",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsString({ message: "HTML content must be a string" })
+  @MinLength(1, {
+    message: "HTML content must be at least 1 character when provided",
+  })
+  @MaxLength(100000, {
+    message: "HTML content must not exceed 100000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   html?: string;
 
   @ApiProperty({
-    example: "Important Update - Please read this announcement.",
+    example: "OPTIONAL",
     description: "Plain text content of the email",
     required: false,
   })
-  @IsString()
   @IsOptional()
+  @IsString({ message: "Text content must be a string" })
+  @MinLength(1, {
+    message: "Text content must be at least 1 character when provided",
+  })
+  @MaxLength(100000, {
+    message: "Text content must not exceed 100000 characters",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
   text?: string;
 }
 
 export class SendNotificationDto {
   @ApiProperty({
-    example: "user@example.com",
+    example: "Recipient email address",
     description: "Recipient email address",
   })
+  @IsNotEmpty({ message: "Recipient email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
 
   @ApiProperty({
     example: "Account Update",
     description: "Notification subject",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Subject is required" })
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
+  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject: string;
 
   @ApiProperty({
     example: "Your account has been successfully updated.",
     description: "Notification message",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Message is required" })
+  @IsString({ message: "Message must be a string" })
+  @MinLength(1, { message: "Message must be at least 1 character" })
+  @MaxLength(10000, { message: "Message must not exceed 10000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   message: string;
 }
 
@@ -113,31 +178,40 @@ export class SendTemplateEmailDto {
     example: "user@example.com",
     description: "Recipient email address",
   })
+  @IsNotEmpty({ message: "Recipient email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
 
   @ApiProperty({
     example: "d-1234567890abcdef",
     description: "SendGrid template ID",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Template ID is required" })
+  @IsString({ message: "Template ID must be a string" })
+  @MinLength(1, { message: "Template ID must be at least 1 character" })
+  @MaxLength(100, { message: "Template ID must not exceed 100 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   templateId: string;
 
   @ApiProperty({
-    example: { firstName: "John", lastName: "Doe" },
+    example: "OPTIONAL",
     description: "Dynamic data for template",
     required: false,
   })
-  @IsObject()
   @IsOptional()
+  @IsObject({ message: "Dynamic template data must be an object" })
   dynamicTemplateData?: Record<string, string>;
 
   @ApiProperty({
-    example: "noreply@cardinal-education.com",
+    example: "OPTIONAL",
     description: "Sender email address",
     required: false,
   })
-  @IsEmail({}, { message: "Email must be a valid email address" })
   @IsOptional()
+  @IsEmail({}, { message: "Sender email must be a valid email address" })
+  @MaxLength(255, { message: "Sender email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   from?: string;
 }

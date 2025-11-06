@@ -105,7 +105,7 @@ export class BaseSearchPaginationDto extends BasePaginationDto {
 // Enhanced pagination DTO for users with additional filters
 export class UserSearchPaginationDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "tutor",
+    example: "OPTIONAL",
     required: false,
     description: "Filter users by type (admin users are excluded for security)",
     enum: ALLOWED_USER_TYPES,
@@ -115,7 +115,7 @@ export class UserSearchPaginationDto extends BaseSearchPaginationDto {
   type?: UserType;
 
   @ApiProperty({
-    example: "active",
+    example: "OPTIONAL",
     required: false,
     description: "Filter users by status",
     enum: UserStatus,
@@ -125,7 +125,7 @@ export class UserSearchPaginationDto extends BaseSearchPaginationDto {
   status?: UserStatus;
 
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter users created from this date (YYYY-MM-DD)",
   })
@@ -134,7 +134,7 @@ export class UserSearchPaginationDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter users created until this date (YYYY-MM-DD)",
   })
@@ -146,7 +146,7 @@ export class UserSearchPaginationDto extends BaseSearchPaginationDto {
 // Enhanced pagination DTO for assignments with additional filters
 export class AssignmentSearchPaginationDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description: "Filter assignments created from this date (YYYY-MM-DD)",
   })
@@ -155,7 +155,7 @@ export class AssignmentSearchPaginationDto extends BaseSearchPaginationDto {
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description: "Filter assignments created until this date (YYYY-MM-DD)",
   })
@@ -167,7 +167,7 @@ export class AssignmentSearchPaginationDto extends BaseSearchPaginationDto {
 // Enhanced pagination DTO for assignment sessions with additional filters
 export class AssignmentSessionSearchPaginationDto extends BaseSearchPaginationDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     required: false,
     description: "Filter assignment sessions by assignment ID",
   })
@@ -176,7 +176,7 @@ export class AssignmentSessionSearchPaginationDto extends BaseSearchPaginationDt
   assignmentId?: string;
 
   @ApiProperty({
-    example: "2023-01-01",
+    example: "OPTIONAL",
     required: false,
     description:
       "Filter assignment sessions created from this date (YYYY-MM-DD)",
@@ -186,7 +186,7 @@ export class AssignmentSessionSearchPaginationDto extends BaseSearchPaginationDt
   createdFrom?: string;
 
   @ApiProperty({
-    example: "2023-12-31",
+    example: "OPTIONAL",
     required: false,
     description:
       "Filter assignment sessions created until this date (YYYY-MM-DD)",
@@ -196,7 +196,7 @@ export class AssignmentSessionSearchPaginationDto extends BaseSearchPaginationDt
   createdTo?: string;
 
   @ApiProperty({
-    example: "2023-09",
+    example: "OPTIONAL",
     required: false,
     description: "Filter assignment sessions by month (YYYY-MM format)",
   })

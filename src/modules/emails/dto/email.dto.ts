@@ -1,58 +1,88 @@
-import { IsString, IsOptional, IsEmail, IsNotEmpty } from "class-validator";
+import {
+  IsString,
+  IsOptional,
+  IsEmail,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+} from "class-validator";
+import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { Email } from "@emailEntities/email.entity";
 
 export class CreateEmailDto {
   @ApiProperty({ example: "user1@example.com,user2@example.com" })
-  @IsString()
+  @IsNotEmpty({ message: "Recipients are required" })
+  @IsString({ message: "Recipients must be a string" })
+  @MinLength(1, { message: "Recipients must be at least 1 character" })
+  @MaxLength(5000, { message: "Recipients must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   recipients: string;
 
   @ApiProperty({ example: "Welcome to our platform" })
-  @IsString()
+  @IsNotEmpty({ message: "Subject is required" })
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
+  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject: string;
 
   @ApiProperty({
-    example:
-      "Thank you for joining our platform. We are excited to have you on board!",
+    example: "OPTIONAL",
   })
-  @IsString()
+  @IsNotEmpty({ message: "Body is required" })
+  @IsString({ message: "Body must be a string" })
+  @MinLength(1, { message: "Body must be at least 1 character" })
+  @MaxLength(50000, { message: "Body must not exceed 50000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   body: string;
 
   @ApiProperty({ example: "system" })
-  @IsString()
+  @IsNotEmpty({ message: "Source is required" })
+  @IsString({ message: "Source must be a string" })
+  @MinLength(1, { message: "Source must be at least 1 character" })
+  @MaxLength(100, { message: "Source must not exceed 100 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   source: string;
 }
 
 export class UpdateEmailDto {
   @ApiProperty({
-    example: "user1@example.com,user2@example.com",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Recipients must be a string" })
+  @MinLength(1, { message: "Recipients must be at least 1 character" })
+  @MaxLength(5000, { message: "Recipients must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   recipients?: string;
 
-  @ApiProperty({ example: "Welcome to our platform", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
+  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject?: string;
 
   @ApiProperty({
-    example:
-      "Thank you for joining our platform. We are excited to have you on board!",
+    example: "OPTIONAL",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Body must be a string" })
+  @MinLength(1, { message: "Body must be at least 1 character" })
+  @MaxLength(50000, { message: "Body must not exceed 50000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   body?: string;
 
-  @ApiProperty({ example: "system", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Source must be a string" })
+  @MinLength(1, { message: "Source must be at least 1 character" })
+  @MaxLength(100, { message: "Source must not exceed 100 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   source?: string;
 }
 
@@ -67,8 +97,7 @@ export class EmailResponseDto {
   subject: string;
 
   @ApiProperty({
-    example:
-      "Thank you for joining our platform. We are excited to have you on board!",
+    example: "OPTIONAL",
   })
   body: string;
 
@@ -84,26 +113,31 @@ export class EmailResponseDto {
   @ApiProperty({ example: "creator-uuid-here" })
   createdBy: string;
 
-  @ApiProperty({ example: "updater-uuid-here", required: false })
+  @ApiProperty({ example: "OPTIONAL", required: false })
   updatedBy?: string;
 }
 
 // DTO for Having Trouble Form Submission
 export class HavingTroubleFormDto {
   @ApiProperty({
-    example: "john.doe@example.com",
+    example: "Email address of the person submitting the form",
     description: "Email address of the person submitting the form",
   })
-  @IsEmail({}, { message: "Please provide a valid email address" })
   @IsNotEmpty({ message: "Email is required" })
+  @IsEmail({}, { message: "Please provide a valid email address" })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
 
   @ApiProperty({
     example: "John Doe",
     description: "Full name of the person submitting the form",
   })
-  @IsString({ message: "Name must be a string" })
   @IsNotEmpty({ message: "Name is required" })
+  @IsString({ message: "Name must be a string" })
+  @MinLength(1, { message: "Name must be at least 1 character" })
+  @MaxLength(255, { message: "Name must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   name: string;
 
   @ApiProperty({
@@ -111,17 +145,25 @@ export class HavingTroubleFormDto {
       "I'm having trouble logging into my account. The password reset email is not being sent.",
     description: "Description of the issue or problem",
   })
-  @IsString({ message: "Message must be a string" })
   @IsNotEmpty({ message: "Message is required" })
+  @IsString({ message: "Message must be a string" })
+  @MinLength(1, { message: "Message must be at least 1 character" })
+  @MaxLength(10000, { message: "Message must not exceed 10000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   message: string;
 
   @ApiProperty({
-    example: "Login Issue",
+    example: "OPTIONAL",
     description: "Subject or category of the issue",
     required: false,
   })
-  @IsString({ message: "Subject must be a string" })
   @IsOptional()
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, {
+    message: "Subject must be at least 1 character when provided",
+  })
+  @MaxLength(255, { message: "Subject must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   subject?: string;
 }
 

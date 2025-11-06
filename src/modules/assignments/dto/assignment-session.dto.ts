@@ -7,7 +7,11 @@ import {
   IsDateString,
   IsNumber,
   Min,
+  MinLength,
+  MaxLength,
+  Matches,
 } from "class-validator";
+import { Transform } from "class-transformer";
 import {
   AssignmentSession,
   SessionStatus,
@@ -16,76 +20,88 @@ import { PaginatedResponseDto } from "@common/dto/pagination.dto";
 
 export class CreateAssignmentSessionDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     description: "ID of the assignment",
   })
-  @IsUUID()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Assignment ID is required" })
+  @IsUUID("4", { message: "Assignment ID must be a valid UUID" })
   assignmentId: string;
 
   @ApiProperty({
     example: "550e8400-e29b-41d4-a716-446655440002",
     description: "ID of the tutor",
   })
-  @IsUUID()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Tutor ID is required" })
+  @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
   tutorId: string;
 
   @ApiProperty({
     example: "2025-09-22",
     description: "Date of the session (YYYY-MM-DD)",
   })
-  @IsDateString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Date is required" })
+  @IsDateString(
+    {},
+    { message: "Date must be a valid date in YYYY-MM-DD format" },
+  )
   date: string;
 
   @ApiProperty({
     example: "10:00",
     description: "Start time of the session (HH:MM format)",
   })
-  @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Start time is required" })
+  @IsString({ message: "Start time must be a string" })
+  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+    message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
+  })
   startTime: string;
 
   @ApiProperty({
     example: 60,
     description: "Duration of the session in minutes",
   })
-  @IsNumber()
-  @IsNotEmpty()
-  @Min(1)
+  @IsNotEmpty({ message: "Duration is required" })
+  @IsNumber({}, { message: "Duration must be a valid number" })
+  @Min(1, { message: "Duration must be at least 1 minute" })
   duration: number;
 
   @ApiProperty({
-    example: "Math tutoring session for calculus problems",
+    example: "OPTIONAL",
     description: "Notes about the session",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Notes must be a string" })
+  @MinLength(1, { message: "Notes must be at least 1 character when provided" })
+  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
 
 export class UpdateAssignmentSessionDto {
   @ApiProperty({
-    example: "2025-09-22",
+    example: "OPTIONAL",
     description: "Date of the session (YYYY-MM-DD)",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsDateString()
+  @IsDateString(
+    {},
+    { message: "Date must be a valid date in YYYY-MM-DD format" },
+  )
   date?: string;
 
   @ApiProperty({
-    example: "10:00",
+    example: "OPTIONAL",
     description: "Start time of the session (HH:MM format)",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Start time must be a string" })
+  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+    message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
+  })
   startTime?: string;
 
   @ApiProperty({
@@ -94,25 +110,26 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsNumber()
-  @Min(1)
+  @IsNumber({}, { message: "Duration must be a valid number" })
+  @Min(1, { message: "Duration must be at least 1 minute" })
   duration?: number;
 
   @ApiProperty({
-    example: "Student struggled with integration by parts",
+    example: "OPTIONAL",
     description: "Notes about the session",
     required: false,
   })
   @IsOptional()
-  @IsNotEmpty()
-  @IsString()
+  @IsString({ message: "Notes must be a string" })
+  @MinLength(1, { message: "Notes must be at least 1 character when provided" })
+  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
 
 export class AssignmentSessionResponseDto {
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440000",
+    example: "OPTIONAL",
     description: "Unique identifier of the assignment session",
   })
   id: string;
@@ -130,21 +147,21 @@ export class AssignmentSessionResponseDto {
   tutorId: string;
 
   @ApiProperty({
-    example: "2025-09-22",
+    example: "OPTIONAL",
     description: "Date of the session (YYYY-MM-DD)",
     required: false,
   })
   date?: string;
 
   @ApiProperty({
-    example: "10:00",
+    example: "OPTIONAL",
     description: "Start time of the session (HH:MM format)",
     required: false,
   })
   startTime?: string;
 
   @ApiProperty({
-    example: "11:00",
+    example: "OPTIONAL",
     description: "End time of the session (HH:MM format)",
     required: false,
   })
@@ -172,7 +189,7 @@ export class AssignmentSessionResponseDto {
   status: SessionStatus;
 
   @ApiProperty({
-    example: "Student struggled with integration by parts",
+    example: "OPTIONAL",
     description: "Notes about the session",
     required: false,
   })
@@ -185,7 +202,7 @@ export class AssignmentSessionResponseDto {
   isDeleted: boolean;
 
   @ApiProperty({
-    example: "2025-09-22T09:00:00.000Z",
+    example: "OPTIONAL",
     description: "Date when the session was created",
   })
   createdAt: Date;
@@ -203,7 +220,7 @@ export class AssignmentSessionResponseDto {
   createdBy: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
+    example: "OPTIONAL",
     description: "ID of the user who last updated the session",
     required: false,
   })
