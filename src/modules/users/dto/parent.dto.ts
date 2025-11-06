@@ -21,6 +21,9 @@ export class CreateParentDto {
   })
   @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Invalid email format" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
@@ -32,11 +35,11 @@ export class CreateParentDto {
   })
   @IsNotEmpty({ message: "First name is required" })
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName: string;
@@ -48,11 +51,11 @@ export class CreateParentDto {
   })
   @IsNotEmpty({ message: "Last name is required" })
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
@@ -67,7 +70,11 @@ export class CreateParentDto {
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
@@ -79,8 +86,8 @@ export class CreateParentDto {
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -94,15 +101,10 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
-  @MaxLength(100, { message: "State must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
-    message:
-      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toUpperCase())
   state?: string;
 
   @ApiProperty({
@@ -112,12 +114,11 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
@@ -129,16 +130,12 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @MinLength(10, {
-    message: "Mobile phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Mobile phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Mobile phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
@@ -149,16 +146,12 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @MinLength(10, {
-    message: "Home phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Home phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Home phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
@@ -169,16 +162,12 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @MinLength(10, {
-    message: "Work phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Work phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Work phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 }
@@ -191,11 +180,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
@@ -207,11 +196,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
@@ -227,8 +216,13 @@ export class UpdateParentDto {
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
-  street?: string | null;
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
+  @Transform(({ value }) => (value as string)?.trim())
+  street?: string;
 
   @ApiProperty({
     example: "OPTIONAL",
@@ -239,8 +233,8 @@ export class UpdateParentDto {
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -254,8 +248,8 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
   @MaxLength(100, { message: "State must not exceed 100 characters" })
   @Matches(/^[a-zA-Z\s\-'.]+$/, {
@@ -272,12 +266,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
   zip?: string | null;
 
@@ -289,8 +282,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @MinLength(10, {
-    message: "Mobile phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Mobile phone must be exactly 10 digits (US format)",
+  })
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Mobile phone cannot be all zeros",
   })
   @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
   @Matches(
@@ -309,8 +305,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @MinLength(10, {
-    message: "Home phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Home phone must be exactly 10 digits (US format)",
+  })
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Home phone cannot be all zeros",
   })
   @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
   @Matches(
@@ -329,8 +328,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @MinLength(10, {
-    message: "Work phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Work phone must be exactly 10 digits (US format)",
+  })
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Work phone cannot be all zeros",
   })
   @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
   @Matches(

@@ -74,7 +74,7 @@ export class CreateAssignmentSessionDto {
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MinLength(1, { message: "Notes must be at least 1 character when provided" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
@@ -122,7 +122,7 @@ export class UpdateAssignmentSessionDto {
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
   @MinLength(1, { message: "Notes must be at least 1 character when provided" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }

@@ -21,13 +21,13 @@ export class CreateRoleDto {
   })
   @IsNotEmpty({ message: "Role name is required" })
   @IsString({ message: "Role name must be a string" })
-  @MinLength(1, { message: "Role name must be at least 1 character" })
+  @MinLength(2, { message: "Role name must be at least 2 characters" })
   @MaxLength(50, { message: "Role name must not exceed 50 characters" })
-  @Matches(/^[a-zA-Z0-9_\-\s]+$/, {
+  @Matches(/^[a-zA-Z0-9_\-]+$/, {
     message:
-      "Role name can only contain letters, numbers, underscores, hyphens, and spaces",
+      "Role name can only contain letters, numbers, underscores, and hyphens",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name: string;
 }
 
@@ -41,14 +41,15 @@ export class UpdateRoleDto {
     maxLength: 50,
   })
   @IsOptional()
+  @IsNotEmpty({ message: "Role name cannot be empty" })
   @IsString({ message: "Role name must be a string" })
-  @MinLength(1, { message: "Role name must be at least 1 character" })
+  @MinLength(2, { message: "Role name must be at least 2 characters" })
   @MaxLength(50, { message: "Role name must not exceed 50 characters" })
   @Matches(/^[a-zA-Z0-9_\-\s]+$/, {
     message:
-      "Role name can only contain letters, numbers, underscores, hyphens, and spaces",
+      "Role name can only contain letters, numbers, underscores, space, and hyphens",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name?: string;
 }
 

@@ -4,9 +4,10 @@ import {
   IsOptional,
   IsArray,
   IsObject,
+  MaxLength,
+  Matches,
   IsNotEmpty,
   MinLength,
-  MaxLength,
   ArrayMinSize,
 } from "class-validator";
 import { Transform } from "class-transformer";
@@ -17,8 +18,10 @@ export class SendEmailDto {
     example: "Recipient email address",
     description: "Recipient email address",
   })
-  @IsNotEmpty({ message: "Recipient email is required" })
-  @IsEmail({}, { message: "Recipient email must be a valid email address" })
+  @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
@@ -27,10 +30,8 @@ export class SendEmailDto {
     example: "Welcome to Cardinal Education",
     description: "Email subject",
   })
-  @IsNotEmpty({ message: "Subject is required" })
   @IsString({ message: "Subject must be a string" })
-  @MinLength(1, { message: "Subject must be at least 1 character" })
-  @MaxLength(500, { message: "Subject must not exceed 500 characters" })
+  @MaxLength(200, { message: "Subject must not exceed 200 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   subject: string;
 
@@ -39,15 +40,11 @@ export class SendEmailDto {
     description: "HTML content of the email",
     required: false,
   })
-  @IsOptional()
   @IsString({ message: "HTML content must be a string" })
-  @MinLength(1, {
-    message: "HTML content must be at least 1 character when provided",
+  @IsOptional()
+  @MaxLength(10000, {
+    message: "HTML content must not exceed 10000 characters",
   })
-  @MaxLength(100000, {
-    message: "HTML content must not exceed 100000 characters",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
   html?: string;
 
   @ApiProperty({
@@ -71,6 +68,12 @@ export class SendEmailDto {
     description: "Sender email address",
     required: false,
   })
+  @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   @IsOptional()
   @IsEmail({}, { message: "Sender email must be a valid email address" })
   @MaxLength(255, { message: "Sender email must not exceed 255 characters" })
@@ -146,6 +149,9 @@ export class SendNotificationDto {
   })
   @IsNotEmpty({ message: "Recipient email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
@@ -180,6 +186,9 @@ export class SendTemplateEmailDto {
   })
   @IsNotEmpty({ message: "Recipient email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   to: string;
@@ -209,6 +218,12 @@ export class SendTemplateEmailDto {
     description: "Sender email address",
     required: false,
   })
+  @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   @IsOptional()
   @IsEmail({}, { message: "Sender email must be a valid email address" })
   @MaxLength(255, { message: "Sender email must not exceed 255 characters" })

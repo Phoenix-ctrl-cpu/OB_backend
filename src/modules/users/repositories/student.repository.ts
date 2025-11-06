@@ -48,7 +48,7 @@ export class StudentRepository {
 
   async findByEmail(email: string): Promise<Student | null> {
     return this.studentRepository.findOne({
-      where: { email },
+      where: { email: email.toLowerCase() },
     });
   }
 

@@ -17,6 +17,7 @@ import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { Gender } from "@common/enums/user.enums";
+import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
 
 export class CreateUserDetailsDto {
   @ApiProperty({ example: "user-uuid-here" })
@@ -38,14 +39,21 @@ export class CreateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @IsNotEmpty()
+  @IsStudentDateOfBirth()
   @IsDateString(
     {},
     { message: "Date of birth must be a valid date in YYYY-MM-DD format" },
   )
   dateOfBirth?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: "1234567892", required: false })
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Work phone cannot be all zeros",
+  })
   @IsEmail({}, { message: "Invalid secondary email format" })
   @MaxLength(255, {
     message: "Secondary email must not exceed 255 characters",
@@ -103,113 +111,117 @@ export class CreateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Street must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
   street?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "City must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
-  @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @IsNotEmpty()
+  @IsString()
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
-  @MaxLength(100, { message: "State must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
-    message:
-      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @IsNotEmpty()
+  @IsString()
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
-  @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "High school must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "High school must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "High school must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "High school can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   highSchool?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Undergrad university must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "Undergrad university must be at least 1 character when provided",
   })
   @MaxLength(255, {
     message: "Undergrad university must not exceed 255 characters",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "Undergrad university can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   undergradUniversity?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Major must be a string" })
-  @MinLength(1, {
-    message: "Major must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Major must be at least 1 character when provided" })
   @MaxLength(255, { message: "Major must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   major?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Minor must be a string" })
-  @MinLength(1, {
-    message: "Minor must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Minor must be at least 1 character when provided" })
   @MaxLength(255, { message: "Minor must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   minor?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "School must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   school?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, {
-    message: "Grade must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
   @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
@@ -227,9 +239,9 @@ export class CreateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Notes must be a string" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   notes?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
@@ -253,6 +265,8 @@ export class UpdateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @IsNotEmpty()
+  @IsStudentDateOfBirth()
   @IsDateString(
     {},
     { message: "Date of birth must be a valid date in YYYY-MM-DD format" },
@@ -318,113 +332,117 @@ export class UpdateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Street must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
   street?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "City must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
-  @Transform(({ value }) => (value as string)?.trim())
   city?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @IsNotEmpty()
+  @IsString()
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
-  @MaxLength(100, { message: "State must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
-    message:
-      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
   state?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @IsNotEmpty()
+  @IsString()
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
-  @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "High school must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "High school must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "High school must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "High school can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   highSchool?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Undergrad university must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "Undergrad university must be at least 1 character when provided",
   })
   @MaxLength(255, {
     message: "Undergrad university must not exceed 255 characters",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "Undergrad university can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   undergradUniversity?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Major must be a string" })
-  @MinLength(1, {
-    message: "Major must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Major must be at least 1 character when provided" })
   @MaxLength(255, { message: "Major must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   major?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Minor must be a string" })
-  @MinLength(1, {
-    message: "Minor must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Minor must be at least 1 character when provided" })
   @MaxLength(255, { message: "Minor must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   minor?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "School must be a string" })
+  @IsNotEmpty()
+  @IsString()
   @MinLength(1, {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   school?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, {
-    message: "Grade must be at least 1 character when provided",
-  })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
   @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
   grade?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
@@ -442,9 +460,9 @@ export class UpdateUserDetailsDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
-  @IsString({ message: "Notes must be a string" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   notes?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })

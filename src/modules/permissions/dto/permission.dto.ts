@@ -21,13 +21,13 @@ export class CreatePermissionDto {
   })
   @IsNotEmpty({ message: "Permission name is required" })
   @IsString({ message: "Permission name must be a string" })
-  @MinLength(1, { message: "Permission name must be at least 1 character" })
+  @MinLength(2, { message: "Permission name must be at least 2 characters" })
   @MaxLength(100, { message: "Permission name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z0-9_\-]+$/, {
+  @Matches(/^[a-zA-Z0-9_\-:]+$/, {
     message:
-      "Permission name can only contain letters, numbers, underscores, and hyphens",
+      "Permission name can only contain letters, numbers, underscores, hyphens, and colons",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name: string;
 }
 
@@ -41,14 +41,15 @@ export class UpdatePermissionDto {
     maxLength: 100,
   })
   @IsOptional()
+  @IsNotEmpty({ message: "Permission name cannot be empty" })
   @IsString({ message: "Permission name must be a string" })
-  @MinLength(1, { message: "Permission name must be at least 1 character" })
+  @MinLength(2, { message: "Permission name must be at least 2 characters" })
   @MaxLength(100, { message: "Permission name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z0-9_\-]+$/, {
+  @Matches(/^[a-zA-Z0-9_\-:]+$/, {
     message:
-      "Permission name can only contain letters, numbers, underscores, and hyphens",
+      "Permission name can only contain letters, numbers, underscores, hyphens, and colons",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name?: string;
 }
 

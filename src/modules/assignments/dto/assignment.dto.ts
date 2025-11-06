@@ -25,8 +25,8 @@ export class CreateAssignmentDto {
   @ApiProperty({ example: "Math Assignment 1" })
   @IsNotEmpty({ message: "Title is required" })
   @IsString({ message: "Title must be a string" })
-  @MinLength(1, { message: "Title must be at least 1 character" })
-  @MaxLength(255, { message: "Title must not exceed 255 characters" })
+  @MinLength(2, { message: "Title must be at least 2 characters" })
+  @MaxLength(200, { message: "Title must not exceed 200 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   title: string;
 
@@ -106,14 +106,17 @@ export class CreateAssignmentDto {
 export class UpdateAssignmentDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @IsNotEmpty()
   @IsString({ message: "Title must be a string" })
-  @MinLength(1, { message: "Title must be at least 1 character" })
-  @MaxLength(255, { message: "Title must not exceed 255 characters" })
+  @MinLength(2, { message: "Title must be at least 2 characters" })
+  @MaxLength(200, { message: "Title must not exceed 200 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   title?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @IsNotEmpty()
+  @MaxLength(500, { message: "Description must not exceed 500 characters" })
   @IsString({ message: "Description must be a string" })
   @MinLength(1, {
     message: "Description must be at least 1 character when provided",

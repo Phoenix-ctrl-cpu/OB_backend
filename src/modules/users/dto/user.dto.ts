@@ -18,11 +18,15 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { UserType, UserStatus, Gender } from "@common/enums/user.enums";
 import { User } from "@userEntities/user.entity";
+import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
 
 export class CreateUserDto {
   @ApiProperty({ example: "user@example.com" })
   @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
@@ -37,11 +41,11 @@ export class CreateUserDto {
   @ApiProperty({ example: "John" })
   @IsNotEmpty({ message: "First name is required" })
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName: string;
@@ -49,11 +53,11 @@ export class CreateUserDto {
   @ApiProperty({ example: "Doe" })
   @IsNotEmpty({ message: "Last name is required" })
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
@@ -83,6 +87,9 @@ export class UpdateUserDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email?: string;
@@ -97,11 +104,11 @@ export class UpdateUserDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
@@ -109,11 +116,11 @@ export class UpdateUserDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
@@ -154,10 +161,13 @@ export class LoginDto {
   @ApiProperty({ example: "user@example.com" })
   @IsNotEmpty({ message: "Username or email is required" })
   @IsString({ message: "Username or email must be a string" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, {
     message: "Username or email must not exceed 255 characters",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   usernameOrEmail: string;
 
   @ApiProperty({ example: "password123" })
@@ -205,6 +215,9 @@ export class ForgotPasswordDto {
   @ApiProperty({ example: "user@example.com" })
   @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
@@ -264,6 +277,9 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "user@example.com" })
   @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
@@ -278,11 +294,11 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "John" })
   @IsNotEmpty({ message: "First name is required" })
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName: string;
@@ -290,11 +306,11 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "Doe" })
   @IsNotEmpty({ message: "Last name is required" })
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName: string;
@@ -330,11 +346,15 @@ export class CreateUserWithDetailsDto {
     {},
     { message: "Date of birth must be a valid date in YYYY-MM-DD format" },
   )
+  @IsStudentDateOfBirth()
   dateOfBirth?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Secondary email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Secondary email must be in a valid format",
+  })
   @MaxLength(255, { message: "Secondary email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   secondaryEmail?: string;
@@ -342,48 +362,36 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @MinLength(10, {
-    message: "Mobile phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Mobile phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Mobile phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @MinLength(10, {
-    message: "Home phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Home phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Home phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @MinLength(10, {
-    message: "Work phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Work phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Work phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 
@@ -393,7 +401,11 @@ export class CreateUserWithDetailsDto {
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
@@ -401,8 +413,8 @@ export class CreateUserWithDetailsDto {
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -412,26 +424,20 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
-  @MaxLength(100, { message: "State must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
-    message:
-      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toUpperCase())
   state?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
@@ -443,6 +449,10 @@ export class CreateUserWithDetailsDto {
     message: "High school must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "High school must not exceed 255 characters" })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "High school can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   highSchool?: string;
 
@@ -454,6 +464,10 @@ export class CreateUserWithDetailsDto {
   })
   @MaxLength(255, {
     message: "Undergrad university must not exceed 255 characters",
+  })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "Undergrad university can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   undergradUniversity?: string;
@@ -481,6 +495,10 @@ export class CreateUserWithDetailsDto {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
@@ -503,7 +521,7 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
@@ -512,11 +530,11 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
-  @MinLength(1, { message: "First name must be at least 1 character" })
-  @MaxLength(100, { message: "First name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "First name must be at least 2 characters" })
+  @MaxLength(50, { message: "First name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "First name can only contain letters, spaces, hyphens, and apostrophes",
+      "First name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   firstName?: string;
@@ -524,11 +542,11 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Last name must be a string" })
-  @MinLength(1, { message: "Last name must be at least 1 character" })
-  @MaxLength(100, { message: "Last name must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-']+$/, {
+  @MinLength(2, { message: "Last name must be at least 2 characters" })
+  @MaxLength(50, { message: "Last name must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,50}$/, {
     message:
-      "Last name can only contain letters, spaces, hyphens, and apostrophes",
+      "Last name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-50 characters)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   lastName?: string;
@@ -563,11 +581,15 @@ export class UpdateUserWithDetailsDto {
     {},
     { message: "Date of birth must be a valid date in YYYY-MM-DD format" },
   )
+  @IsStudentDateOfBirth()
   dateOfBirth?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsEmail({}, { message: "Secondary email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Secondary email must be in a valid format",
+  })
   @MaxLength(255, { message: "Secondary email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   secondaryEmail?: string;
@@ -575,48 +597,36 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @MinLength(10, {
-    message: "Mobile phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Mobile phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Mobile phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @MinLength(10, {
-    message: "Home phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Home phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Home phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @MinLength(10, {
-    message: "Work phone must be at least 10 characters when provided",
+  @Matches(/^\d{10}$/, {
+    message: "Work phone must be exactly 10 digits (US format)",
   })
-  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^(?!0{10}$)\d{10}$/, {
+    message: "Work phone cannot be all zeros",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 
@@ -626,7 +636,11 @@ export class UpdateUserWithDetailsDto {
   @MinLength(1, {
     message: "Street must be at least 1 character when provided",
   })
-  @MaxLength(255, { message: "Street must not exceed 255 characters" })
+  @MaxLength(100, { message: "Street must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+    message:
+      "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   street?: string;
 
@@ -634,8 +648,8 @@ export class UpdateUserWithDetailsDto {
   @IsOptional()
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
-  @MaxLength(100, { message: "City must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
+  @MaxLength(50, { message: "City must not exceed 50 characters" })
+  @Matches(/^[a-zA-Z .'\-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -645,26 +659,20 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "State must be a string" })
-  @MinLength(2, {
-    message: "State must be at least 2 characters when provided",
+  @Matches(/^[A-Z]{2}$/, {
+    message: "State must be exactly 2 uppercase letters (US state code)",
   })
-  @MaxLength(100, { message: "State must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z\s\-'.]+$/, {
-    message:
-      "State can only contain letters, spaces, hyphens, periods, and apostrophes",
-  })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toUpperCase())
   state?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Zip code must be a string" })
-  @MinLength(5, {
-    message: "Zip code must be at least 5 characters when provided",
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: "Zip code must be in US format (12345 or 12345-6789)",
   })
-  @MaxLength(20, { message: "Zip code must not exceed 20 characters" })
-  @Matches(/^[0-9\-\s]+$/, {
-    message: "Zip code can only contain numbers, hyphens, and spaces",
+  @Matches(/^(?!0{5}(-0{4})?$)\d{5}(-\d{4})?$/, {
+    message: "Zip code cannot be all zeros",
   })
   @Transform(({ value }) => (value as string)?.trim())
   zip?: string;
@@ -676,6 +684,10 @@ export class UpdateUserWithDetailsDto {
     message: "High school must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "High school must not exceed 255 characters" })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "High school can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   highSchool?: string;
 
@@ -687,6 +699,10 @@ export class UpdateUserWithDetailsDto {
   })
   @MaxLength(255, {
     message: "Undergrad university must not exceed 255 characters",
+  })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "Undergrad university can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
   })
   @Transform(({ value }) => (value as string)?.trim())
   undergradUniversity?: string;
@@ -714,6 +730,10 @@ export class UpdateUserWithDetailsDto {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
+  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+    message:
+      "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
@@ -736,7 +756,7 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
-  @MaxLength(5000, { message: "Notes must not exceed 5000 characters" })
+  @MaxLength(500, { message: "Notes must not exceed 500 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }

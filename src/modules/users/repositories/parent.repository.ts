@@ -47,7 +47,7 @@ export class ParentRepository {
 
   async findByEmail(email: string): Promise<Parent | null> {
     return this.parentRepository.findOne({
-      where: { email },
+      where: { email: email.toLowerCase() },
     });
   }
 

@@ -3,8 +3,9 @@ import {
   IsOptional,
   IsEmail,
   IsNotEmpty,
-  MinLength,
   MaxLength,
+  MinLength,
+  Matches,
 } from "class-validator";
 import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
@@ -123,8 +124,11 @@ export class HavingTroubleFormDto {
     example: "Email address of the person submitting the form",
     description: "Email address of the person submitting the form",
   })
-  @IsNotEmpty({ message: "Email is required" })
   @IsEmail({}, { message: "Please provide a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
+  @IsNotEmpty({ message: "Email is required" })
   @MaxLength(255, { message: "Email must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
@@ -134,9 +138,12 @@ export class HavingTroubleFormDto {
     description: "Full name of the person submitting the form",
   })
   @IsNotEmpty({ message: "Name is required" })
-  @IsString({ message: "Name must be a string" })
-  @MinLength(1, { message: "Name must be at least 1 character" })
-  @MaxLength(255, { message: "Name must not exceed 255 characters" })
+  @MinLength(2, { message: "Name must be at least 2 characters" })
+  @MaxLength(100, { message: "Name must not exceed 100 characters" })
+  @Matches(/^[a-zA-Z ,.'-]{2,100}$/, {
+    message:
+      "Name can only contain letters, spaces, hyphens, apostrophes, commas, and dots (2-100 characters)",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   name: string;
 
@@ -146,9 +153,7 @@ export class HavingTroubleFormDto {
     description: "Description of the issue or problem",
   })
   @IsNotEmpty({ message: "Message is required" })
-  @IsString({ message: "Message must be a string" })
-  @MinLength(1, { message: "Message must be at least 1 character" })
-  @MaxLength(10000, { message: "Message must not exceed 10000 characters" })
+  @MaxLength(500, { message: "Message must not exceed 500 characters" })
   @Transform(({ value }) => (value as string)?.trim())
   message: string;
 

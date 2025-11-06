@@ -46,7 +46,9 @@ export class UserRepository {
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return await this.userRepository.findOne({ where: { email } });
+    return await this.userRepository.findOne({
+      where: { email: email.toLowerCase() },
+    });
   }
 
   async findByResetToken(resetToken: string): Promise<User | null> {
