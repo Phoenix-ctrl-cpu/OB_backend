@@ -478,6 +478,94 @@ export class StudentService {
     }
   }
 
+  async assignParentToStudentV1(
+    studentId: string,
+    assignParentDto: AssignParentToStudentDto,
+    createdBy?: string,
+  ): Promise<AssignParentsToStudentResponseDto> {
+    this.logger.enter("assignParentToStudentV1");
+    this.logger.debug(
+      `Assigning ${assignParentDto.parentIds.length} parent(s) to student ${studentId} (v1 - with deletion)`,
+    );
+
+    try {
+      // Check if student exists
+      const student = await this.studentRepository.findById(studentId);
+      if (!student) {
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignParentToStudentV1",
+          ),
+        );
+      }
+
+      // Step 1: Delete all existing student-parent relationships
+      this.logger.debug(
+        `Deleting existing relationships for student ${studentId}`,
+      );
+      const existingRelationships =
+        await this.studentParentRepository.findByStudentId(studentId);
+
+      for (const relationship of existingRelationships) {
+        await this.studentParentRepository.deleteStudentParent(relationship.id);
+      }
+      this.logger.debug(
+        `Deleted ${existingRelationships.length} existing relationship(s)`,
+      );
+
+      // Step 2: Create new relationships
+      const createdRelationships: StudentParentResponseDto[] = [];
+      const skippedParentIds: string[] = [];
+
+      for (const parentId of assignParentDto.parentIds) {
+        // Check if parent exists
+        const parent = await this.parentRepository.findById(parentId);
+        if (!parent) {
+          this.logger.warn(`Parent with ID ${parentId} not found, skipping`);
+          skippedParentIds.push(parentId);
+          continue;
+        }
+
+        // Create the relationship
+        const studentParent =
+          await this.studentParentRepository.createStudentParent({
+            studentId,
+            parentId,
+            createdBy,
+            updatedBy: createdBy,
+          });
+
+        createdRelationships.push(
+          this.mapStudentParentToResponseDto(studentParent),
+        );
+      }
+
+      // If no relationships were created, throw an error
+      if (createdRelationships.length === 0) {
+        this.logger.warn(`No new relationships were created, skipping`);
+      }
+
+      const response: AssignParentsToStudentResponseDto = {
+        data: createdRelationships,
+        created: createdRelationships.length,
+        skipped: skippedParentIds,
+        message: `Successfully replaced parent associations - assigned ${createdRelationships.length} parent(s) to student`,
+      };
+
+      this.logger.exit("assignParentToStudentV1");
+      return response;
+    } catch (error: unknown) {
+      this.logger.error("Error assigning parents to student (v1)", error);
+      throw this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "assignParentToStudentV1",
+        this.constructor.name,
+      );
+    }
+  }
+
   async removeParentFromStudent(
     studentId: string,
     parentId: string,

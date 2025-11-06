@@ -35,6 +35,8 @@ import {
 import {
   ASSIGN_PARENT_TO_STUDENT_API_OPERATION,
   ASSIGN_PARENT_TO_STUDENT_SUCCESS_RESPONSE,
+  ASSIGN_PARENT_TO_STUDENT_V1_API_OPERATION,
+  ASSIGN_PARENT_TO_STUDENT_V1_SUCCESS_RESPONSE,
   REMOVE_PARENT_FROM_STUDENT_API_OPERATION,
   REMOVE_PARENT_FROM_STUDENT_SUCCESS_RESPONSE,
   GET_PARENTS_BY_STUDENT_API_OPERATION,
@@ -220,7 +222,8 @@ export class StudentController extends BaseController {
   }
 
   // Student-Parent relationship endpoints
-  @Post(":id/assign-parent")
+  // DEPRICATED API
+  @Post(":id/assign-parent/depricated")
   @ApiOperation(ASSIGN_PARENT_TO_STUDENT_API_OPERATION)
   @ApiResponse({
     status: 201,
@@ -243,6 +246,37 @@ export class StudentController extends BaseController {
       "assignParentToStudent",
       () =>
         this.studentService.assignParentToStudent(
+          studentId,
+          assignParentDto,
+          currentUser.sub,
+        ),
+      RequestMethod.POST,
+    );
+  }
+
+  @Post(":id/assign-parent")
+  @ApiOperation(ASSIGN_PARENT_TO_STUDENT_V1_API_OPERATION)
+  @ApiResponse({
+    status: 201,
+    ...ASSIGN_PARENT_TO_STUDENT_V1_SUCCESS_RESPONSE,
+    type: AssignParentsToStudentResponseDto,
+  })
+  @ApiResponse({ status: 400, description: "Bad request" })
+  @ApiResponse({ status: 404, description: "Student or Parent not found" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 403, description: "Forbidden" })
+  @RequirePermissions("student:update")
+  async assignParentToStudentV1(
+    @Res() res: Response,
+    @Param("id") studentId: string,
+    @Body() assignParentDto: AssignParentToStudentDto,
+    @CurrentUser() currentUser: JwtUser,
+  ) {
+    return this.handleRequest(
+      res,
+      "assignParentToStudentV1",
+      () =>
+        this.studentService.assignParentToStudentV1(
           studentId,
           assignParentDto,
           currentUser.sub,

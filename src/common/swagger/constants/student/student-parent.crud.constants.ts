@@ -8,6 +8,17 @@ export const ASSIGN_PARENT_TO_STUDENT_SUCCESS_RESPONSE = {
   description: "Parent(s) successfully assigned to student",
 };
 
+export const ASSIGN_PARENT_TO_STUDENT_V1_API_OPERATION = {
+  summary: "Assign Parents to Student (V1 - Replace existing)",
+  description:
+    "Deletes all existing student-parent associations and creates new ones with the provided parent IDs",
+};
+
+export const ASSIGN_PARENT_TO_STUDENT_V1_SUCCESS_RESPONSE = {
+  description:
+    "Parents successfully assigned to student (existing associations replaced)",
+};
+
 export const REMOVE_PARENT_FROM_STUDENT_API_OPERATION = {
   summary: "Remove Parent from Student",
   description: "Removes the relationship between a student and a parent",
