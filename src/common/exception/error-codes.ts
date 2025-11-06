@@ -52,6 +52,7 @@ import {
   STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS,
   STUDENT_PARENT_RELATIONSHIP_NOT_FOUND,
   PARENT_ID_ALREADY_EXISTS,
+  NOT_NEW_ASSIGNED_PARENT,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -316,6 +317,11 @@ export const ErrorCodes = {
     "CE-3001",
     HttpStatusCode.NOT_FOUND,
     PARENT_NOT_FOUND,
+  ),
+  NOT_NEW_ASSIGNED_PARENT: new CustomAppError(
+    "CE-3002",
+    HttpStatusCode.BAD_REQUEST,
+    NOT_NEW_ASSIGNED_PARENT,
   ),
   // Student-Parent relationship error codes
   STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS: new CustomAppError(

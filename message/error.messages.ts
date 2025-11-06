@@ -8,7 +8,7 @@ export const INTERNAL_SERVER_ERROR = "An internal server error has occurred";
 export const INVALID_API_KEY = "Invalid API key";
 export const JWT_SECRET_NOT_SET = "JWT_SECRET is not set";
 export const ACCESS_TOKEN_EXPIRE_TIME_NOT_SET =
-  "ACCESS_TOKEN_EXPIRE_TIME is not set"; 
+  "ACCESS_TOKEN_EXPIRE_TIME is not set";
 
 // User related messages
 export const USER_NOT_FOUND = "User not found";
@@ -206,6 +206,8 @@ export const ASSIGNMENT_UPDATE_FAILED = "Failed to update assignment";
 
 // Parent related messages
 export const PARENT_NOT_FOUND = "Parent not found";
+export const NOT_NEW_ASSIGNED_PARENT =
+  "Provided parent IDs are already assigned or invalid";
 export const PARENT_ALREADY_EXISTS = "Parent already exists for this user";
 export const PARENT_ID_ALREADY_EXISTS = "Parent Email already exists";
 export const PARENT_CREATED_SUCCESSFULLY = "Parent created successfully";

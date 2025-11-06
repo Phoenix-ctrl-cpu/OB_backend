@@ -18,6 +18,7 @@ import {
 import {
   AssignParentToStudentDto,
   StudentParentResponseDto,
+  AssignParentsToStudentResponseDto,
   StudentParentListResponseDto,
   ParentListResponseDto,
   StudentParentQueryDto,
@@ -387,10 +388,10 @@ export class StudentService {
     studentId: string,
     assignParentDto: AssignParentToStudentDto,
     createdBy?: string,
-  ): Promise<StudentParentResponseDto> {
+  ): Promise<AssignParentsToStudentResponseDto> {
     this.logger.enter("assignParentToStudent");
     this.logger.debug(
-      `Assigning parent ${assignParentDto.parentId} to student ${studentId}`,
+      `Assigning ${assignParentDto.parentIds.length} parent(s) to student ${studentId}`,
     );
 
     try {
@@ -406,13 +407,51 @@ export class StudentService {
         );
       }
 
-      // Check if parent exists
-      const parent = await this.parentRepository.findById(
-        assignParentDto.parentId,
-      );
-      if (!parent) {
+      const createdRelationships: StudentParentResponseDto[] = [];
+      const skippedParentIds: string[] = [];
+
+      // Process each parent ID
+      for (const parentId of assignParentDto.parentIds) {
+        // Check if parent exists
+        const parent = await this.parentRepository.findById(parentId);
+        if (!parent) {
+          this.logger.warn(`Parent with ID ${parentId} not found, skipping`);
+          skippedParentIds.push(parentId);
+          continue;
+        }
+
+        // Check if relationship already exists
+        const existingRelationship =
+          await this.studentParentRepository.findByStudentAndParent(
+            studentId,
+            parentId,
+          );
+        if (existingRelationship) {
+          this.logger.debug(
+            `Relationship between student ${studentId} and parent ${parentId} already exists, skipping`,
+          );
+          skippedParentIds.push(parentId);
+          continue;
+        }
+
+        // Create the relationship
+        const studentParent =
+          await this.studentParentRepository.createStudentParent({
+            studentId,
+            parentId,
+            createdBy,
+            updatedBy: createdBy,
+          });
+
+        createdRelationships.push(
+          this.mapStudentParentToResponseDto(studentParent),
+        );
+      }
+
+      // If no relationships were created, throw an error
+      if (createdRelationships.length === 0) {
         throw new AppException(
-          ErrorCodes.PARENT_NOT_FOUND,
+          ErrorCodes.NOT_NEW_ASSIGNED_PARENT,
           new CustomExceptionSource(
             this.constructor.name,
             "assignParentToStudent",
@@ -420,35 +459,17 @@ export class StudentService {
         );
       }
 
-      // Check if relationship already exists
-      const existingRelationship =
-        await this.studentParentRepository.findByStudentAndParent(
-          studentId,
-          assignParentDto.parentId,
-        );
-      if (existingRelationship) {
-        throw new AppException(
-          ErrorCodes.STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS,
-          new CustomExceptionSource(
-            this.constructor.name,
-            "assignParentToStudent",
-          ),
-        );
-      }
-
-      // Create the relationship
-      const studentParent =
-        await this.studentParentRepository.createStudentParent({
-          studentId,
-          parentId: assignParentDto.parentId,
-          createdBy,
-          updatedBy: createdBy,
-        });
+      const response: AssignParentsToStudentResponseDto = {
+        data: createdRelationships,
+        created: createdRelationships.length,
+        skipped: skippedParentIds,
+        message: `Successfully assigned ${createdRelationships.length} parent(s) to student`,
+      };
 
       this.logger.exit("assignParentToStudent");
-      return this.mapStudentParentToResponseDto(studentParent);
+      return response;
     } catch (error: unknown) {
-      this.logger.error("Error assigning parent to student", error);
+      this.logger.error("Error assigning parents to student", error);
       throw this.databaseErrorHandler.handleDatabaseError(
         error,
         "assignParentToStudent",

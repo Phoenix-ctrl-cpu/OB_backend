@@ -1,10 +1,11 @@
 export const ASSIGN_PARENT_TO_STUDENT_API_OPERATION = {
-  summary: "Assign Parent to Student",
-  description: "Creates a relationship between a student and a parent",
+  summary: "Assign Parents to Student",
+  description:
+    "Creates relationships between a student and one or more parents",
 };
 
 export const ASSIGN_PARENT_TO_STUDENT_SUCCESS_RESPONSE = {
-  description: "Parent successfully assigned to student",
+  description: "Parent(s) successfully assigned to student",
 };
 
 export const REMOVE_PARENT_FROM_STUDENT_API_OPERATION = {

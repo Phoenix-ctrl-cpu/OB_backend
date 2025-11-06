@@ -5,17 +5,25 @@ import {
   IsOptional,
   IsString,
   IsDateString,
+  IsArray,
+  ArrayMinSize,
 } from "class-validator";
 import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
 
 export class AssignParentToStudentDto {
   @ApiProperty({
-    description: "Parent ID to assign to the student",
-    example: "123e4567-e89b-12d3-a456-426614174000",
+    description: "Parent IDs to assign to the student",
+    example: [
+      "123e4567-e89b-12d3-a456-426614174000",
+      "223e4567-e89b-12d3-a456-426614174001",
+    ],
+    type: [String],
   })
   @IsNotEmpty()
-  @IsUUID()
-  parentId: string;
+  @IsArray()
+  @ArrayMinSize(1, { message: "At least one parent ID is required" })
+  @IsUUID("4", { each: true, message: "Each parent ID must be a valid UUID" })
+  parentIds: string[];
 }
 
 export class StudentParentResponseDto {
@@ -84,6 +92,33 @@ export class StudentParentResponseDto {
     firstName: string;
     lastName: string;
   };
+}
+
+export class AssignParentsToStudentResponseDto {
+  @ApiProperty({
+    description: "List of successfully created student-parent relationships",
+    type: [StudentParentResponseDto],
+  })
+  data: StudentParentResponseDto[];
+
+  @ApiProperty({
+    description: "Total number of relationships created",
+    example: 2,
+  })
+  created: number;
+
+  @ApiProperty({
+    description: "List of parent IDs that were skipped (already associated)",
+    type: [String],
+    example: [],
+  })
+  skipped: string[];
+
+  @ApiProperty({
+    description: "Success message",
+    example: "Successfully assigned 2 parent(s) to student",
+  })
+  message: string;
 }
 
 export class StudentParentListResponseDto {

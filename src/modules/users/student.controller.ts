@@ -61,7 +61,7 @@ import {
 } from "./dto/student.dto";
 import {
   AssignParentToStudentDto,
-  StudentParentResponseDto,
+  AssignParentsToStudentResponseDto,
   StudentParentListResponseDto,
   ParentListResponseDto,
   StudentParentQueryDto,
@@ -225,7 +225,7 @@ export class StudentController extends BaseController {
   @ApiResponse({
     status: 201,
     ...ASSIGN_PARENT_TO_STUDENT_SUCCESS_RESPONSE,
-    type: StudentParentResponseDto,
+    type: AssignParentsToStudentResponseDto,
   })
   @ApiResponse({ status: 400, description: "Bad request" })
   @ApiResponse({ status: 404, description: "Student or Parent not found" })
