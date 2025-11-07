@@ -18,7 +18,10 @@ async function bootstrap(): Promise<void> {
     abortOnError: true,
   });
 
-  const allowedOrigins = process.env.ALLOWED_ORIGINS;
+  // const allowedOrigins = process.env.ALLOWED_ORIGINS;
+  const allowedOrigins = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",")
+    : [];
   console.log("allowedOrigins::", allowedOrigins);
   app.enableCors({
     origin: (origin, callback) => {
