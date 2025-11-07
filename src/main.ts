@@ -20,13 +20,18 @@ async function bootstrap(): Promise<void> {
 
   const allowedOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",")
-    : ["https://beta.dev.cedu.app"];
+    : [
+        "https://beta.dev.cedu.app",
+        "http://cardinal-alb-public-1130134455.us-west-1.elb.amazonaws.com",
+        "https://api.dev.cedu.app",
+      ];
 
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
       if (!origin) return callback(null, true);
 
+      console.log("allowedOrigins::",allowedOrigins);
       if (
         allowedOrigins.indexOf(origin) !== -1 ||
         allowedOrigins.includes("*")
