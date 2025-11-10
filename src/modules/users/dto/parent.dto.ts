@@ -280,7 +280,13 @@ export class UpdateParentDto {
     message:
       "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
-  @Transform(({ value }) => (value == null ? value : (value as string)?.trim()))
+  @Transform(({ value }) => {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      return trimmed.length === 0 ? null : trimmed;
+    }
+    return value as string | null;
+  })
   mobilePhone?: string | null;
 
   @ApiProperty({
