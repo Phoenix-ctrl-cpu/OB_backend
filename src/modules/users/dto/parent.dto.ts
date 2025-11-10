@@ -130,11 +130,9 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
@@ -146,11 +144,9 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
@@ -162,11 +158,9 @@ export class CreateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Work phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Work phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Work phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
@@ -282,19 +276,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
-  })
-  @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Transform(({ value }) => (value == null ? value : (value as string)?.trim()))
   mobilePhone?: string | null;
 
   @ApiProperty({
@@ -305,19 +291,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
-  })
-  @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string | null;
 
   @ApiProperty({
@@ -328,19 +306,11 @@ export class UpdateParentDto {
   })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Work phone must be exactly 10 digits (US format)",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Work phone must be 10-15 digits with optional + sign at the start",
   })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Work phone cannot be all zeros",
-  })
-  @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string | null;
 }
 

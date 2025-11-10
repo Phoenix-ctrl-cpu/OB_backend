@@ -142,11 +142,9 @@ export class CreateStudentDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
@@ -154,11 +152,9 @@ export class CreateStudentDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
@@ -285,11 +281,9 @@ export class UpdateStudentDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
@@ -297,11 +291,9 @@ export class UpdateStudentDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
@@ -319,7 +311,7 @@ export class UpdateStudentDto {
   @IsOptional()
   @IsEnum(StudentStatus, {
     message:
-      "Status must be one of the following values: active, inactive, graduated, withdrawn",
+      "Status must be one of the following values: active, inactive, prospective",
   })
   status?: StudentStatus;
 }
@@ -479,7 +471,10 @@ export class StudentWithParentsResponseDto {
 export class StudentQueryDto extends BaseSearchPaginationDto {
   @ApiProperty({ example: "OPTIONAL", enum: StudentStatus, required: false })
   @IsOptional()
-  @IsEnum(StudentStatus)
+  @IsEnum(StudentStatus, {
+    message:
+      "Status must be one of the following values: active, inactive, prospective",
+  })
   status?: StudentStatus;
 
   @ApiProperty({ example: "OPTIONAL", required: false })

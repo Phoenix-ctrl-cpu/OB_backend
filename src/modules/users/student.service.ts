@@ -407,49 +407,30 @@ export class StudentService {
         );
       }
 
-      const createdRelationships: StudentParentResponseDto[] = [];
-      const skippedParentIds: string[] = [];
+      // Bulk validation: Fetch all parents using IN clause
+      this.logger.debug(
+        `Validating ${assignParentDto.parentIds.length} parent(s) using bulk query`,
+      );
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+      const validParents = await this.parentRepository.findByIds(
+        assignParentDto.parentIds,
+      );
+      const validParentIds: Set<string> = new Set(
+        validParents.map((p) => p.id),
+      );
 
-      // Process each parent ID
-      for (const parentId of assignParentDto.parentIds) {
-        // Check if parent exists
-        const parent = await this.parentRepository.findById(parentId);
-        if (!parent) {
-          this.logger.warn(`Parent with ID ${parentId} not found, skipping`);
-          skippedParentIds.push(parentId);
-          continue;
-        }
-
-        // Check if relationship already exists
-        const existingRelationship =
-          await this.studentParentRepository.findByStudentAndParent(
-            studentId,
-            parentId,
-          );
-        if (existingRelationship) {
-          this.logger.debug(
-            `Relationship between student ${studentId} and parent ${parentId} already exists, skipping`,
-          );
-          skippedParentIds.push(parentId);
-          continue;
-        }
-
-        // Create the relationship
-        const studentParent =
-          await this.studentParentRepository.createStudentParent({
-            studentId,
-            parentId,
-            createdBy,
-            updatedBy: createdBy,
-          });
-
-        createdRelationships.push(
-          this.mapStudentParentToResponseDto(studentParent),
+      // Identify which parent IDs don't exist
+      const invalidParentIds: string[] = assignParentDto.parentIds.filter(
+        (id: string) => !validParentIds.has(id),
+      );
+      if (invalidParentIds.length > 0) {
+        this.logger.warn(
+          `Parent IDs not found: ${invalidParentIds.join(", ")}`,
         );
       }
 
-      // If no relationships were created, throw an error
-      if (createdRelationships.length === 0) {
+      // If no valid parents found, skip to return
+      if (validParents.length === 0) {
         throw new AppException(
           ErrorCodes.NOT_NEW_ASSIGNED_PARENT,
           new CustomExceptionSource(
@@ -459,11 +440,84 @@ export class StudentService {
         );
       }
 
+      // Bulk check: Find existing relationships using IN clause
+      this.logger.debug(`Checking for existing relationships using bulk query`);
+      /* eslint-disable @typescript-eslint/no-unsafe-call */
+      const existingRelationships =
+        await this.studentParentRepository.findExistingRelationships(
+          studentId,
+          Array.from(validParentIds),
+        );
+      /* eslint-enable @typescript-eslint/no-unsafe-call */
+      const existingParentIds: Set<string> = new Set(
+        existingRelationships.map((rel: StudentParent) => rel.parentId),
+      );
+
+      // Determine which parents need new relationships
+      const newParentIds: string[] = Array.from(validParentIds).filter(
+        (id: string) => !existingParentIds.has(id),
+      );
+
+      // If no new relationships to create, return early
+      if (newParentIds.length === 0) {
+        this.logger.warn(`All relationships already exist, no new assignments`);
+        throw new AppException(
+          ErrorCodes.NOT_NEW_ASSIGNED_PARENT,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignParentToStudent",
+          ),
+        );
+      }
+
+      // Bulk insert: Create all new relationships at once
+      this.logger.debug(
+        `Creating ${newParentIds.length} new relationship(s) using bulk insert`,
+      );
+      const relationshipsToCreate: Partial<StudentParent>[] = newParentIds.map(
+        (parentId: string) => ({
+          studentId,
+          parentId,
+          createdBy,
+          updatedBy: createdBy,
+        }),
+      );
+
+      /* eslint-disable @typescript-eslint/no-unsafe-call */
+      const createdRelationships =
+        await this.studentParentRepository.bulkCreateStudentParents(
+          relationshipsToCreate,
+        );
+
+      // Bulk fetch: Load all created relationships with their relations in a single query
+      this.logger.debug(
+        `Fetching ${createdRelationships.length} created relationship(s) with relations using bulk query`,
+      );
+      const createdRelationshipIds: string[] = createdRelationships.map(
+        (rel: StudentParent) => rel.id,
+      );
+      const relationshipsWithData =
+        await this.studentParentRepository.findByIdsWithRelations(
+          createdRelationshipIds,
+        );
+      /* eslint-enable @typescript-eslint/no-unsafe-call */
+
+      const createdRelationshipsDto: StudentParentResponseDto[] =
+        relationshipsWithData.map((rel: StudentParent) =>
+          this.mapStudentParentToResponseDto(rel),
+        );
+
+      // All parent IDs that were skipped (invalid or already existing)
+      const skippedParentIds: string[] = [
+        ...invalidParentIds,
+        ...Array.from(existingParentIds),
+      ];
+
       const response: AssignParentsToStudentResponseDto = {
-        data: createdRelationships,
-        created: createdRelationships.length,
+        data: createdRelationshipsDto,
+        created: createdRelationshipsDto.length,
         skipped: skippedParentIds,
-        message: `Successfully assigned ${createdRelationships.length} parent(s) to student`,
+        message: `Successfully assigned ${createdRelationshipsDto.length} parent(s) to student`,
       };
 
       this.logger.exit("assignParentToStudent");
@@ -501,57 +555,91 @@ export class StudentService {
         );
       }
 
-      // Step 1: Delete all existing student-parent relationships
+      // Step 1: Bulk delete all existing student-parent relationships
       this.logger.debug(
-        `Deleting existing relationships for student ${studentId}`,
+        `Deleting all existing relationships for student ${studentId} using bulk delete`,
       );
-      const existingRelationships =
-        await this.studentParentRepository.findByStudentId(studentId);
-
-      for (const relationship of existingRelationships) {
-        await this.studentParentRepository.deleteStudentParent(relationship.id);
-      }
+      /* eslint-disable @typescript-eslint/no-unsafe-call */
+      const deletedCount =
+        await this.studentParentRepository.bulkDeleteByStudentId(studentId);
+      /* eslint-enable @typescript-eslint/no-unsafe-call */
       this.logger.debug(
-        `Deleted ${existingRelationships.length} existing relationship(s)`,
+        `Deleted ${deletedCount} existing relationship(s) in bulk`,
       );
 
-      // Step 2: Create new relationships
-      const createdRelationships: StudentParentResponseDto[] = [];
-      const skippedParentIds: string[] = [];
+      // Step 2: Bulk validation - Fetch all parents using IN clause
+      this.logger.debug(
+        `Validating ${assignParentDto.parentIds.length} parent(s) using bulk query`,
+      );
+      const uniqueParentIds = Array.from(new Set(assignParentDto.parentIds));
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+      const validParents =
+        await this.parentRepository.findByIds(uniqueParentIds);
+      const validParentIds: string[] = validParents.map((p) => p.id);
 
-      for (const parentId of assignParentDto.parentIds) {
-        // Check if parent exists
-        const parent = await this.parentRepository.findById(parentId);
-        if (!parent) {
-          this.logger.warn(`Parent with ID ${parentId} not found, skipping`);
-          skippedParentIds.push(parentId);
-          continue;
-        }
-
-        // Create the relationship
-        const studentParent =
-          await this.studentParentRepository.createStudentParent({
-            studentId,
-            parentId,
-            createdBy,
-            updatedBy: createdBy,
-          });
-
-        createdRelationships.push(
-          this.mapStudentParentToResponseDto(studentParent),
+      // Identify which parent IDs don't exist
+      const invalidParentIds: string[] = uniqueParentIds.filter(
+        (id: string) => !validParentIds.includes(id),
+      );
+      if (invalidParentIds.length > 0) {
+        this.logger.warn(
+          `Parent IDs not found: ${invalidParentIds.join(", ")}`,
         );
       }
 
-      // If no relationships were created, throw an error
-      if (createdRelationships.length === 0) {
-        this.logger.warn(`No new relationships were created, skipping`);
+      // If no valid parents found, return early
+      if (validParents.length === 0) {
+        this.logger.warn(`No valid parents to assign`);
+        throw new AppException(
+          ErrorCodes.NOT_NEW_ASSIGNED_PARENT,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "assignParentToStudentV1",
+          ),
+        );
       }
 
+      // Step 3: Bulk insert - Create all new relationships at once
+      this.logger.debug(
+        `Creating ${validParentIds.length} new relationship(s) using bulk insert`,
+      );
+      const relationshipsToCreate: Partial<StudentParent>[] =
+        validParentIds.map((parentId: string) => ({
+          studentId,
+          parentId,
+          createdBy,
+          updatedBy: createdBy,
+        }));
+
+      /* eslint-disable @typescript-eslint/no-unsafe-call */
+      const createdRelationships =
+        await this.studentParentRepository.bulkCreateStudentParents(
+          relationshipsToCreate,
+        );
+
+      // Step 4: Bulk fetch - Load all created relationships with their relations in a single query
+      this.logger.debug(
+        `Fetching ${createdRelationships.length} created relationship(s) with relations using bulk query`,
+      );
+      const createdRelationshipIds: string[] = createdRelationships.map(
+        (rel: StudentParent) => rel.id,
+      );
+      const relationshipsWithData =
+        await this.studentParentRepository.findByIdsWithRelations(
+          createdRelationshipIds,
+        );
+      /* eslint-enable @typescript-eslint/no-unsafe-call */
+
+      const createdRelationshipsDto: StudentParentResponseDto[] =
+        relationshipsWithData.map((rel: StudentParent) =>
+          this.mapStudentParentToResponseDto(rel),
+        );
+
       const response: AssignParentsToStudentResponseDto = {
-        data: createdRelationships,
-        created: createdRelationships.length,
-        skipped: skippedParentIds,
-        message: `Successfully replaced parent associations - assigned ${createdRelationships.length} parent(s) to student`,
+        data: createdRelationshipsDto,
+        created: createdRelationshipsDto.length,
+        skipped: invalidParentIds,
+        message: `Successfully replaced parent associations - assigned ${createdRelationshipsDto.length} parent(s) to student`,
       };
 
       this.logger.exit("assignParentToStudentV1");

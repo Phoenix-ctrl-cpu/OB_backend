@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { Repository, DeleteResult } from "typeorm";
 import { StudentParent } from "@userEntities/student-parent.entity";
 import {
   StudentParentQueryDto,
@@ -48,6 +48,86 @@ export class StudentParentRepository {
 
   async deleteStudentParent(id: string): Promise<void> {
     await this.studentParentRepository.delete(id);
+  }
+
+  async bulkDeleteStudentParents(ids: string[]): Promise<number> {
+    if (ids.length === 0) {
+      return 0;
+    }
+    const result: DeleteResult = await this.studentParentRepository
+      .createQueryBuilder()
+      .delete()
+      .from(StudentParent)
+      .whereInIds(ids)
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  /**
+   * Delete all student-parent relationships for a specific student
+   * @param studentId - The student ID
+   * @returns Number of deleted relationships
+   */
+  async bulkDeleteByStudentId(studentId: string): Promise<number> {
+    const result: DeleteResult = await this.studentParentRepository
+      .createQueryBuilder()
+      .delete()
+      .from(StudentParent)
+      .where("studentId = :studentId", { studentId })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  /**
+   * Find existing relationships for a student and multiple parent IDs using IN clause
+   * @param studentId - The student ID
+   * @param parentIds - Array of parent IDs to check
+   * @returns Array of existing StudentParent relationships
+   */
+  async findExistingRelationships(
+    studentId: string,
+    parentIds: string[],
+  ): Promise<StudentParent[]> {
+    if (parentIds.length === 0) {
+      return [];
+    }
+    return this.studentParentRepository
+      .createQueryBuilder("studentParent")
+      .where("studentParent.studentId = :studentId", { studentId })
+      .andWhere("studentParent.parentId IN (:...parentIds)", { parentIds })
+      .getMany();
+  }
+
+  /**
+   * Bulk create student-parent relationships
+   * @param relationships - Array of partial StudentParent data
+   * @returns Array of created StudentParent entities
+   */
+  async bulkCreateStudentParents(
+    relationships: Partial<StudentParent>[],
+  ): Promise<StudentParent[]> {
+    if (relationships.length === 0) {
+      return [];
+    }
+    const studentParents = this.studentParentRepository.create(relationships);
+    return this.studentParentRepository.save(studentParents);
+  }
+
+  /**
+   * Find student-parent relationships by their IDs with relations loaded
+   * @param ids - Array of relationship IDs
+   * @returns Array of StudentParent entities with parent and student relations
+   */
+  async findByIdsWithRelations(ids: string[]): Promise<StudentParent[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.studentParentRepository
+      .createQueryBuilder("studentParent")
+      .leftJoinAndSelect("studentParent.parent", "parent")
+      .leftJoinAndSelect("studentParent.student", "student")
+      .where("studentParent.id IN (:...ids)", { ids })
+      .getMany();
   }
 
   async findAll(): Promise<{ data: StudentParent[]; total: number }> {

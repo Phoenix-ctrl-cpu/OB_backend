@@ -363,11 +363,9 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
@@ -375,11 +373,9 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
@@ -387,11 +383,9 @@ export class CreateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Work phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Work phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Work phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
@@ -598,11 +592,9 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Mobile phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Mobile phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Mobile phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Mobile phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
@@ -610,11 +602,9 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Home phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Home phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Home phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Home phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
@@ -622,11 +612,9 @@ export class UpdateUserWithDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Work phone must be a string" })
-  @Matches(/^\d{10}$/, {
-    message: "Work phone must be exactly 10 digits (US format)",
-  })
-  @Matches(/^(?!0{10}$)\d{10}$/, {
-    message: "Work phone cannot be all zeros",
+  @Matches(/^\+?\d{10,15}$/, {
+    message:
+      "Work phone must be 10-15 digits with optional + sign at the start",
   })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;

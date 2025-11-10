@@ -125,4 +125,19 @@ export class ParentRepository {
   async count(): Promise<number> {
     return this.parentRepository.count();
   }
+
+  /**
+   * Find multiple parents by their IDs using IN clause
+   * @param ids - Array of parent IDs to fetch
+   * @returns Array of Parent entities
+   */
+  async findByIds(ids: string[]): Promise<Parent[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.parentRepository
+      .createQueryBuilder("parent")
+      .where("parent.id IN (:...ids)", { ids })
+      .getMany();
+  }
 }
