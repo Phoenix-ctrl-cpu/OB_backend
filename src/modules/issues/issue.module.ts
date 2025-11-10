@@ -4,6 +4,7 @@ import { IssueController } from "./issue.controller";
 import { IssueService } from "./issue.service";
 import { IssueRepository } from "./repositories/issue.repository";
 import { StudentsIssuesRepository } from "./repositories/students-issues.repository";
+import { StudentRepository } from "@userRepositories/student.repository";
 import { Issue } from "./entities/issue.entity";
 import { StudentsIssues } from "./entities/students-issues.entity";
 import { Student } from "@userEntities/student.entity";
@@ -25,6 +26,7 @@ import { RoleGuard } from "@common/guards/role.guard";
     IssueService,
     IssueRepository,
     StudentsIssuesRepository,
+    StudentRepository,
     JwtAuthUtil,
     DatabaseErrorHandlerService,
     PermissionGuard,

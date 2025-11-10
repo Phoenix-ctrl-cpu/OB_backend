@@ -175,4 +175,16 @@ export class StudentSubjectRepository {
       );
     }
   }
+
+  async deleteAllByStudentId(studentId: string): Promise<void> {
+    try {
+      await this.studentSubjectRepository.delete({ studentId });
+    } catch (error) {
+      throw this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "deleteAllByStudentId",
+        this.constructor.name,
+      );
+    }
+  }
 }

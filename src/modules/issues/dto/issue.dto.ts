@@ -5,6 +5,8 @@ import {
   IsUUID,
   IsNotEmpty,
   MinLength,
+  IsArray,
+  ArrayMinSize,
 } from "class-validator";
 import { Transform } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
@@ -71,18 +73,20 @@ export class UpdateIssueDto {
   description?: string;
 }
 
-export class AssignIssueToStudentDto {
-  @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsNotEmpty({ message: "Student ID is required" })
-  @IsUUID("4", { message: "Student ID must be a valid UUID" })
-  studentId: string;
-}
-
-export class RemoveIssueFromStudentDto {
-  @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  @IsNotEmpty({ message: "Student ID is required" })
-  @IsUUID("4", { message: "Student ID must be a valid UUID" })
-  studentId: string;
+export class UpdateStudentIssuesDto {
+  @ApiProperty({
+    description: "Array of Issue IDs to assign to the student",
+    example: [
+      "123e4567-e89b-12d3-a456-426614174001",
+      "123e4567-e89b-12d3-a456-426614174002",
+    ],
+    type: [String],
+  })
+  @IsNotEmpty({ message: "Issue IDs are required" })
+  @IsArray({ message: "Issue IDs must be an array" })
+  @ArrayMinSize(1, { message: "At least one issue ID is required" })
+  @IsUUID("4", { each: true, message: "Each issue ID must be a valid UUID" })
+  issueIds: string[];
 }
 
 export class CategoryDto {

@@ -164,3 +164,61 @@ export const GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE = {
     },
   },
 };
+
+export const UPDATE_STUDENT_SUBJECTS_API_OPERATION = {
+  summary: "Update student subjects",
+  description:
+    "Replaces all subject assignments for a student with the provided subject IDs. Removes all existing assignments and creates new ones.",
+};
+
+export const UPDATE_STUDENT_SUBJECTS_SUCCESS_RESPONSE = {
+  description: "Student subjects updated successfully",
+  schema: {
+    example: {
+      data: [
+        {
+          id: "550e8400-e29b-41d4-a716-446655440002",
+          studentId: "550e8400-e29b-41d4-a716-446655440000",
+          subjectId: "550e8400-e29b-41d4-a716-446655440001",
+          createdAt: "2025-01-15T10:00:00.000Z",
+          updatedAt: "2025-01-15T10:00:00.000Z",
+          createdBy: "550e8400-e29b-41d4-a716-446655440003",
+          updatedBy: "550e8400-e29b-41d4-a716-446655440003",
+          student: {
+            id: "550e8400-e29b-41d4-a716-446655440000",
+            firstName: "Jane",
+            lastName: "Smith",
+            email: "jane.smith@example.com",
+          },
+          subject: {
+            id: "550e8400-e29b-41d4-a716-446655440001",
+            name: "Mathematics",
+          },
+        },
+        {
+          id: "550e8400-e29b-41d4-a716-446655440003",
+          studentId: "550e8400-e29b-41d4-a716-446655440000",
+          subjectId: "550e8400-e29b-41d4-a716-446655440004",
+          createdAt: "2025-01-15T10:00:00.000Z",
+          updatedAt: "2025-01-15T10:00:00.000Z",
+          createdBy: "550e8400-e29b-41d4-a716-446655440003",
+          updatedBy: "550e8400-e29b-41d4-a716-446655440003",
+          student: {
+            id: "550e8400-e29b-41d4-a716-446655440000",
+            firstName: "Jane",
+            lastName: "Smith",
+            email: "jane.smith@example.com",
+          },
+          subject: {
+            id: "550e8400-e29b-41d4-a716-446655440004",
+            name: "Physics",
+          },
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 2,
+      totalPages: 1,
+    },
+  },
+};

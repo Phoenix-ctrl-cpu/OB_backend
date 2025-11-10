@@ -21,13 +21,11 @@ async function bootstrap(): Promise<void> {
   const allowedOrigins: string[] = process.env.ALLOWED_ORIGINS
     ? (JSON.parse(process.env.ALLOWED_ORIGINS) as string[])
     : [];
-  console.log("allowedOrigins::", allowedOrigins);
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
       if (!origin) return callback(null, true);
 
-      console.log("allowedOrigins::", allowedOrigins);
       if (
         allowedOrigins.indexOf(origin) !== -1 ||
         allowedOrigins.includes("*")

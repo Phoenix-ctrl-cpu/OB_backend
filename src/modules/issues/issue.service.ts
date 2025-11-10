@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { CustomLogger } from "@logger/custom-logger";
 import { IssueRepository } from "./repositories/issue.repository";
 import { StudentsIssuesRepository } from "./repositories/students-issues.repository";
+import { StudentRepository } from "@userRepositories/student.repository";
 import { Issue } from "./entities/issue.entity";
 import { StudentsIssues } from "./entities/students-issues.entity";
 import { ErrorCodes } from "@exception/error-codes";
@@ -13,10 +14,15 @@ import {
   ISSUE_REMOVED_SUCCESSFULLY,
 } from "@message/error.messages";
 import { JwtUser } from "@common/types/jwt-user.type";
-import { IssueResponseDto, mapIssueToResponseDto } from "./dto/issue.dto";
+import {
+  IssueResponseDto,
+  mapIssueToResponseDto,
+  UpdateStudentIssuesDto,
+} from "./dto/issue.dto";
 import { PaginationConfig } from "@common/config/pagination.config";
 import { PaginatedResponseDto } from "@common/dto/pagination.dto";
 import { CategoryService } from "../categories/category.service";
+import { Transactional } from "typeorm-transactional";
 
 @Injectable()
 export class IssueService {
@@ -25,6 +31,7 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
     private readonly categoryService: CategoryService,
     private readonly studentsIssuesRepository: StudentsIssuesRepository,
+    private readonly studentRepository: StudentRepository,
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
   ) {}
 
@@ -499,6 +506,93 @@ export class IssueService {
       this.databaseErrorHandler.handleDatabaseError(
         error,
         "getIssueStudents",
+        this.constructor.name,
+      );
+    }
+  }
+
+  @Transactional()
+  async updateStudentIssues(
+    studentId: string,
+    updateDto: UpdateStudentIssuesDto,
+    createdBy?: string,
+  ): Promise<{ success: boolean; message: string; issues: StudentsIssues[] }> {
+    this.logger.enter("updateStudentIssues");
+    this.logger.debug(
+      `Updating issues for student ${studentId} with ${updateDto.issueIds.length} issues`,
+    );
+
+    try {
+      // Verify student exists
+      const student = await this.studentRepository.findById(studentId);
+      if (!student) {
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateStudentIssues",
+          ),
+        );
+      }
+
+      // Verify all issues exist
+      const issuePromises = updateDto.issueIds.map((issueId) =>
+        this.issueRepository.findById(issueId),
+      );
+      const issues = await Promise.all(issuePromises);
+
+      const invalidIssues = issues
+        .map((issue, index) => (issue ? null : updateDto.issueIds[index]))
+        .filter(Boolean);
+
+      if (invalidIssues.length > 0) {
+        this.logger.warn(`Invalid issue IDs: ${invalidIssues.join(", ")}`);
+        throw new AppException(
+          ErrorCodes.ISSUE_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateStudentIssues",
+          ),
+        );
+      }
+
+      // Delete all existing issue assignments for the student
+      this.logger.debug(
+        `Deleting all existing issue assignments for student ${studentId}`,
+      );
+      await this.studentsIssuesRepository.deleteAllByStudentId(studentId);
+
+      // Create new assignments
+      this.logger.debug(
+        `Creating ${updateDto.issueIds.length} new issue assignments`,
+      );
+      const createPromises = updateDto.issueIds.map((issueId) =>
+        this.studentsIssuesRepository.assignIssueToStudent(
+          studentId,
+          issueId,
+          createdBy,
+        ),
+      );
+
+      const newAssignments = await Promise.all(createPromises);
+
+      this.logger.info(`Successfully updated issues for student ${studentId}`);
+      this.logger.exit("updateStudentIssues");
+
+      return {
+        success: true,
+        message: "Student issues updated successfully",
+        issues: newAssignments,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating student issues: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateStudentIssues");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateStudentIssues",
         this.constructor.name,
       );
     }

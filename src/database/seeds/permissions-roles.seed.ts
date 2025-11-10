@@ -37,6 +37,7 @@ const PERMISSIONS = [
   { name: "issue:list", description: "List all issues" },
   { name: "issue:update", description: "Update issue information" },
   { name: "issue:delete", description: "Delete issues" },
+  { name: "issue:student-assign", description: "Assign issues to students" },
 
   // Category permissions
   { name: "category:create", description: "Create new categories" },
@@ -128,6 +129,7 @@ const ROLE_PERMISSIONS = {
     "issue:list",
     "issue:update",
     "issue:delete",
+    "issue:student-assign",
     "category:create",
     "category:read",
     "category:list",

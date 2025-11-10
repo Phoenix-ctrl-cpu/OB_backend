@@ -32,20 +32,17 @@ import {
   GET_ISSUE_BY_ID_SUCCESS_RESPONSE,
   GET_ISSUES_BY_CATEGORY_API_OPERATION,
   GET_ISSUES_BY_CATEGORY_SUCCESS_RESPONSE,
-  ASSIGN_ISSUE_TO_STUDENT_API_OPERATION,
-  ASSIGN_ISSUE_TO_STUDENT_SUCCESS_RESPONSE,
-  REMOVE_ISSUE_FROM_STUDENT_API_OPERATION,
-  REMOVE_ISSUE_FROM_STUDENT_SUCCESS_RESPONSE,
   GET_STUDENT_ISSUES_API_OPERATION,
   GET_STUDENT_ISSUES_SUCCESS_RESPONSE,
   GET_ISSUE_STUDENTS_API_OPERATION,
   GET_ISSUE_STUDENTS_SUCCESS_RESPONSE,
+  UPDATE_STUDENT_ISSUES_API_OPERATION,
+  UPDATE_STUDENT_ISSUES_SUCCESS_RESPONSE,
 } from "@swagger/issue/issue.crud.constants";
 import {
   CreateIssueDto,
   UpdateIssueDto,
-  AssignIssueToStudentDto,
-  RemoveIssueFromStudentDto,
+  UpdateStudentIssuesDto,
   IssueResponseDto,
 } from "./dto/issue.dto";
 import { PermissionGuard } from "@common/guards/permission.guard";
@@ -179,45 +176,25 @@ export class IssueController extends BaseController {
   }
 
   // Student-Issue relationship endpoints
-  @Post(":id/assign-student")
-  @ApiOperation(ASSIGN_ISSUE_TO_STUDENT_API_OPERATION)
-  @ApiBody({ type: AssignIssueToStudentDto })
-  @ApiOkResponse(ASSIGN_ISSUE_TO_STUDENT_SUCCESS_RESPONSE)
+  @Post("update-student-issues/:studentId")
+  @ApiOperation(UPDATE_STUDENT_ISSUES_API_OPERATION)
+  @ApiBody({ type: UpdateStudentIssuesDto })
+  @ApiOkResponse(UPDATE_STUDENT_ISSUES_SUCCESS_RESPONSE)
   @RequirePermissions("issue:student-assign")
-  async assignIssueToStudent(
+  async updateStudentIssues(
     @Res() res: Response,
-    @Param("id") issueId: string,
-    @Body() assignIssueToStudentDto: AssignIssueToStudentDto,
+    @Param("studentId") studentId: string,
+    @Body() updateDto: UpdateStudentIssuesDto,
+    @CurrentUser() currentUser: JwtUser,
   ) {
     return this.handleRequest(
       res,
-      "assignIssueToStudent",
+      "updateStudentIssues",
       () =>
-        this.issueService.assignIssueToStudent(
-          issueId,
-          assignIssueToStudentDto.studentId,
-        ),
-      RequestMethod.POST,
-    );
-  }
-
-  @Post(":id/remove-student")
-  @ApiOperation(REMOVE_ISSUE_FROM_STUDENT_API_OPERATION)
-  @ApiBody({ type: RemoveIssueFromStudentDto })
-  @ApiOkResponse(REMOVE_ISSUE_FROM_STUDENT_SUCCESS_RESPONSE)
-  @RequirePermissions("issue:student-remove")
-  async removeIssueFromStudent(
-    @Res() res: Response,
-    @Param("id") issueId: string,
-    @Body() removeIssueFromStudentDto: RemoveIssueFromStudentDto,
-  ) {
-    return this.handleRequest(
-      res,
-      "removeIssueFromStudent",
-      () =>
-        this.issueService.removeIssueFromStudent(
-          issueId,
-          removeIssueFromStudentDto.studentId,
+        this.issueService.updateStudentIssues(
+          studentId,
+          updateDto,
+          currentUser.sub,
         ),
       RequestMethod.POST,
     );

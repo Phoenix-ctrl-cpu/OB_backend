@@ -29,9 +29,8 @@ import {
   TutorSubjectListResponseDto,
 } from "./dto/tutor-subject.dto";
 import {
-  AssignSubjectToStudentDto,
-  StudentSubjectResponseDto,
   StudentSubjectListResponseDto,
+  UpdateStudentSubjectsDto,
 } from "./dto/student-subject.dto";
 import {
   PaginatedResponseDto,
@@ -64,16 +63,14 @@ import {
   GET_ALL_TUTOR_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE,
 } from "@swagger/subject/tutor-subject.crud.constants";
 import {
-  ASSIGN_SUBJECT_TO_STUDENT_API_OPERATION,
-  ASSIGN_SUBJECT_TO_STUDENT_SUCCESS_RESPONSE,
-  REMOVE_SUBJECT_FROM_STUDENT_API_OPERATION,
-  REMOVE_SUBJECT_FROM_STUDENT_SUCCESS_RESPONSE,
   GET_STUDENTS_BY_SUBJECT_API_OPERATION,
   GET_STUDENTS_BY_SUBJECT_SUCCESS_RESPONSE,
   GET_SUBJECTS_BY_STUDENT_API_OPERATION,
   GET_SUBJECTS_BY_STUDENT_SUCCESS_RESPONSE,
   GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_API_OPERATION,
   GET_ALL_STUDENT_SUBJECT_ASSIGNMENTS_SUCCESS_RESPONSE,
+  UPDATE_STUDENT_SUBJECTS_API_OPERATION,
+  UPDATE_STUDENT_SUBJECTS_SUCCESS_RESPONSE,
 } from "@swagger/subject/student-subject.crud.constants";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";
@@ -278,41 +275,29 @@ export class SubjectController extends BaseController {
   }
 
   // Student-Subject Assignment APIs
-
-  @Post("assign-student")
-  @ApiOperation(ASSIGN_SUBJECT_TO_STUDENT_API_OPERATION)
-  @ApiBody({ type: AssignSubjectToStudentDto })
+  @Post("update-student-subjects/:studentId")
+  @ApiOperation(UPDATE_STUDENT_SUBJECTS_API_OPERATION)
+  @ApiBody({ type: UpdateStudentSubjectsDto })
   @ApiOkResponse({
-    ...ASSIGN_SUBJECT_TO_STUDENT_SUCCESS_RESPONSE,
-    type: StudentSubjectResponseDto,
+    ...UPDATE_STUDENT_SUBJECTS_SUCCESS_RESPONSE,
+    type: StudentSubjectListResponseDto,
   })
   @RequirePermissions("subject:assign")
-  async assignSubjectToStudent(
+  async updateStudentSubjects(
     @Res() res: Response,
-    @Body() assignDto: AssignSubjectToStudentDto,
+    @Param("studentId") studentId: string,
+    @Body() updateDto: UpdateStudentSubjectsDto,
     @CurrentUser() currentUser: JwtUser,
   ) {
     return this.handleRequest(
       res,
-      "assignSubjectToStudent",
-      () => this.subjectService.assignSubjectToStudent(assignDto, currentUser),
-      RequestMethod.POST,
-    );
-  }
-
-  @Post("remove-student/:studentId/:subjectId")
-  @ApiOperation(REMOVE_SUBJECT_FROM_STUDENT_API_OPERATION)
-  @ApiOkResponse(REMOVE_SUBJECT_FROM_STUDENT_SUCCESS_RESPONSE)
-  @RequirePermissions("subject:assign")
-  async removeSubjectFromStudent(
-    @Res() res: Response,
-    @Param("studentId") studentId: string,
-    @Param("subjectId") subjectId: string,
-  ) {
-    return this.handleRequest(
-      res,
-      "removeSubjectFromStudent",
-      () => this.subjectService.removeSubjectFromStudent(studentId, subjectId),
+      "updateStudentSubjects",
+      () =>
+        this.subjectService.updateStudentSubjects(
+          studentId,
+          updateDto,
+          currentUser,
+        ),
       RequestMethod.POST,
     );
   }

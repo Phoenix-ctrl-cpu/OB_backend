@@ -194,3 +194,33 @@ export const GET_ISSUE_STUDENTS_SUCCESS_RESPONSE = {
     },
   },
 };
+
+export const UPDATE_STUDENT_ISSUES_API_OPERATION = {
+  summary: "Update student issues",
+  description:
+    "Replaces all issue assignments for a student with the provided issue IDs. Removes all existing assignments and creates new ones.",
+};
+
+export const UPDATE_STUDENT_ISSUES_SUCCESS_RESPONSE = {
+  description: "Student issues updated successfully",
+  schema: {
+    example: {
+      success: true,
+      message: "Student issues updated successfully",
+      issues: [
+        {
+          id: "uuid-here",
+          studentId: "student-uuid-here",
+          issueId: "issue-uuid-here",
+          createdAt: "2024-01-01T00:00:00.000Z",
+        },
+        {
+          id: "uuid-here-2",
+          studentId: "student-uuid-here",
+          issueId: "issue-uuid-here-2",
+          createdAt: "2024-01-01T00:00:00.000Z",
+        },
+      ],
+    },
+  },
+};

@@ -24,6 +24,7 @@ import {
   AssignSubjectToStudentDto,
   StudentSubjectResponseDto,
   StudentSubjectListResponseDto,
+  UpdateStudentSubjectsDto,
 } from "./dto/student-subject.dto";
 import { PaginatedResponseDto } from "@common/dto/pagination.dto";
 import { JwtUser } from "@common/types/jwt-user.type";
@@ -710,6 +711,99 @@ export class SubjectService {
       this.databaseErrorHandler.handleDatabaseError(
         error,
         "removeSubjectFromStudent",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async updateStudentSubjects(
+    studentId: string,
+    updateDto: UpdateStudentSubjectsDto,
+    currentUser: JwtUser,
+  ): Promise<StudentSubjectListResponseDto> {
+    this.logger.enter("updateStudentSubjects");
+    this.logger.debug(
+      `Updating subjects for student ${studentId} with ${updateDto.subjectIds.length} subjects`,
+    );
+
+    try {
+      // Verify student exists
+      const student = await this.studentRepository.findById(studentId);
+      if (!student) {
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateStudentSubjects",
+          ),
+        );
+      }
+
+      // Verify all subjects exist
+      const subjectPromises = updateDto.subjectIds.map((subjectId) =>
+        this.subjectRepository.findById(subjectId),
+      );
+      const subjects = await Promise.all(subjectPromises);
+
+      const invalidSubjects = subjects
+        .map((subject, index) => (subject ? null : updateDto.subjectIds[index]))
+        .filter(Boolean);
+
+      if (invalidSubjects.length > 0) {
+        this.logger.warn(`Invalid subject IDs: ${invalidSubjects.join(", ")}`);
+        throw new AppException(
+          ErrorCodes.SUBJECT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateStudentSubjects",
+          ),
+        );
+      }
+
+      // Delete all existing subject assignments for the student
+      this.logger.debug(
+        `Deleting all existing subject assignments for student ${studentId}`,
+      );
+      await this.studentSubjectRepository.deleteAllByStudentId(studentId);
+
+      // Create new assignments
+      this.logger.debug(
+        `Creating ${updateDto.subjectIds.length} new subject assignments`,
+      );
+      const createPromises = updateDto.subjectIds.map((subjectId) =>
+        this.studentSubjectRepository.create({
+          studentId,
+          subjectId,
+          createdBy: currentUser.sub,
+          updatedBy: currentUser.sub,
+        }),
+      );
+
+      const newAssignments = await Promise.all(createPromises);
+
+      this.logger.info(
+        `Successfully updated subjects for student ${studentId}`,
+      );
+      this.logger.exit("updateStudentSubjects");
+
+      return {
+        data: newAssignments.map((item) =>
+          this.mapStudentSubjectToResponseDto(item),
+        ),
+        total: newAssignments.length,
+        page: 1,
+        limit: newAssignments.length,
+        totalPages: 1,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error updating student subjects: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("updateStudentSubjects");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateStudentSubjects",
         this.constructor.name,
       );
     }

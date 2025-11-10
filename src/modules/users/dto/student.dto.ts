@@ -19,6 +19,8 @@ import { StudentStatus } from "@common/enums/student.enum";
 import { Parent } from "@userEntities/parent.entity";
 import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
 import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
+import { Subject } from "@subjectEntities/subject.entity";
+import { Issue } from "@issueEntities/issue.entity";
 
 export class CreateStudentDto {
   @ApiProperty({ example: "john.doe@example.com" })
@@ -392,6 +394,20 @@ export class StudentResponseDto {
     required: false,
   })
   parents?: Parent[];
+
+  @ApiProperty({
+    type: [Subject],
+    example: "OPTIONAL",
+    required: false,
+  })
+  subjects?: Subject[];
+
+  @ApiProperty({
+    type: [Issue],
+    example: "OPTIONAL",
+    required: false,
+  })
+  issues?: Issue[];
 }
 
 export class StudentWithParentsResponseDto {

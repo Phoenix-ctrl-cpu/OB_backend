@@ -88,4 +88,8 @@ export class StudentsIssuesRepository {
       .orderBy("studentsIssues.createdAt", "DESC")
       .getMany();
   }
+
+  async deleteAllByStudentId(studentId: string): Promise<void> {
+    await this.studentsIssuesRepository.delete({ studentId });
+  }
 }

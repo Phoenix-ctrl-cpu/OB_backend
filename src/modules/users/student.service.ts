@@ -370,6 +370,8 @@ export class StudentService {
       createdBy: student.createdBy,
       updatedBy: student.updatedBy,
       parents: student.studentParents?.map((sp) => sp.parent) || [],
+      subjects: student.subjects?.map((s) => s.subject) || [],
+      issues: student.issues?.map((i) => i.issue) || [],
     };
   }
 

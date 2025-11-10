@@ -16,7 +16,12 @@
    npm run migration:run
    ```
 
-4. **Start the development server**
+4. **Run seed data**
+   ```bash
+   npm run seed
+   ```
+
+5. **Start the development server**
    ```bash
    npm run start:dev
    ```
