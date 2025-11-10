@@ -55,10 +55,9 @@ export class Student {
   @IsString()
   school: string;
 
-  @Column({ name: "grade", type: "varchar", length: 50, nullable: true })
+  @Column({ name: "grade", type: "smallint", nullable: true })
   @IsNotEmpty()
-  @IsString()
-  grade: string;
+  grade: number;
 
   @Column({ type: "enum", enum: Gender, default: Gender.PREFER_NOT_TO_SAY })
   gender: Gender;

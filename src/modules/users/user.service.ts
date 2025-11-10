@@ -1249,4 +1249,153 @@ export class UserService {
       );
     }
   }
+
+  async getAllTutorsPaginated(
+    page: number = PaginationConfig.DEFAULT_PAGE,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
+    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
+    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
+    searchParam?: string,
+    status?: UserStatus,
+  ): Promise<{
+    data: Array<
+      UserResponseDto & {
+        userDetails?: {
+          id?: string | null;
+          gender?: string | null;
+          dateOfBirth?: string | null;
+          secondaryEmail?: string | null;
+          mobilePhone?: string | null;
+          homePhone?: string | null;
+          workPhone?: string | null;
+          street?: string | null;
+          city?: string | null;
+          state?: string | null;
+          zip?: string | null;
+          highSchool?: string | null;
+          undergradUniversity?: string | null;
+          major?: string | null;
+          minor?: string | null;
+          school?: string | null;
+          grade?: number | null;
+          hourlyRate?: number | null;
+          notes?: string | null;
+        } | null;
+      }
+    >;
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  }> {
+    this.logger.enter("getAllTutorsPaginated");
+    this.logger.debug(
+      `Fetching paginated tutors with params: ${JSON.stringify({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+        status: status || "none",
+      })}`,
+    );
+
+    try {
+      this.logger.debug(
+        "Calling repository findTutorsWithDetailsPaginated method",
+      );
+
+      const [tutors, total] =
+        await this.userRepository.findTutorsWithDetailsPaginated(
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam,
+          status,
+        );
+
+      this.logger.debug(
+        `Repository returned ${tutors.length} tutors out of ${total} total`,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Calculated pagination metadata: ${JSON.stringify({
+          totalPages,
+          hasNext,
+          hasPrev,
+          currentPage: page,
+        })}`,
+      );
+
+      // Map tutors with user details to response DTOs
+      const mappedTutors = tutors.map(
+        (tutor: User & { userDetails?: UserDetails }) => {
+          const userDetails = tutor.userDetails;
+
+          return {
+            ...mapUserToResponseDto(tutor),
+            // Add user details as nested object
+            userDetails: userDetails
+              ? {
+                  id: userDetails.id || null,
+                  gender: userDetails.gender || null,
+                  dateOfBirth: userDetails.dateOfBirth
+                    ? userDetails.dateOfBirth.toString()
+                    : null,
+                  secondaryEmail: userDetails.secondaryEmail || null,
+                  mobilePhone: userDetails.mobilePhone || null,
+                  homePhone: userDetails.homePhone || null,
+                  workPhone: userDetails.workPhone || null,
+                  street: userDetails.street || null,
+                  city: userDetails.city || null,
+                  state: userDetails.state || null,
+                  zip: userDetails.zip || null,
+                  highSchool: userDetails.highSchool || null,
+                  undergradUniversity: userDetails.undergradUniversity || null,
+                  major: userDetails.major || null,
+                  minor: userDetails.minor || null,
+                  school: userDetails.school || null,
+                  grade: userDetails.grade || null,
+                  hourlyRate: userDetails.hourlyRate || null,
+                  notes: userDetails.notes || null,
+                }
+              : null,
+          };
+        },
+      );
+
+      this.logger.debug(
+        `Returning ${mappedTutors.length} tutors for page ${page}`,
+      );
+      this.logger.exit("getAllTutorsPaginated");
+
+      return {
+        data: mappedTutors,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting paginated tutors: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAllTutorsPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllTutorsPaginated",
+        this.constructor.name,
+      );
+    }
+  }
 }

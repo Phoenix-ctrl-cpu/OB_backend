@@ -75,6 +75,15 @@ const PERMISSIONS = [
   { name: "parent:list", description: "List all parents" },
   { name: "parent:update", description: "Update parent information" },
   { name: "parent:delete", description: "Delete parents" },
+
+  // Assignment permissions
+  { name: "assignment:create", description: "Create new assignments" },
+  { name: "assignment:read", description: "View assignment details" },
+  { name: "assignment:list", description: "List all assignments" },
+  { name: "assignment:update", description: "Update assignment information" },
+  { name: "assignment:delete", description: "Delete assignments" },
+  { name: "assignment:submit", description: "Submit assignments" },
+  { name: "assignment:grade", description: "Grade assignments" },
 ];
 
 // Define the roles to be inserted
@@ -138,6 +147,13 @@ const ROLE_PERMISSIONS = {
     "student:list",
     "student:update",
     "student:delete",
+    "assignment:create",
+    "assignment:read",
+    "assignment:list",
+    "assignment:update",
+    "assignment:delete",
+    "assignment:submit",
+    "assignment:grade",
   ],
   Reader: [
     // Master has most permissions except permission management
@@ -171,6 +187,11 @@ const ROLE_PERMISSIONS = {
     "student:delete",
   ],
   Connect: [
+    // User permissions
+    "user:create",
+    "user:read",
+    "user:list",
+    "user:update",
     // Connect user has user and subject read/list permissions
     "subject:read",
     "subject:list",
@@ -191,6 +212,14 @@ const ROLE_PERMISSIONS = {
     "student:list",
     "student:update",
     "student:delete",
+    // Assignment permissions
+    "assignment:create",
+    "assignment:read",
+    "assignment:list",
+    "assignment:update",
+    "assignment:delete",
+    "assignment:submit",
+    "assignment:grade",
   ],
   Tutor: [
     // Tutor has limited permissions - mostly read access

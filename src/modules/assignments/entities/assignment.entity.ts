@@ -17,14 +17,11 @@ export class Assignment {
   @PrimaryGeneratedColumn("uuid")
   id: string;
 
-  @Column({ type: "varchar", length: 255 })
+  @Column({ type: "varchar", length: 255, nullable: true })
   title: string;
 
   @Column({ type: "text", nullable: true })
   description: string;
-
-  @Column({ type: "int", nullable: true })
-  duration: number; // duration in seconds
 
   @Column({ type: "uuid" })
   tutorId: string;

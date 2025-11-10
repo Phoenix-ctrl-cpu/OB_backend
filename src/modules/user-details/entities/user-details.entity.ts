@@ -76,8 +76,8 @@ export class UserDetails {
   @Column({ type: "varchar", length: 255, nullable: true })
   school: string;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  grade: string;
+  @Column({ type: "smallint", nullable: true })
+  grade: number;
 
   // Tutoring info
   @Column({

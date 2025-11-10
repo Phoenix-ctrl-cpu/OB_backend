@@ -14,7 +14,7 @@ export interface StudentQueryOptions {
   searchParam?: string;
   status?: StudentStatus;
   gender?: Gender;
-  grade?: string;
+  grade?: number;
   school?: string;
   city?: string;
   state?: string;

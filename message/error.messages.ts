@@ -12,6 +12,7 @@ export const ACCESS_TOKEN_EXPIRE_TIME_NOT_SET =
 
 // User related messages
 export const USER_NOT_FOUND = "User not found";
+export const TUTOR_NOT_FOUND = "Tutor not found";
 export const EMAIL_NOT_FOUND = "Email not found";
 export const USER_CREATED_SUCCESSFULLY = "User created successfully";
 export const USER_UPDATED_SUCCESSFULLY = "User updated successfully";

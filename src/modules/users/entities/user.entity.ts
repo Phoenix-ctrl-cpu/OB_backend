@@ -4,8 +4,10 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  OneToOne,
 } from "typeorm";
 import { UserType, UserStatus } from "@common/enums/user.enums";
+import { UserDetails } from "@userDetailsEntities/user-details.entity";
 
 @Entity({ name: "users" })
 export class User {
@@ -84,4 +86,8 @@ export class User {
 
   @UpdateDateColumn({ name: "updated_at" })
   updatedAt: Date;
+
+  // Relations
+  @OneToOne(() => UserDetails, (userDetails) => userDetails.user)
+  userDetails: UserDetails;
 }

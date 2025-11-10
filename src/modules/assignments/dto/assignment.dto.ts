@@ -12,8 +12,9 @@ import {
   MinLength,
   MaxLength,
   Min,
+  Max,
 } from "class-validator";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
 import { User } from "@userEntities/user.entity";
 import { Subject } from "@subjectEntities/subject.entity";
@@ -22,13 +23,13 @@ import { Student } from "@userEntities/student.entity";
 import { Parent } from "@userEntities/parent.entity";
 
 export class CreateAssignmentDto {
-  @ApiProperty({ example: "Math Assignment 1" })
-  @IsNotEmpty({ message: "Title is required" })
+  @ApiProperty({ example: "Math Assignment 1", required: false })
+  @IsOptional()
   @IsString({ message: "Title must be a string" })
   @MinLength(2, { message: "Title must be at least 2 characters" })
   @MaxLength(200, { message: "Title must not exceed 200 characters" })
   @Transform(({ value }) => (value as string)?.trim())
-  title: string;
+  title?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
@@ -40,12 +41,6 @@ export class CreateAssignmentDto {
   @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsOptional()
-  @IsNumber({}, { message: "Duration must be a valid number" })
-  @Min(1, { message: "Duration must be at least 1 second" })
-  duration?: number;
-
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
   @IsNotEmpty({ message: "Tutor ID is required" })
   @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
@@ -53,6 +48,7 @@ export class CreateAssignmentDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @Type(() => Number)
   @IsNumber(
     { maxDecimalPlaces: 2 },
     {
@@ -60,7 +56,21 @@ export class CreateAssignmentDto {
     },
   )
   @Min(0, { message: "Client rate must be at least 0" })
+  @Max(1000, { message: "Client rate must be less than 1000" })
   clientRate?: number;
+
+  @ApiProperty({ example: "OPTIONAL", required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    {
+      message: "Tutor rate must be a valid number with up to 2 decimal places",
+    },
+  )
+  @Min(0, { message: "Tutor rate must be at least 0" })
+  @Max(1000, { message: "Tutor rate must be less than 1000" })
+  tutorRate?: number;
 
   @ApiProperty({
     example: [
@@ -125,12 +135,6 @@ export class UpdateAssignmentDto {
   @Transform(({ value }) => (value as string)?.trim())
   description?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsOptional()
-  @IsNumber({}, { message: "Duration must be a valid number" })
-  @Min(1, { message: "Duration must be at least 1 second" })
-  duration?: number;
-
   @ApiProperty({
     example: "OPTIONAL",
     required: false,
@@ -153,6 +157,7 @@ export class UpdateAssignmentDto {
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
+  @Type(() => Number)
   @IsNumber(
     { maxDecimalPlaces: 2 },
     {
@@ -160,7 +165,21 @@ export class UpdateAssignmentDto {
     },
   )
   @Min(0, { message: "Client rate must be at least 0" })
+  @Max(1000, { message: "Client rate must be less than 1000" })
   clientRate?: number;
+
+  @ApiProperty({ example: "OPTIONAL", required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    {
+      message: "Tutor rate must be a valid number with up to 2 decimal places",
+    },
+  )
+  @Min(0, { message: "Tutor rate must be at least 0" })
+  @Max(1000, { message: "Tutor rate must be less than 1000" })
+  tutorRate?: number;
 
   @ApiProperty({
     example: [
@@ -352,19 +371,15 @@ export class AssignmentResponseDto {
   @IsUUID()
   id: string;
 
-  @ApiProperty({ example: "Math Assignment 1" })
+  @ApiProperty({ example: "Math Assignment 1", required: false })
   @IsString()
-  title: string;
+  @IsOptional()
+  title?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsString()
   @IsOptional()
   description?: string;
-
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsNumber()
-  @IsOptional()
-  duration?: number;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
   @IsUUID()
@@ -451,7 +466,6 @@ export const mapAssignmentToResponseDto = (
     id: assignment.id,
     title: assignment.title,
     description: assignment.description,
-    duration: assignment.duration,
     tutorId: assignment.tutorId,
     status: assignment.status,
     clientRate: assignment.clientRate,
@@ -518,19 +532,15 @@ export class AssignmentWithStudentsAndParentsResponseDto {
   @IsUUID()
   id: string;
 
-  @ApiProperty({ example: "Math Assignment 1" })
+  @ApiProperty({ example: "Math Assignment 1", required: false })
   @IsString()
-  title: string;
+  @IsOptional()
+  title?: string;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsString()
   @IsOptional()
   description?: string;
-
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsNumber()
-  @IsOptional()
-  duration?: number;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
   @IsUUID()
@@ -618,7 +628,6 @@ export const mapAssignmentToStudentsAndParentsResponseDto = (
     id: assignment.id,
     title: assignment.title,
     description: assignment.description,
-    duration: assignment.duration,
     tutorId: assignment.tutorId,
     status: assignment.status,
     clientRate: assignment.clientRate,

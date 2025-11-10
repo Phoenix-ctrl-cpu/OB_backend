@@ -53,6 +53,7 @@ import {
   STUDENT_PARENT_RELATIONSHIP_NOT_FOUND,
   PARENT_ID_ALREADY_EXISTS,
   NOT_NEW_ASSIGNED_PARENT,
+  TUTOR_NOT_FOUND,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -103,9 +104,14 @@ export const ErrorCodes = {
   ),
   // User related error codes
   USER_NOT_FOUND: new CustomAppError(
-    "CE-2401",
+    "CE-2400",
     HttpStatusCode.NOT_FOUND,
     USER_NOT_FOUND,
+  ),
+  TUTOR_NOT_FOUND: new CustomAppError(
+    "CE-2410",
+    HttpStatusCode.NOT_FOUND,
+    TUTOR_NOT_FOUND,
   ),
   INVALID_CREDENTIALS: new CustomAppError(
     "CE-2402",
@@ -118,7 +124,7 @@ export const ErrorCodes = {
     INVALID_OLD_PASSWORD,
   ),
   NEW_PASSWORD_SAME_AS_OLD_PASSWORD: new CustomAppError(
-    "CE-2403",
+    "CE-2409",
     HttpStatusCode.BAD_REQUEST,
     NEW_PASSWORD_SAME_AS_OLD_PASSWORD,
   ),

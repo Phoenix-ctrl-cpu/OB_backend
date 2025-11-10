@@ -274,4 +274,75 @@ export class UserRepository {
 
     return result;
   }
+
+  async findTutorsWithDetailsPaginated(
+    page: number,
+    limit: number,
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    searchParam?: string,
+    status?: UserStatus,
+  ): Promise<[User[], number]> {
+    this.logger.debug(
+      `Starting paginated tutor query with filters: ${JSON.stringify({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+        status: status || "none",
+      })}`,
+    );
+
+    const skip = (page - 1) * limit;
+
+    // Build the query with user_details join using relation
+    const queryBuilder = this.userRepository
+      .createQueryBuilder("user")
+      .leftJoinAndSelect("user.userDetails", "userDetails")
+      .where("user.type = :type", { type: UserType.TUTOR })
+      .andWhere("user.isDeleted = :isDeleted", { isDeleted: false });
+
+    // Apply status filter if specified
+    if (status) {
+      queryBuilder.andWhere("user.status = :status", { status });
+    }
+
+    // Apply search parameter across user fields
+    if (searchParam && searchParam.trim()) {
+      queryBuilder.andWhere(
+        "(user.firstName ILIKE :searchParam OR user.lastName ILIKE :searchParam OR user.email ILIKE :searchParam)",
+        { searchParam: `%${searchParam.trim()}%` },
+      );
+    }
+
+    // Apply sorting
+    const allowedSortBy = [
+      "id",
+      "email",
+      "firstName",
+      "lastName",
+      "status",
+      "createdAt",
+      "updatedAt",
+    ];
+    const sortKey = allowedSortBy.includes(sortBy) ? sortBy : "createdAt";
+    if (!allowedSortBy.includes(sortBy)) {
+      this.logger.warn(`
+        Invalid sort key received: ${sortBy}. Defaulting to 'createdAt'.`);
+    }
+    queryBuilder.orderBy(`user.${sortKey}`, sortOrder);
+
+    // Apply pagination
+    queryBuilder.skip(skip).take(limit);
+
+    // Get count and results
+    const [results, total] = await queryBuilder.getManyAndCount();
+
+    this.logger.debug(
+      `Query completed. Found ${results.length} tutors out of ${total} total`,
+    );
+
+    return [results, total];
+  }
 }

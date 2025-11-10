@@ -19,6 +19,7 @@ import { Type } from "class-transformer";
 import { UserType, UserStatus, Gender } from "@common/enums/user.enums";
 import { User } from "@userEntities/user.entity";
 import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
+import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
 
 export class CreateUserDto {
   @ApiProperty({ example: "user@example.com" })
@@ -288,7 +289,7 @@ export class CreateUserWithDetailsDto {
   @IsNotEmpty({ message: "Password is required" })
   @IsString({ message: "Password must be a string" })
   @MinLength(6, { message: "Password must be at least 6 characters" })
-  @MaxLength(100, { message: "Password must not exceed 100 characters" })
+  @MaxLength(15, { message: "Password must not exceed 15 characters" })
   password: string;
 
   @ApiProperty({ example: "John" })
@@ -502,19 +503,19 @@ export class CreateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(20, { message: "Grade must not exceed 20" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsNumber({}, { message: "Hourly rate must be a number" })
   @Min(0, { message: "Hourly rate must be at least 0" })
-  @Max(999999.99, { message: "Hourly rate must not exceed 999999.99" })
+  @Max(10000, { message: "Hourly rate must not exceed 10000" })
   @Type(() => Number)
   hourlyRate?: number;
 
@@ -737,13 +738,13 @@ export class UpdateUserWithDetailsDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(12, { message: "Grade must not exceed 12" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
@@ -894,4 +895,17 @@ export class LogoutDto {
   @IsOptional()
   @IsString()
   userId?: string;
+}
+
+// Tutor Query DTO with filters
+export class TutorQueryDto extends BaseSearchPaginationDto {
+  @ApiProperty({
+    example: "OPTIONAL",
+    required: false,
+    description: "Filter tutors by status",
+    enum: UserStatus,
+  })
+  @IsOptional()
+  @IsEnum(UserStatus)
+  status?: UserStatus;
 }

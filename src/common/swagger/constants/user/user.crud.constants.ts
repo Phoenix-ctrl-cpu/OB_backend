@@ -272,7 +272,7 @@ export const CREATE_USER_WITH_DETAILS_SUCCESS_RESPONSE = {
         major: "Computer Science",
         minor: "Mathematics",
         school: "MIT",
-        grade: "12th Grade",
+        grade: 12,
         hourlyRate: 50.0,
         notes: "Student notes here",
         createdAt: "2024-01-01T00:00:00.000Z",
@@ -312,6 +312,68 @@ export const LOGOUT_SUCCESS_RESPONSE = {
     example: {
       success: true,
       message: "Successfully logged out from current device",
+    },
+  },
+} as const;
+
+export const GET_ALL_TUTORS_API_OPERATION = {
+  summary: "Get all tutors with user details, pagination and search",
+  description:
+    "Returns a paginated list of tutors with their user details. Supports filtering by status and search across firstName, lastName, and email. All filters are optional.",
+};
+
+export const GET_ALL_TUTORS_SUCCESS_RESPONSE = {
+  description: "List of tutors with user details retrieved successfully",
+  schema: {
+    example: {
+      data: [
+        {
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          email: "tutor@example.com",
+          firstName: "John",
+          lastName: "Doe",
+          type: "Tutor",
+          status: "active",
+          currentSignInAt: "2024-01-01T12:00:00.000Z",
+          lastSignInAt: "2024-01-01T10:00:00.000Z",
+          currentSignInIp: "192.168.1.1",
+          lastSignInIp: "192.168.1.1",
+          isDeleted: false,
+          createdBy: "550e8400-e29b-41d4-a716-446655440001",
+          updatedBy: "550e8400-e29b-41d4-a716-446655440001",
+          resetToken: null,
+          resetTokenExpiry: null,
+          createdAt: "2024-01-01T00:00:00.000Z",
+          updatedAt: "2024-01-01T12:00:00.000Z",
+          userDetails: {
+            id: "550e8400-e29b-41d4-a716-446655440002",
+            gender: "male",
+            dateOfBirth: "1990-01-01",
+            secondaryEmail: "secondary@example.com",
+            mobilePhone: "+1234567890",
+            homePhone: "+1234567890",
+            workPhone: "+1234567890",
+            street: "123 Main St",
+            city: "Los Angeles",
+            state: "CA",
+            zip: "90001",
+            highSchool: "Stanford High School",
+            undergradUniversity: "Stanford University",
+            major: "Computer Science",
+            minor: "Mathematics",
+            school: "Stanford",
+            grade: 12,
+            hourlyRate: 50.0,
+            notes: "Experienced tutor in mathematics and science",
+          },
+        },
+      ],
+      page: 1,
+      limit: 10,
+      total: 25,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: false,
     },
   },
 } as const;

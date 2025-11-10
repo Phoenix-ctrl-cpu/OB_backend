@@ -9,8 +9,11 @@ import {
   MinLength,
   MaxLength,
   Matches,
+  Max,
+  Min,
+  IsNumber,
 } from "class-validator";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { Gender } from "@common/enums/user.enums";
 import { StudentStatus } from "@common/enums/student.enum";
 import { Parent } from "@userEntities/parent.entity";
@@ -113,13 +116,13 @@ export class CreateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(12, { message: "Grade must not exceed 12" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   @IsOptional()
@@ -256,13 +259,13 @@ export class UpdateStudentDto {
   @Transform(({ value }) => (value as string)?.trim())
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
-  @IsString({ message: "Grade must be a string" })
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(12, { message: "Grade must not exceed 12" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   @IsOptional()
@@ -349,8 +352,8 @@ export class StudentResponseDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  grade?: string;
+  @ApiProperty({ example: 10, required: false })
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   gender?: Gender;
@@ -427,8 +430,8 @@ export class StudentWithParentsResponseDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  grade?: string;
+  @ApiProperty({ example: 10, required: false })
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", enum: Gender, required: false })
   gender?: Gender;

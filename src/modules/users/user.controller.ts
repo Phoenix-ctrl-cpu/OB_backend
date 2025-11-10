@@ -47,6 +47,8 @@ import {
   RESET_PASSWORD_API_OPERATION,
   LOGOUT_API_OPERATION,
   LOGOUT_SUCCESS_RESPONSE,
+  GET_ALL_TUTORS_API_OPERATION,
+  GET_ALL_TUTORS_SUCCESS_RESPONSE,
 } from "@swagger/user/user.crud.constants";
 import {
   CreateUserWithDetailsDto,
@@ -59,6 +61,7 @@ import {
   UserStatusDto,
   UserResponseDto,
   LogoutDto,
+  TutorQueryDto,
 } from "./dto/user.dto";
 import {
   PaginatedResponseDto,
@@ -125,6 +128,27 @@ export class UserController extends BaseController {
           paginationDto.status,
           paginationDto.createdFrom,
           paginationDto.createdTo,
+        ),
+      RequestMethod.GET,
+    );
+  }
+
+  @Get("tutors/list")
+  @ApiOperation(GET_ALL_TUTORS_API_OPERATION)
+  @ApiOkResponse(GET_ALL_TUTORS_SUCCESS_RESPONSE)
+  @RequirePermissions("user:list")
+  async getAllTutors(@Res() res: Response, @Query() query: TutorQueryDto) {
+    return this.handleRequest(
+      res,
+      "getAllTutors",
+      () =>
+        this.userService.getAllTutorsPaginated(
+          query.page,
+          query.limit,
+          query.sortBy,
+          query.sortOrder,
+          query.searchParam,
+          query.status,
         ),
       RequestMethod.GET,
     );

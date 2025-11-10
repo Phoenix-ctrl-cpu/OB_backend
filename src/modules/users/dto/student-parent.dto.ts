@@ -318,10 +318,10 @@ export class StudentWithParentsDto {
 
   @ApiProperty({
     description: "Student grade",
-    example: "OPTIONAL",
+    example: 10,
     required: false,
   })
-  grade?: string;
+  grade?: number;
 
   @ApiProperty({
     description: "Student gender",

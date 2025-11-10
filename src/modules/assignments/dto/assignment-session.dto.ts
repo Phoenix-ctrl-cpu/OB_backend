@@ -234,7 +234,6 @@ export class AssignmentSessionResponseDto {
     id: string;
     title: string;
     description: string;
-    duration: number;
     status: string;
   };
 
@@ -275,7 +274,6 @@ export const mapAssignmentSessionToResponseDto = (
           id: session.assignment.id,
           title: session.assignment.title,
           description: session.assignment.description,
-          duration: session.assignment.duration,
           status: session.assignment.status,
         }
       : undefined,

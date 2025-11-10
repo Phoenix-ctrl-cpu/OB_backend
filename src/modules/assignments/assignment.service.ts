@@ -66,12 +66,13 @@ export class AssignmentService {
     );
 
     try {
+      // Step 1: Validate tutor
       this.logger.debug(`Validating tutor with ID: ${data.tutorId}`);
       const tutor = await this.userRepository.findById(data.tutorId);
       if (!tutor) {
         this.logger.error(`Tutor not found with ID: ${data.tutorId}`);
         throw new AppException(
-          ErrorCodes.USER_NOT_FOUND,
+          ErrorCodes.TUTOR_NOT_FOUND,
           new CustomExceptionSource(this.constructor.name, "createAssignment"),
         );
       }
@@ -81,7 +82,7 @@ export class AssignmentService {
       if (!tutorDetails) {
         this.logger.error(`Tutor details not found with ID: ${tutor.id}`);
         throw new AppException(
-          ErrorCodes.USER_NOT_FOUND,
+          ErrorCodes.TUTOR_NOT_FOUND,
           new CustomExceptionSource(this.constructor.name, "createAssignment"),
         );
       }
@@ -89,14 +90,62 @@ export class AssignmentService {
         `Tutor validated: ${tutor.firstName} ${tutor.lastName}`,
       );
 
-      // Create the assignment first
+      // Step 2: Validate ALL students BEFORE creating assignment
+      this.logger.debug(
+        `Validating ${data.studentIds.length} students before creating assignment`,
+      );
+      const validatedStudents = new Set<string>();
+      for (const studentId of data.studentIds) {
+        this.logger.debug(`Validating student with ID: ${studentId}`);
+        const student = await this.studentRepository.findById(studentId);
+        if (!student) {
+          this.logger.error(`Student with ID ${studentId} not found`);
+          throw new AppException(
+            ErrorCodes.STUDENT_NOT_FOUND,
+            new CustomExceptionSource(
+              this.constructor.name,
+              "createAssignment",
+            ),
+          );
+        }
+        this.logger.debug(
+          `Student validated: ${student.firstName} ${student.lastName}`,
+        );
+        validatedStudents.add(studentId);
+      }
+
+      // Step 3: Validate ALL subjects BEFORE creating assignment
+      this.logger.debug(
+        `Validating ${data.subjectIds.length} subjects before creating assignment`,
+      );
+      const validatedSubjects: string[] = [];
+      for (const subjectId of data.subjectIds) {
+        this.logger.debug(`Validating subject with ID: ${subjectId}`);
+        const subject = await this.subjectRepository.findById(subjectId);
+        if (!subject) {
+          this.logger.error(`Subject with ID ${subjectId} not found`);
+          throw new AppException(
+            ErrorCodes.SUBJECT_NOT_FOUND,
+            new CustomExceptionSource(
+              this.constructor.name,
+              "createAssignment",
+            ),
+          );
+        }
+        this.logger.debug(`Subject validated: ${subject.name}`);
+        validatedSubjects.push(subjectId);
+      }
+
+      // Step 4: All validations passed - NOW create the assignment
+      this.logger.debug(
+        "All validations passed, creating assignment in database",
+      );
       const assignmentData: Partial<Assignment> = {
         title: data.title,
         description: data.description,
-        duration: data.duration,
         tutorId: data.tutorId,
         clientRate: data.clientRate,
-        tutorRate: tutorDetails.hourlyRate,
+        tutorRate: data.tutorRate || tutorDetails.hourlyRate,
         createdBy: currentUser.sub,
       };
 
@@ -104,23 +153,11 @@ export class AssignmentService {
         await this.assignmentRepository.createAssignment(assignmentData);
       this.logger.debug(`Assignment created with ID: ${newAssignment.id}`);
 
-      // Assign students (required)
+      // Step 5: Create assignment-student relationships
       this.logger.debug(
-        `Processing ${data.studentIds.length} students for assignment`,
+        `Creating ${validatedStudents.size} student assignments`,
       );
-      for (const studentId of data.studentIds) {
-        this.logger.debug(`Validating student with ID: ${studentId}`);
-        // Validate student exists
-        const student = await this.studentRepository.findById(studentId);
-        if (!student) {
-          this.logger.warn(`Student with ID ${studentId} not found, skipping`);
-          continue;
-        }
-        this.logger.debug(
-          `Student validated: ${student.firstName} ${student.lastName}`,
-        );
-
-        // Create assignment-student relationship
+      for (const studentId of validatedStudents) {
         this.logger.debug(
           `Creating assignment-student relationship for student: ${studentId}`,
         );
@@ -129,27 +166,16 @@ export class AssignmentService {
           studentId: studentId,
           createdBy: currentUser.sub,
         });
-
         this.logger.debug(
           `Student ${studentId} assigned to assignment ${newAssignment.id}`,
         );
       }
 
-      // Assign subjects (required)
+      // Step 6: Create assignment-subject relationships
       this.logger.debug(
-        `Processing ${data.subjectIds.length} subjects for assignment`,
+        `Creating ${validatedSubjects.length} subject assignments`,
       );
-      for (const subjectId of data.subjectIds) {
-        this.logger.debug(`Validating subject with ID: ${subjectId}`);
-        // Validate subject exists
-        const subject = await this.subjectRepository.findById(subjectId);
-        if (!subject) {
-          this.logger.warn(`Subject with ID ${subjectId} not found, skipping`);
-          continue;
-        }
-        this.logger.debug(`Subject validated: ${subject.name}`);
-
-        // Create assignment-subject relationship
+      for (const subjectId of validatedSubjects) {
         this.logger.debug(
           `Creating assignment-subject relationship for subject: ${subjectId}`,
         );
@@ -158,7 +184,6 @@ export class AssignmentService {
           subjectId: subjectId,
           createdBy: currentUser.sub,
         });
-
         this.logger.debug(
           `Subject ${subjectId} assigned to assignment ${newAssignment.id}`,
         );
@@ -420,7 +445,6 @@ export class AssignmentService {
       `Update data: ${JSON.stringify({
         title: data.title,
         description: data.description,
-        duration: data.duration,
         tutorId: data.tutorId,
         clientRate: data.clientRate,
         tutorRate: data.tutorRate,
@@ -430,7 +454,7 @@ export class AssignmentService {
     );
 
     try {
-      // Check if assignment exists
+      // Step 1: Check if assignment exists
       this.logger.debug("Checking if assignment exists");
       const existingAssignment = await this.assignmentRepository.findById(id);
       if (!existingAssignment) {
@@ -444,9 +468,61 @@ export class AssignmentService {
         `Assignment found: ${existingAssignment.title} (created by: ${existingAssignment.createdBy})`,
       );
 
-      // Update assignment basic fields
-      this.logger.debug("Updating assignment basic fields");
+      // Step 2: Validate ALL students BEFORE making any changes
       const { studentIds, subjectIds, ...assignmentData } = data;
+      const validatedStudents = new Set<string>();
+      if (studentIds !== undefined && studentIds.length > 0) {
+        this.logger.debug(
+          `Validating ${studentIds.length} students before updating assignment`,
+        );
+        for (const studentId of studentIds) {
+          this.logger.debug(`Validating student with ID: ${studentId}`);
+          const student = await this.studentRepository.findById(studentId);
+          if (!student) {
+            this.logger.error(`Student with ID ${studentId} not found`);
+            throw new AppException(
+              ErrorCodes.STUDENT_NOT_FOUND,
+              new CustomExceptionSource(
+                this.constructor.name,
+                "updateAssignment",
+              ),
+            );
+          }
+          this.logger.debug(
+            `Student validated: ${student.firstName} ${student.lastName}`,
+          );
+          validatedStudents.add(studentId);
+        }
+      }
+
+      // Step 3: Validate ALL subjects BEFORE making any changes
+      const validatedSubjects: string[] = [];
+      if (subjectIds !== undefined && subjectIds.length > 0) {
+        this.logger.debug(
+          `Validating ${subjectIds.length} subjects before updating assignment`,
+        );
+        for (const subjectId of subjectIds) {
+          this.logger.debug(`Validating subject with ID: ${subjectId}`);
+          const subject = await this.subjectRepository.findById(subjectId);
+          if (!subject) {
+            this.logger.error(`Subject with ID ${subjectId} not found`);
+            throw new AppException(
+              ErrorCodes.SUBJECT_NOT_FOUND,
+              new CustomExceptionSource(
+                this.constructor.name,
+                "updateAssignment",
+              ),
+            );
+          }
+          this.logger.debug(`Subject validated: ${subject.name}`);
+          validatedSubjects.push(subjectId);
+        }
+      }
+
+      // Step 4: All validations passed - NOW update assignment basic fields
+      this.logger.debug(
+        "All validations passed, updating assignment basic fields",
+      );
       this.logger.debug(
         `Assignment data to update: ${JSON.stringify(assignmentData)}`,
       );
@@ -457,7 +533,7 @@ export class AssignmentService {
         });
       this.logger.debug(`Assignment basic fields updated successfully`);
 
-      // Handle student assignments if provided
+      // Step 5: Handle student assignments if provided
       if (studentIds !== undefined) {
         this.logger.debug(
           `Processing ${studentIds.length} student assignments`,
@@ -479,25 +555,11 @@ export class AssignmentService {
         }
 
         // Add new student assignments
-        if (studentIds.length > 0) {
+        if (validatedStudents.size > 0) {
           this.logger.debug(
-            `Adding ${studentIds.length} new student assignments`,
+            `Adding ${validatedStudents.size} new student assignments`,
           );
-          for (const studentId of studentIds) {
-            // Validate student exists
-            this.logger.debug(`Validating student with ID: ${studentId}`);
-            const student = await this.studentRepository.findById(studentId);
-            if (!student) {
-              this.logger.warn(
-                `Student with ID ${studentId} not found, skipping`,
-              );
-              continue;
-            }
-            this.logger.debug(
-              `Student validated: ${student.firstName} ${student.lastName}`,
-            );
-
-            // Create new assignment-student relationship
+          for (const studentId of validatedStudents) {
             this.logger.debug(
               `Creating assignment-student relationship for student: ${studentId}`,
             );
@@ -506,7 +568,6 @@ export class AssignmentService {
               studentId: studentId,
               createdBy: currentUser.sub,
             });
-
             this.logger.debug(
               `Student ${studentId} assigned to assignment ${id}`,
             );
@@ -516,7 +577,7 @@ export class AssignmentService {
         }
       }
 
-      // Handle subject assignments if provided
+      // Step 6: Handle subject assignments if provided
       if (subjectIds !== undefined) {
         this.logger.debug(
           `Processing ${subjectIds.length} subject assignments`,
@@ -538,23 +599,11 @@ export class AssignmentService {
         }
 
         // Add new subject assignments
-        if (subjectIds.length > 0) {
+        if (validatedSubjects.length > 0) {
           this.logger.debug(
-            `Adding ${subjectIds.length} new subject assignments`,
+            `Adding ${validatedSubjects.length} new subject assignments`,
           );
-          for (const subjectId of subjectIds) {
-            // Validate subject exists
-            this.logger.debug(`Validating subject with ID: ${subjectId}`);
-            const subject = await this.subjectRepository.findById(subjectId);
-            if (!subject) {
-              this.logger.warn(
-                `Subject with ID ${subjectId} not found, skipping`,
-              );
-              continue;
-            }
-            this.logger.debug(`Subject validated: ${subject.name}`);
-
-            // Create new assignment-subject relationship
+          for (const subjectId of validatedSubjects) {
             this.logger.debug(
               `Creating assignment-subject relationship for subject: ${subjectId}`,
             );
@@ -563,7 +612,6 @@ export class AssignmentService {
               subjectId: subjectId,
               createdBy: currentUser.sub,
             });
-
             this.logger.debug(
               `Subject ${subjectId} assigned to assignment ${id}`,
             );

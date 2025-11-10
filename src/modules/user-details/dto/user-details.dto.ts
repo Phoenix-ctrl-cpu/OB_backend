@@ -216,13 +216,14 @@ export class CreateUserDetailsDto {
   })
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
   @IsNotEmpty()
-  @IsString()
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(12, { message: "Grade must not exceed 12" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
@@ -437,13 +438,14 @@ export class UpdateUserDetailsDto {
   })
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
+  @ApiProperty({ example: 10, required: false })
   @IsOptional()
   @IsNotEmpty()
-  @IsString()
-  @MinLength(1, { message: "Grade must be at least 1 character when provided" })
-  @MaxLength(50, { message: "Grade must not exceed 50 characters" })
-  grade?: string;
+  @IsNumber({}, { message: "Grade must be a number" })
+  @Min(1, { message: "Grade must be at least 1" })
+  @Max(12, { message: "Grade must not exceed 12" })
+  @Type(() => Number)
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
@@ -527,8 +529,8 @@ export class UserDetailsResponseDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   school?: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  grade?: string;
+  @ApiProperty({ example: 10, required: false })
+  grade?: number;
 
   @ApiProperty({ example: "OPTIONAL", required: false })
   hourlyRate?: number;
