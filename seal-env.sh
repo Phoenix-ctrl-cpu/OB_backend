@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Check for required arguments
-if [ "$#" -ne 2 ]; then
+if [[ "$#" -ne 2 ]]; then
     echo "Usage: $0 <encrypt|decrypt> <salt>"
     exit 1
 fi

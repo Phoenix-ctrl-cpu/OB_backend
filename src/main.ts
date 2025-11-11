@@ -122,7 +122,7 @@ async function bootstrap(): Promise<void> {
     prefix: "/api/compodoc/",
   });
 
-  const PORT = parseInt(process.env.PORT, 10);
+  const PORT = Number.parseInt(process.env.PORT, 10);
   await app.listen(PORT);
 
   // Console log important URLs for easy access

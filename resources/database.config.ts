@@ -30,7 +30,7 @@ import { StudentParent } from "@userEntities/student-parent.entity";
 export const getDatabaseConfig = () => ({
   type: "postgres" as const,
   host: process.env.DB_HOST,
-  port: parseInt(process.env.DB_PORT),
+  port: Number.parseInt(process.env.DB_PORT),
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
@@ -66,18 +66,20 @@ export const getDatabaseConfig = () => ({
   // Connection pooling configuration for PostgreSQL
   extra: {
     // Maximum number of connections in the pool
-    max: parseInt(process.env.DB_POOL_MAX) || 5,
+    max: Number.parseInt(process.env.DB_POOL_MAX) || 5,
     // Minimum number of connections in the pool
-    min: parseInt(process.env.DB_POOL_MIN) || 2,
+    min: Number.parseInt(process.env.DB_POOL_MIN) || 2,
     // Maximum time (in milliseconds) that a connection can be idle before being closed
-    idleTimeoutMillis: parseInt(process.env.DB_POOL_IDLE_TIMEOUT) || 30000,
+    idleTimeoutMillis:
+      Number.parseInt(process.env.DB_POOL_IDLE_TIMEOUT) || 30000,
     // Maximum time (in milliseconds) to wait for a connection from the pool
     connectionTimeoutMillis:
-      parseInt(process.env.DB_POOL_CONNECTION_TIMEOUT) || 2000,
+      Number.parseInt(process.env.DB_POOL_CONNECTION_TIMEOUT) || 2000,
     // Maximum time (in milliseconds) to wait for a query to complete
-    query_timeout: parseInt(process.env.DB_POOL_QUERY_TIMEOUT) || 10000,
+    query_timeout: Number.parseInt(process.env.DB_POOL_QUERY_TIMEOUT) || 10000,
     // Statement timeout in milliseconds
-    statement_timeout: parseInt(process.env.DB_POOL_STATEMENT_TIMEOUT) || 30000,
+    statement_timeout:
+      Number.parseInt(process.env.DB_POOL_STATEMENT_TIMEOUT) || 30000,
   },
 });
 

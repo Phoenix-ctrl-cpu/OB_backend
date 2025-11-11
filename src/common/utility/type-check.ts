@@ -16,7 +16,7 @@ export function isString(value: unknown): value is string {
  * Type guard to check if a value is a number
  */
 export function isNumber(value: unknown): value is number {
-  return typeof value === "number" && !isNaN(value);
+  return typeof value === "number" && !Number.isNaN(value);
 }
 
 /**
@@ -207,7 +207,7 @@ export function isEnumValue<T extends Record<string, string | number>>(
 export function isISODateString(value: unknown): value is string {
   if (!isString(value)) return false;
   const date = new Date(value);
-  return !isNaN(date.getTime()) && date.toISOString() === value;
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
 }
 
 /**
@@ -216,7 +216,7 @@ export function isISODateString(value: unknown): value is string {
 export function isTimestamp(value: unknown): value is number {
   if (!isNumber(value)) return false;
   const date = new Date(value);
-  return !isNaN(date.getTime());
+  return !Number.isNaN(date.getTime());
 }
 
 /**
@@ -288,7 +288,7 @@ export function isBooleanString(value: unknown): value is "true" | "false" {
  */
 export function isNumericString(value: unknown): value is string {
   if (!isString(value)) return false;
-  return !isNaN(Number(value)) && isFinite(Number(value));
+  return !Number.isNaN(Number(value)) && Number.isFinite(Number(value));
 }
 
 /**
