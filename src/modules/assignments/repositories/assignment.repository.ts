@@ -88,6 +88,129 @@ export class AssignmentRepository {
     });
   }
 
+  async findByTutorIdPaginated(
+    tutorId: string,
+    page: number,
+    limit: number,
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    searchParam?: string,
+    createdFrom?: string,
+    createdTo?: string,
+  ): Promise<[Assignment[], number]> {
+    this.logger.debug(
+      `Starting paginated query for tutor with params: ${JSON.stringify({
+        tutorId,
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        searchParam: searchParam || "none",
+        createdFrom: createdFrom || "none",
+        createdTo: createdTo || "none",
+      })}`,
+    );
+
+    const skip = (page - 1) * limit;
+    const allowedSortFields = new Set<keyof Assignment>([
+      "createdAt",
+      "updatedAt",
+      "title",
+      "status",
+      "tutorId",
+    ]);
+    const safeSortBy = allowedSortFields.has(sortBy as keyof Assignment)
+      ? sortBy
+      : "createdAt";
+    const safeSortOrder: "ASC" | "DESC" = sortOrder === "DESC" ? "DESC" : "ASC";
+    const order: Record<string, "ASC" | "DESC"> = {
+      [safeSortBy]: safeSortOrder,
+    };
+
+    this.logger.debug(
+      `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
+    );
+
+    const baseConditions: Record<string, unknown> = {
+      tutorId,
+      isDeleted: false,
+    };
+    this.logger.debug(
+      `Initial base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+
+    // Add date range filters if provided
+    if (createdFrom && createdTo) {
+      baseConditions.createdAt = Between(
+        new Date(createdFrom),
+        new Date(createdTo + "T23:59:59.999Z"),
+      );
+      this.logger.debug(
+        `Added date range filter: ${createdFrom} to ${createdTo}`,
+      );
+    } else if (createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
+      this.logger.debug(`Added date from filter: ${createdFrom}`);
+    } else if (createdTo) {
+      baseConditions.createdAt = LessThanOrEqual(
+        new Date(createdTo + "T23:59:59.999Z"),
+      );
+      this.logger.debug(`Added date to filter: ${createdTo}`);
+    }
+
+    this.logger.debug(
+      `Final base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+    let whereConditions: FindManyOptions<Assignment>["where"] = baseConditions;
+
+    // Add search condition if provided - search in title and description fields
+    if (searchParam && searchParam.trim()) {
+      this.logger.debug(
+        `Adding search conditions for: "${searchParam.trim()}"`,
+      );
+      whereConditions = [
+        {
+          ...baseConditions,
+          title: ILike(`%${searchParam.trim()}%`),
+        },
+        {
+          ...baseConditions,
+          description: ILike(`%${searchParam.trim()}%`),
+        },
+      ];
+      this.logger.debug(
+        `Search conditions applied: ${JSON.stringify(whereConditions)}`,
+      );
+    } else {
+      this.logger.debug(
+        "No search parameter provided, using base conditions only",
+      );
+    }
+
+    const findOptions: FindManyOptions<Assignment> = {
+      skip,
+      take: limit,
+      order,
+      where: whereConditions,
+    };
+
+    this.logger.debug(
+      `Executing findAndCount with options: ${JSON.stringify({
+        skip: findOptions.skip,
+        take: findOptions.take,
+        order: findOptions.order,
+        relations: findOptions.relations,
+      })}`,
+    );
+
+    const result = await this.assignmentRepository.findAndCount(findOptions);
+    this.logger.debug(
+      `Query completed for tutor ${tutorId}. Found ${result[0].length} assignments out of ${result[1]} total`,
+    );
+
+    return result;
+  }
+
   async findByStatus(status: string): Promise<Assignment[]> {
     return await this.assignmentRepository.find({
       where: { status, isDeleted: false },

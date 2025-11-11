@@ -88,6 +88,7 @@ import {
   AssignmentSearchPaginationDto,
   PaginatedResponseDto,
 } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @ApiTags("Assignment")
 @Controller("assignment")
@@ -243,21 +244,62 @@ export class AssignmentController extends BaseController {
     );
   }
 
-  @Get("tutor/:tutorId")
+  @Get("tutor/me")
   @ApiOperation(GET_ASSIGNMENTS_BY_TUTOR_ID_API_OPERATION)
   @ApiOkResponse({
     ...GET_ASSIGNMENTS_BY_TUTOR_ID_SUCCESS_RESPONSE,
-    type: [AssignmentResponseDto],
+    type: PaginatedResponseDto<AssignmentResponseDto>,
   })
   @RequirePermissions("assignment:read")
   async getAssignmentsByTutorId(
     @Res() res: Response,
-    @Param("tutorId") tutorId: string,
+    @CurrentUser() currentUser: JwtUser,
+    @Query() paginationDto: AssignmentSearchPaginationDto,
   ) {
+    const tutorId = currentUser.sub;
+
+    // Sanitize pagination inputs
+    const pageNum = Math.max(
+      1,
+      Number(paginationDto.page) || PaginationConfig.DEFAULT_PAGE,
+    );
+    const rawLimit =
+      Number(paginationDto.limit) || PaginationConfig.DEFAULT_LIMIT;
+    const limitNum = Math.min(
+      Math.max(1, rawLimit),
+      PaginationConfig.MAX_LIMIT,
+    ); // cap to 100 to avoid abuse
+
+    const sortBy = paginationDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = paginationDto.sortOrder === "DESC" ? "DESC" : "ASC";
+
+    this.logger.debug(
+      `Assignment listing by tutor ID request with filters: ${JSON.stringify({
+        tutorId,
+        page: pageNum,
+        limit: limitNum,
+        sortBy,
+        sortOrder,
+        searchParam: paginationDto.searchParam || "none",
+        createdFrom: paginationDto.createdFrom || "none",
+        createdTo: paginationDto.createdTo || "none",
+      })}`,
+    );
+
     return this.handleRequest(
       res,
       "getAssignmentsByTutorId",
-      () => this.assignmentService.getAssignmentsByTutorId(tutorId),
+      (): Promise<PaginatedResponseDto<AssignmentResponseDto>> =>
+        this.assignmentService.getAssignmentsByTutorIdPaginated(
+          tutorId,
+          paginationDto.page,
+          paginationDto.limit,
+          paginationDto.sortBy,
+          paginationDto.sortOrder,
+          paginationDto.searchParam,
+          paginationDto.createdFrom,
+          paginationDto.createdTo,
+        ),
       RequestMethod.GET,
     );
   }

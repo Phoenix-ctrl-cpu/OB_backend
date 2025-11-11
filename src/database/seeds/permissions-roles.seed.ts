@@ -232,6 +232,9 @@ const ROLE_PERMISSIONS = {
     "category:read",
     "category:list",
     "user-detail:read",
+
+    // Assginment
+    "assignment:read",
   ],
 };
 

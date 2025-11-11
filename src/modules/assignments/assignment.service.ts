@@ -29,6 +29,7 @@ import {
   mapAssignmentToStudentsAndParentsResponseDto,
 } from "./dto/assignment.dto";
 import { StudentRepository } from "@userRepositories/student.repository";
+import { UserType } from "@common/enums/user.enums";
 
 @Injectable()
 export class AssignmentService {
@@ -672,6 +673,104 @@ export class AssignmentService {
       this.databaseErrorHandler.handleDatabaseError(
         error,
         "getAssignmentsByTutorId",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAssignmentsByTutorIdPaginated(
+    tutorId: string,
+    page: number = PaginationConfig.DEFAULT_PAGE,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
+    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
+    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
+    searchParam?: string,
+    createdFrom?: string,
+    createdTo?: string,
+  ): Promise<PaginatedResponseDto<AssignmentResponseDto>> {
+    this.logger.enter("getAssignmentsByTutorIdPaginated");
+    this.logger.debug(
+      `Fetching paginated assignments by tutor ID with params: ${JSON.stringify(
+        {
+          tutorId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam: searchParam || "none",
+          createdFrom: createdFrom || "none",
+          createdTo: createdTo || "none",
+        },
+      )}`,
+    );
+
+    try {
+      this.logger.debug("Calling repository findByTutorIdPaginated method");
+      const tutor = await this.userRepository.findById(tutorId);
+      if (!tutor || tutor.type !== UserType.TUTOR) {
+        this.logger.error(`Tutor not found with ID: ${tutorId}`);
+        throw new AppException(
+          ErrorCodes.TUTOR_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "getAssignmentsByTutorIdPaginated",
+          ),
+        );
+      }
+      const [assignments, total] =
+        await this.assignmentRepository.findByTutorIdPaginated(
+          tutorId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam,
+          createdFrom,
+          createdTo,
+        );
+
+      this.logger.debug(
+        `Repository returned ${assignments.length} assignments out of ${total} total for tutor ${tutorId}`,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Calculated pagination metadata: ${JSON.stringify({
+          totalPages,
+          hasNext,
+          hasPrev,
+          currentPage: page,
+        })}`,
+      );
+
+      this.logger.debug("Mapping assignments to response DTOs");
+      const result = mapPaginatedAssignmentsToResponseDto({
+        data: assignments,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      });
+
+      this.logger.debug(
+        `Returning ${result.data.length} assignments for tutor ${tutorId} on page ${page}`,
+      );
+      this.logger.exit("getAssignmentsByTutorIdPaginated");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error getting paginated assignments by tutor id: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("getAssignmentsByTutorIdPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAssignmentsByTutorIdPaginated",
         this.constructor.name,
       );
     }
