@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Repository, ILike, FindManyOptions } from "typeorm";
+import { Repository } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Issue } from "@issueEntities/issue.entity";
@@ -115,57 +115,67 @@ export class IssueRepository {
     );
 
     const skip = (page - 1) * limit;
-    const order = {};
-    order[sortBy] = sortOrder;
 
     this.logger.debug(
-      `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
+      `Calculated skip: ${skip}, sortBy: ${sortBy}, sortOrder: ${sortOrder}`,
     );
 
-    // Build where clause with search parameter
-    const baseConditions = {
-      isDeleted: false,
-    };
-    this.logger.debug(`Base conditions: ${JSON.stringify(baseConditions)}`);
+    // Use query builder to enable searching across issue title and category name
+    const queryBuilder = this.issueRepository
+      .createQueryBuilder("issue")
+      .leftJoinAndSelect("issue.category", "category")
+      .where("issue.isDeleted = :isDeleted", { isDeleted: false });
 
-    let whereConditions: FindManyOptions<Issue>["where"] = baseConditions;
-
-    // Add search condition if provided - search in title field
+    // Add search condition if provided - search in both title and category name
     if (searchParam && searchParam.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${searchParam.trim()}" on title and category name`,
       );
-      whereConditions = {
-        ...baseConditions,
-        title: ILike(`%${searchParam.trim()}%`),
-      };
-      this.logger.debug(`Search conditions applied to title field`);
+      queryBuilder.andWhere(
+        "(issue.title ILIKE :searchParam OR category.name ILIKE :searchParam)",
+        { searchParam: `%${searchParam.trim()}%` },
+      );
+      this.logger.debug(`
+        Search conditions applied to title and category.name fields`);
     } else {
       this.logger.debug(
         "No search parameter provided, using base conditions only",
       );
     }
 
-    const findOptions: FindManyOptions<Issue> = {
-      skip,
-      take: limit,
-      order,
-      where: whereConditions,
-    };
+    // Apply sorting
+    if (sortBy === "category") {
+      queryBuilder.orderBy("category.name", sortOrder);
+    } else {
+      const allowedSortColumns = [
+        "id",
+        "title",
+        "status",
+        "createdAt",
+        "updatedAt",
+      ];
+      if (allowedSortColumns.includes(sortBy)) {
+        queryBuilder.orderBy(`issue.${sortBy}`, sortOrder);
+      } else {
+        // Handle invalid sortBy, e.g., by logging a warning and using a default
+        this.logger.warn(`
+          Invalid sortBy parameter: ${sortBy}. Defaulting to 'createdAt'.`);
+        queryBuilder.orderBy("issue.createdAt", "DESC");
+      }
+    }
+
+    // Apply pagination
+    queryBuilder.skip(skip).take(limit);
 
     this.logger.debug(
-      `Executing findAndCount with options: ${JSON.stringify({
-        skip: findOptions.skip,
-        take: findOptions.take,
-        order: findOptions.order,
-      })}`,
+      `Executing findAndCount with skip: ${skip}, take: ${limit}`,
     );
 
-    const result = await this.issueRepository.findAndCount(findOptions);
+    const [issues, total] = await queryBuilder.getManyAndCount();
     this.logger.debug(
-      `Query completed. Found ${result[0].length} issues out of ${result[1]} total`,
+      `Query completed. Found ${issues.length} issues out of ${total} total`,
     );
 
-    return result;
+    return [issues, total];
   }
 }
