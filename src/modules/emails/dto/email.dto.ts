@@ -129,7 +129,10 @@ export class HavingTroubleFormDto {
     message: "Email must be in a valid format",
   })
   @IsNotEmpty({ message: "Email is required" })
-  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @MaxLength(255, { message: "Email must not be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
   @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   email: string;
 
@@ -151,25 +154,24 @@ export class HavingTroubleFormDto {
     example:
       "I'm having trouble logging into my account. The password reset email is not being sent.",
     description: "Description of the issue or problem",
-  })
-  @IsNotEmpty({ message: "Message is required" })
-  @MaxLength(500, { message: "Message must not exceed 500 characters" })
-  @Transform(({ value }) => (value as string)?.trim())
-  message: string;
-
-  @ApiProperty({
-    example: "OPTIONAL",
-    description: "Subject or category of the issue",
     required: false,
   })
   @IsOptional()
-  @IsString({ message: "Subject must be a string" })
-  @MinLength(1, {
-    message: "Subject must be at least 1 character when provided",
+  @IsString({ message: "Message must be a string" })
+  @MaxLength(500, { message: "Message must not exceed 500 characters" })
+  @Transform(({ value }) => (value as string)?.trim())
+  message?: string;
+
+  @ApiProperty({
+    example: "Login Issue",
+    description: "Subject or category of the issue",
   })
+  @IsNotEmpty({ message: "Subject is required" })
+  @IsString({ message: "Subject must be a string" })
+  @MinLength(1, { message: "Subject must be at least 1 character" })
   @MaxLength(255, { message: "Subject must not exceed 255 characters" })
   @Transform(({ value }) => (value as string)?.trim())
-  subject?: string;
+  subject: string;
 }
 
 // Response DTO for Having Trouble Form Submission

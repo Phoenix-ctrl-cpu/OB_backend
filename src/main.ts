@@ -26,10 +26,14 @@ async function bootstrap(): Promise<void> {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
       if (!origin) return callback(null, true);
 
+      console.log("origin::", origin);
+      console.log("allowedOrigins:::", allowedOrigins);
+      console.log("is included:::", allowedOrigins.indexOf(origin));
       if (
         allowedOrigins.indexOf(origin) !== -1 ||
         allowedOrigins.includes("*")
       ) {
+        console.log("ALLLOWRED::::");
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
