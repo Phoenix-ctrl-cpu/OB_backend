@@ -46,31 +46,31 @@ export class CreateAssignmentDto {
   @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
   tutorId: string;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsOptional()
+  @ApiProperty({ example: 50, required: true })
+  @IsNotEmpty({ message: "Client rate is required" })
   @Type(() => Number)
   @IsNumber(
-    { maxDecimalPlaces: 2 },
+    { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
     {
       message: "Client rate must be a valid number with up to 2 decimal places",
     },
   )
-  @Min(0, { message: "Client rate must be at least 0" })
+  @Min(0.01, { message: "Client rate must be at least 0.01" })
   @Max(1000, { message: "Client rate must be less than 1000" })
-  clientRate?: number;
+  clientRate: number;
 
-  @ApiProperty({ example: "OPTIONAL", required: false })
-  @IsOptional()
+  @ApiProperty({ example: 40, required: true })
+  @IsNotEmpty({ message: "Tutor rate is required" })
   @Type(() => Number)
   @IsNumber(
-    { maxDecimalPlaces: 2 },
+    { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
     {
       message: "Tutor rate must be a valid number with up to 2 decimal places",
     },
   )
-  @Min(0, { message: "Tutor rate must be at least 0" })
+  @Min(0.01, { message: "Tutor rate must be at least 0.01" })
   @Max(1000, { message: "Tutor rate must be less than 1000" })
-  tutorRate?: number;
+  tutorRate: number;
 
   @ApiProperty({
     example: [

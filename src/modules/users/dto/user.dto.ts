@@ -509,7 +509,7 @@ export class CreateUserWithDetailsDto {
   @IsOptional()
   @IsNumber({}, { message: "Hourly rate must be a number" })
   @Min(0, { message: "Hourly rate must be at least 0" })
-  @Max(10000, { message: "Hourly rate must not exceed 10000" })
+  @Max(1000, { message: "Hourly rate must not exceed 1000" })
   @Type(() => Number)
   hourlyRate?: number;
 
@@ -738,7 +738,7 @@ export class UpdateUserWithDetailsDto {
   @IsOptional()
   @IsNumber({}, { message: "Hourly rate must be a number" })
   @Min(0, { message: "Hourly rate must be at least 0" })
-  @Max(999999.99, { message: "Hourly rate must not exceed 999999.99" })
+  @Max(1000, { message: "Hourly rate must not exceed 1000" })
   @Type(() => Number)
   hourlyRate?: number;
 

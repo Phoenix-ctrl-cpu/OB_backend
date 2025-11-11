@@ -234,7 +234,7 @@ export class CreateUserDetailsDto {
     },
   )
   @Min(0, { message: "Hourly rate must be at least 0" })
-  @Max(999999.99, { message: "Hourly rate must not exceed 999999.99" })
+  @Max(1000, { message: "Hourly rate must not exceed 1000" })
   @Type(() => Number)
   hourlyRate?: number;
 
@@ -456,7 +456,7 @@ export class UpdateUserDetailsDto {
     },
   )
   @Min(0, { message: "Hourly rate must be at least 0" })
-  @Max(999999.99, { message: "Hourly rate must not exceed 999999.99" })
+  @Max(1000, { message: "Hourly rate must not exceed 1000" })
   @Type(() => Number)
   hourlyRate?: number;
 
