@@ -134,7 +134,9 @@ export class CustomLogger {
     const resetCode = useColors ? "\x1b[0m" : "";
 
     // Get the formatter from config or use default
-    const formatter = this.config.logger?.handler?.formatter;
+    const formatterValue = this.config.logger?.handler?.formatter;
+    const formatter: string | undefined =
+      typeof formatterValue === "string" ? formatterValue : undefined;
 
     // Create info object similar to winston format
     const info = {
@@ -151,33 +153,51 @@ export class CustomLogger {
     // Apply the formatter
     try {
       // Parse the formatter string and replace variables
-      let formattedMessage = formatter
-        .replace(/info\.label/g, info.label)
-        .replace(/info\.timestamp/g, info.timestamp)
-        .replace(/info\.level/g, info.level)
-        .replace(/info\.message/g, info.message)
+      if (!formatter || typeof formatter !== "string") {
+        throw new Error("Formatter is not a valid string");
+      }
+
+      // At this point, formatter is guaranteed to be a string
+      // TypeScript needs explicit assertion due to optional chaining inference
+      const formatterStr = String(formatter);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      let formattedMessage: string = formatterStr
+        .replaceAll("info.label", info.label)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.timestamp", info.timestamp)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.level", info.level)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.message", info.message)
         // Handle ternary operators for context
-        .replace(
-          /\(\(info\.context\)\s*\?\s*info\.context\s*:\s*"None"\)/g,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll(
+          '((info.context) ? info.context : "None")',
           info.context || "None",
         )
         // Handle ternary operators for stack
-        .replace(
-          /\(\(info\.stack\)\s*\?\s*info\.stack\s*:\s*"None"\)/g,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll(
+          '((info.stack) ? info.stack : "None")',
           (info.stack as string) || "None",
         )
         // Clean up the string concatenation syntax
-        .replace(/\s*\+\s*"/g, " ")
-        .replace(/"\s*\+\s*/g, " ")
-        .replace(/\s*\+\s*/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ")
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ")
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ");
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      formattedMessage = formattedMessage.trim();
 
       // Remove ANSI color codes for file logging
       if (!useColors) {
-        formattedMessage = formattedMessage.replace(/\u001b\[[0-9;]*m/g, "");
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        formattedMessage = formattedMessage.replaceAll(/\u001b\[[0-9;]*m/g, "");
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
       return formattedMessage;
     } catch (error) {
       // Fallback to default format if formatter fails

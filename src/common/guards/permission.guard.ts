@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { Request } from "express";
 import { PermissionService } from "@permissions/services/permission.service";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
@@ -43,7 +44,7 @@ export class PermissionGuard implements CanActivate {
     const request: Request = context.switchToHttp().getRequest();
     const user = request["user"] as UserGuardDto;
 
-    if (!user || !user.sub) {
+    if (!user?.sub) {
       this.logger.warn("No user found in request for permission check");
       throw new AppException(
         ErrorCodes.UNAUTHORIZED_ACCESS_TOKEN_ERROR,
