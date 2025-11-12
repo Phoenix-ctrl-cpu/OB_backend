@@ -23,6 +23,44 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect deployment metadata
+        id: meta
+        run: |
+          echo "commit_sha=${GITHUB_SHA}" >> $GITHUB_OUTPUT
+          echo "commit_message<<EOF" >> $GITHUB_OUTPUT
+          git log -1 --pretty=%B >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          echo "author_name=$(git log -1 --pretty=%an)" >> $GITHUB_OUTPUT
+          echo "author_email=$(git log -1 --pretty=%ae)" >> $GITHUB_OUTPUT
+
+          BEFORE_SHA="${{ github.event.before }}"
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            FILES=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" | tr '\n' ',' | sed 's/,$//')
+          else
+            FILES=$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | tr '\n' ',' | sed 's/,$//')
+          fi
+          echo "changed_files=${FILES}" >> $GITHUB_OUTPUT
+          echo "timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> $GITHUB_OUTPUT
+
+      - name: Debug recipients and sender
+        if: always()
+        env:
+          SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
+          NOTIFY_RECIPIENTS: ${{ vars.NOTIFY_RECIPIENTS }}
+        run: |
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            RECIPIENTS_JSON="[]"
+          else
+            RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>/dev/null || echo "[]")
+          fi
+          if [ -z "$RECIPIENTS_JSON" ] || [ "$RECIPIENTS_JSON" = "null" ]; then
+            RECIPIENTS_JSON="[]"
+          fi
+          echo "- From: $SENDGRID_FROM_EMAIL" >> $GITHUB_STEP_SUMMARY
+          echo "- To: $RECIPIENTS_JSON" >> $GITHUB_STEP_SUMMARY
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -38,9 +76,7 @@ jobs:
       - name: Determine image tag
         id: tag
         run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            echo "image_tag=pr-${{ github.event.pull_request.number }}-${{ github.sha }}" >> $GITHUB_OUTPUT
-          elif [ "${{ github.ref_name }}" == "main" ]; then
+          if [ "${{ github.ref_name }}" == "main" ]; then
             echo "image_tag=main-${{ github.sha }}" >> $GITHUB_OUTPUT
           else
             echo "image_tag=develop-${{ github.sha }}" >> $GITHUB_OUTPUT
@@ -100,6 +136,108 @@ jobs:
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true
 
+      - name: Notify on success (SendGrid)
+        if: success()
+        env:
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
+          NOTIFY_RECIPIENTS: ${{ vars.NOTIFY_RECIPIENTS }}
+          COMMIT_SHA: ${{ steps.meta.outputs.commit_sha }}
+          COMMIT_MESSAGE: ${{ steps.meta.outputs.commit_message }}
+          AUTHOR_NAME: ${{ steps.meta.outputs.author_name }}
+          AUTHOR_EMAIL: ${{ steps.meta.outputs.author_email }}
+          CHANGED_FILES: ${{ steps.meta.outputs.changed_files }}
+          TIMESTAMP: ${{ steps.meta.outputs.timestamp }}
+          BRANCH: ${{ github.ref_name }}
+          IMAGE: ${{ steps.build-image.outputs.image }}
+          ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ env.ECS_SERVICE }}
+        run: |
+          SUMMARY_HEADER="### SendGrid Success Notification"
+          echo "$SUMMARY_HEADER" >> $GITHUB_STEP_SUMMARY
+
+          if [ -z "$SENDGRID_API_KEY" ] || [ -z "$SENDGRID_FROM_EMAIL" ] || [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "::notice::Skipping success notification; SendGrid configuration incomplete."
+            echo "- Result: skipped (missing configuration)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>/dev/null || echo "[]")
+          if [ "$RECIPIENTS_JSON" = "[]" ]; then
+            echo "::notice::Skipping success notification; no valid recipients."
+            echo "- Result: skipped (no recipients)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          SUBJECT="✅ Backend deploy succeeded: ${GITHUB_REPOSITORY}@${BRANCH}"
+
+          read -r -d '' HTML <<EOF || true
+          <h2>Deployment success</h2>
+          <ul>
+            <li><b>Time</b>: ${TIMESTAMP}</li>
+            <li><b>Branch</b>: ${BRANCH}</li>
+            <li><b>Image</b>: ${IMAGE}</li>
+            <li><b>ECS Cluster</b>: ${ECS_CLUSTER}</li>
+            <li><b>ECS Service</b>: ${ECS_SERVICE}</li>
+          </ul>
+          <h3>Commit</h3>
+          <ul>
+            <li><b>SHA</b>: ${COMMIT_SHA}</li>
+            <li><b>Author</b>: ${AUTHOR_NAME} &lt;${AUTHOR_EMAIL}&gt;</li>
+          </ul>
+          <h3>Message</h3>
+          <pre style="white-space:pre-wrap">$(printf '%s' "${COMMIT_MESSAGE}")</pre>
+          <h3>Changed Files</h3>
+          <pre style="white-space:pre-wrap">$(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')</pre>
+          EOF
+
+          read -r -d '' PLAIN <<EOF || true
+          Deployment success
+          Time: ${TIMESTAMP}
+          Branch: ${BRANCH}
+          Image: ${IMAGE}
+          ECS Cluster: ${ECS_CLUSTER}
+          ECS Service: ${ECS_SERVICE}
+
+          Commit: ${COMMIT_SHA}
+          Author: ${AUTHOR_NAME} <${AUTHOR_EMAIL}>
+
+          Message:
+          ${COMMIT_MESSAGE}
+
+          Files Changed:
+          $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
+          EOF
+
+          REQUEST_PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')
+
+          RESPONSE=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+            -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -w "\n%{http_code}" \
+            -d "$REQUEST_PAYLOAD" || true)
+
+          STATUS="${RESPONSE##*$'\n'}"
+          BODY="${RESPONSE%$'\n'$STATUS}"
+          echo "- HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
+          if [ "$STATUS" != "202" ]; then
+            echo "::warning::SendGrid returned status ${STATUS} for success notification."
+            if [ -n "$BODY" ]; then
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              printf "%s\n" "$BODY" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            fi
+            echo "- Result: skipped (SendGrid status ${STATUS})" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+          echo "- Result: sent successfully (HTTP ${STATUS})" >> $GITHUB_STEP_SUMMARY
+
       - name: Build Summary
         run: |
           echo "## Build and Deployment Summary :rocket:" >> $GITHUB_STEP_SUMMARY
@@ -119,3 +257,105 @@ jobs:
           echo "## Deployment Failed :x:" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "The build or deployment to ECS failed. Please check the logs for more details." >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify on failure (SendGrid)
+        if: failure()
+        env:
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
+          NOTIFY_RECIPIENTS: ${{ vars.NOTIFY_RECIPIENTS }}
+          COMMIT_SHA: ${{ steps.meta.outputs.commit_sha }}
+          COMMIT_MESSAGE: ${{ steps.meta.outputs.commit_message }}
+          AUTHOR_NAME: ${{ steps.meta.outputs.author_name }}
+          AUTHOR_EMAIL: ${{ steps.meta.outputs.author_email }}
+          CHANGED_FILES: ${{ steps.meta.outputs.changed_files }}
+          TIMESTAMP: ${{ steps.meta.outputs.timestamp }}
+          BRANCH: ${{ github.ref_name }}
+          IMAGE: ${{ steps.build-image.outputs.image }}
+          ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ env.ECS_SERVICE }}
+        run: |
+          SUMMARY_HEADER="### SendGrid Failure Notification"
+          echo "$SUMMARY_HEADER" >> $GITHUB_STEP_SUMMARY
+
+          if [ -z "$SENDGRID_API_KEY" ] || [ -z "$SENDGRID_FROM_EMAIL" ] || [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "::notice::Skipping failure notification; SendGrid configuration incomplete."
+            echo "- Result: skipped (missing configuration)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})' 2>/dev/null || echo "[]")
+          if [ "$RECIPIENTS_JSON" = "[]" ]; then
+            echo "::notice::Skipping failure notification; no valid recipients."
+            echo "- Result: skipped (no recipients)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          SUBJECT="❌ Backend deploy failed: ${GITHUB_REPOSITORY}@${BRANCH}"
+
+          read -r -d '' HTML <<EOF || true
+          <h2>Deployment failure</h2>
+          <ul>
+            <li><b>Time</b>: ${TIMESTAMP}</li>
+            <li><b>Branch</b>: ${BRANCH}</li>
+            <li><b>Image</b>: ${IMAGE}</li>
+            <li><b>ECS Cluster</b>: ${ECS_CLUSTER}</li>
+            <li><b>ECS Service</b>: ${ECS_SERVICE}</li>
+          </ul>
+          <h3>Commit</h3>
+          <ul>
+            <li><b>SHA</b>: ${COMMIT_SHA}</li>
+            <li><b>Author</b>: ${AUTHOR_NAME} &lt;${AUTHOR_EMAIL}&gt;</li>
+          </ul>
+          <h3>Message</h3>
+          <pre style="white-space:pre-wrap">$(printf '%s' "${COMMIT_MESSAGE}")</pre>
+          <h3>Changed Files</h3>
+          <pre style="white-space:pre-wrap">$(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')</pre>
+          EOF
+
+          read -r -d '' PLAIN <<EOF || true
+          Deployment failure
+          Time: ${TIMESTAMP}
+          Branch: ${BRANCH}
+          Image: ${IMAGE}
+          ECS Cluster: ${ECS_CLUSTER}
+          ECS Service: ${ECS_SERVICE}
+
+          Commit: ${COMMIT_SHA}
+          Author: ${AUTHOR_NAME} <${AUTHOR_EMAIL}>
+
+          Message:
+          ${COMMIT_MESSAGE}
+
+          Files Changed:
+          $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
+          EOF
+
+          REQUEST_PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')
+
+          RESPONSE=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+            -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -w "\n%{http_code}" \
+            -d "$REQUEST_PAYLOAD" || true)
+
+          STATUS="${RESPONSE##*$'\n'}"
+          BODY="${RESPONSE%$'\n'$STATUS}"
+          echo "- HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
+          if [ "$STATUS" != "202" ]; then
+            echo "::warning::SendGrid returned status ${STATUS} for failure notification."
+            if [ -n "$BODY" ]; then
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              printf "%s\n" "$BODY" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            fi
+            echo "- Result: skipped (SendGrid status ${STATUS})" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+          echo "- Result: sent successfully (HTTP ${STATUS})" >> $GITHUB_STEP_SUMMARY
