@@ -68,9 +68,7 @@ jobs:
       - name: Determine image tag
         id: tag
         run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            echo "image_tag=pr-${{ github.event.pull_request.number }}-${{ github.sha }}" >> $GITHUB_OUTPUT
-          elif [ "${{ github.ref_name }}" == "main" ]; then
+          if [ "${{ github.ref_name }}" == "main" ]; then
             echo "image_tag=main-${{ github.sha }}" >> $GITHUB_OUTPUT
           else
             echo "image_tag=develop-${{ github.sha }}" >> $GITHUB_OUTPUT
@@ -147,9 +145,38 @@ jobs:
           ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
-          set -e
+          SUMMARY_HEADER="### SendGrid Success Notification"
+          echo "$SUMMARY_HEADER" >> $GITHUB_STEP_SUMMARY
+
+          missing_config=0
+          if [ -z "$SENDGRID_API_KEY" ]; then
+            echo "::warning::SENDGRID_API_KEY is not set; skipping SendGrid notification"
+            echo "- Warning: SENDGRID_API_KEY is not set (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+          if [ -z "$SENDGRID_FROM_EMAIL" ]; then
+            echo "::warning::SENDGRID_FROM_EMAIL is not set; skipping SendGrid notification"
+            echo "- Warning: SENDGRID_FROM_EMAIL is not set (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "::warning::NOTIFY_RECIPIENTS is empty; skipping SendGrid notification"
+            echo "- Warning: NOTIFY_RECIPIENTS is empty (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+
+          if [ "$missing_config" -ne 0 ]; then
+            echo "- Result: skipped (missing configuration)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
           RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
-          SUBJECT="[Deploy success] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
+          if [ "$RECIPIENTS_JSON" = "[]" ]; then
+            echo "::warning::No valid recipients configured; skipping SendGrid notification"
+            echo "- Warning: no valid recipients parsed (skipping)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+          SUBJECT="✅ Backend deploy succeeded: ${GITHUB_REPOSITORY}@${BRANCH}"
 
           read -r -d '' HTML <<EOF || true
           <h2>Deployment success</h2>
@@ -189,24 +216,34 @@ jobs:
           $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
           EOF
 
-          RESP=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+          REQUEST_PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')
+
+          RESPONSE=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
             -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
             -H "Content-Type: application/json" \
             -w "\n%{http_code}" \
-            -d "$(jq -n \
-                  --arg from "$SENDGRID_FROM_EMAIL" \
-                  --arg subject "$SUBJECT" \
-                  --arg html "$HTML" \
-                  --arg text "$PLAIN" \
-                  --argjson tos "$RECIPIENTS_JSON" \
-                  '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')")
-          STATUS="${RESP##*$'\n'}"; BODY="${RESP%$'\n'$STATUS}"
-          echo "SendGrid success HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
+            -d "$REQUEST_PAYLOAD" || true)
+
+          STATUS="${RESPONSE##*$'\n'}"
+          BODY="${RESPONSE%$'\n'$STATUS}"
+          echo "- HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
           if [ "$STATUS" != "202" ]; then
-            echo "SendGrid success payload error body:" >> $GITHUB_STEP_SUMMARY
-            echo "${BODY}" >> $GITHUB_STEP_SUMMARY
-            exit 1
+            echo "::warning::SendGrid returned status ${STATUS}. Notification not sent."
+            if [ -n "$BODY" ]; then
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              printf "%s\n" "$BODY" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            fi
+            echo "- Result: skipped (SendGrid status ${STATUS})" >> $GITHUB_STEP_SUMMARY
+            exit 0
           fi
+          echo "- Result: sent successfully (HTTP ${STATUS})" >> $GITHUB_STEP_SUMMARY
 
       - name: Build Summary
         run: |
@@ -238,9 +275,38 @@ jobs:
           ECS_CLUSTER: ${{ env.ECS_CLUSTER }}
           ECS_SERVICE: ${{ env.ECS_SERVICE }}
         run: |
-          set -e
+          SUMMARY_HEADER="### SendGrid Failure Notification"
+          echo "$SUMMARY_HEADER" >> $GITHUB_STEP_SUMMARY
+
+          missing_config=0
+          if [ -z "$SENDGRID_API_KEY" ]; then
+            echo "::warning::SENDGRID_API_KEY is not set; skipping failure notification"
+            echo "- Warning: SENDGRID_API_KEY is not set (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+          if [ -z "$SENDGRID_FROM_EMAIL" ]; then
+            echo "::warning::SENDGRID_FROM_EMAIL is not set; skipping failure notification"
+            echo "- Warning: SENDGRID_FROM_EMAIL is not set (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+          if [ -z "$NOTIFY_RECIPIENTS" ]; then
+            echo "::warning::NOTIFY_RECIPIENTS is empty; skipping failure notification"
+            echo "- Warning: NOTIFY_RECIPIENTS is empty (skipping)" >> $GITHUB_STEP_SUMMARY
+            missing_config=1
+          fi
+
+          if [ "$missing_config" -ne 0 ]; then
+            echo "- Result: skipped (missing configuration)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
           RECIPIENTS_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | jq -R 'split(",")|map(.|gsub("\\s+"; "")|select(length>0))|map({email:.})')
-          SUBJECT="[Deploy failure] ${BRANCH} - $(echo "${COMMIT_MESSAGE}" | head -n1)"
+          if [ "$RECIPIENTS_JSON" = "[]" ]; then
+            echo "::warning::No valid recipients configured; skipping failure notification"
+            echo "- Warning: no valid recipients parsed (skipping)" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+          SUBJECT="❌ Backend deploy failed: ${GITHUB_REPOSITORY}@${BRANCH}"
 
           read -r -d '' HTML <<EOF || true
           <h2>Deployment failure</h2>
@@ -280,20 +346,31 @@ jobs:
           $(printf '%s' "${CHANGED_FILES}" | tr ',' '\n')
           EOF
 
-          RESP=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
+          REQUEST_PAYLOAD=$(jq -n \
+            --arg from "$SENDGRID_FROM_EMAIL" \
+            --arg subject "$SUBJECT" \
+            --arg html "$HTML" \
+            --arg text "$PLAIN" \
+            --argjson tos "$RECIPIENTS_JSON" \
+            '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')
+
+          RESPONSE=$(curl -sS -X POST https://api.sendgrid.com/v3/mail/send \
             -H "Authorization: Bearer ${SENDGRID_API_KEY}" \
             -H "Content-Type: application/json" \
             -w "\n%{http_code}" \
-            -d "$(jq -n \
-                  --arg from "$SENDGRID_FROM_EMAIL" \
-                  --arg subject "$SUBJECT" \
-                  --arg html "$HTML" \
-                  --arg text "$PLAIN" \
-                  --argjson tos "$RECIPIENTS_JSON" \
-                  '{personalizations:[{to:$tos}], from:{email:$from}, subject:$subject, content:[{type:"text/plain",value:$text},{type:"text/html",value:$html}]}')")
-          STATUS="${RESP##*$'\n'}"; BODY="${RESP%$'\n'$STATUS}"
-          echo "SendGrid failure HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
+            -d "$REQUEST_PAYLOAD" || true)
+
+          STATUS="${RESPONSE##*$'\n'}"
+          BODY="${RESPONSE%$'\n'$STATUS}"
+          echo "- HTTP status: ${STATUS}" >> $GITHUB_STEP_SUMMARY
           if [ "$STATUS" != "202" ]; then
-            echo "SendGrid failure payload error body:" >> $GITHUB_STEP_SUMMARY
-            echo "${BODY}" >> $GITHUB_STEP_SUMMARY
+            echo "::warning::SendGrid returned status ${STATUS} while sending failure notification."
+            if [ -n "$BODY" ]; then
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              printf "%s\n" "$BODY" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            fi
+            echo "- Result: skipped (SendGrid status ${STATUS})" >> $GITHUB_STEP_SUMMARY
+            exit 0
           fi
+          echo "- Result: sent successfully (HTTP ${STATUS})" >> $GITHUB_STEP_SUMMARY
