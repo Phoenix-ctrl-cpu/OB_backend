@@ -1,6 +1,6 @@
 // Register tsconfig paths to resolve TypeScript path aliases
 import "tsconfig-paths/register";
-import { DataSource } from "typeorm";
+import { DataSource, QueryRunner } from "typeorm";
 import { getDatabaseConfig } from "../../../resources/database.config";
 import * as dotenv from "dotenv";
 dotenv.config();
@@ -334,185 +334,281 @@ function validateRolePermissions(): void {
   );
 }
 
+/**
+ * Seeds permissions into the database
+ * @returns Map of permission name to permission ID, and insertion/update counts
+ */
+async function seedPermissions(queryRunner: QueryRunner): Promise<{
+  permissionMap: Map<string, string>;
+  inserted: number;
+  updated: number;
+}> {
+  console.log("\n📝 Seeding permissions...");
+  const permissionMap = new Map<string, string>();
+  let inserted = 0;
+  let updated = 0;
+
+  for (const permission of PERMISSIONS) {
+    try {
+      const result: { id: string; was_inserted: boolean }[] =
+        (await queryRunner.query(
+          `INSERT INTO permissions (id, name, created_at, updated_at, is_deleted) 
+           VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
+           ON CONFLICT (name) 
+           DO UPDATE SET 
+             updated_at = CURRENT_TIMESTAMP,
+             is_deleted = false
+           RETURNING id, (xmax = 0) AS was_inserted`,
+          [permission.name],
+        )) as { id: string; was_inserted: boolean }[];
+
+      permissionMap.set(permission.name, result[0].id);
+
+      if (result[0].was_inserted) {
+        inserted++;
+        console.log(`  ➕ Inserted permission: ${permission.name}`);
+      } else {
+        updated++;
+        console.log(`  🔄 Updated permission: ${permission.name}`);
+      }
+    } catch (error) {
+      console.error(
+        `  ❌ Error processing permission ${permission.name}:`,
+        error,
+      );
+    }
+  }
+
+  return { permissionMap, inserted, updated };
+}
+
+/**
+ * Seeds roles into the database
+ * @returns Map of role name to role ID, and insertion/update counts
+ */
+async function seedRoles(queryRunner: QueryRunner): Promise<{
+  roleMap: Map<string, string>;
+  inserted: number;
+  updated: number;
+}> {
+  console.log("\n📝 Seeding roles...");
+  const roleMap = new Map<string, string>();
+  let inserted = 0;
+  let updated = 0;
+
+  for (const role of ROLES) {
+    try {
+      const result: { id: string; existed: boolean }[] =
+        (await queryRunner.query(
+          `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
+           VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
+           ON CONFLICT (name) 
+           DO UPDATE SET 
+             updated_at = CURRENT_TIMESTAMP,
+             is_deleted = false
+           RETURNING id, (xmax = 0) AS existed`,
+          [role.name],
+        )) as { id: string; existed: boolean }[];
+
+      roleMap.set(role.name, result[0].id);
+
+      if (result[0].existed) {
+        inserted++;
+        console.log(`  ➕ Inserted role: ${role.name}`);
+      } else {
+        updated++;
+        console.log(`  🔄 Updated role: ${role.name}`);
+      }
+    } catch (error) {
+      console.error(`  ❌ Error processing role ${role.name}:`, error);
+    }
+  }
+
+  return { roleMap, inserted, updated };
+}
+
+/**
+ * Assigns a single permission to a role
+ * @returns Whether the assignment was newly created (true) or already existed (false)
+ */
+async function assignPermissionToRole(
+  queryRunner: QueryRunner,
+  roleId: string,
+  permissionId: string,
+  roleName: string,
+  permissionName: string,
+): Promise<boolean> {
+  const result: { existed: boolean }[] = (await queryRunner.query(
+    `INSERT INTO role_permissions (id, role_id, permission_id, created_at, updated_at) 
+     VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+     ON CONFLICT (role_id, permission_id) 
+     DO UPDATE SET 
+       updated_at = CURRENT_TIMESTAMP
+     RETURNING (xmax = 0) AS existed`,
+    [roleId, permissionId],
+  )) as { existed: boolean }[];
+
+  const wasNewlyCreated = result[0].existed;
+  if (wasNewlyCreated) {
+    console.log(`    ✅ Assigned: ${permissionName}`);
+  }
+
+  return wasNewlyCreated;
+}
+
+/**
+ * Seeds role-permission relationships
+ * @returns Assignment and skip counts
+ */
+async function seedRolePermissions(
+  queryRunner: QueryRunner,
+  roleMap: Map<string, string>,
+  permissionMap: Map<string, string>,
+): Promise<{
+  assigned: number;
+  skipped: number;
+}> {
+  console.log("\n📝 Assigning permissions to roles...");
+  let assigned = 0;
+  let skipped = 0;
+
+  for (const [roleName, permissionNames] of Object.entries(ROLE_PERMISSIONS)) {
+    const roleId = roleMap.get(roleName);
+    if (!roleId) {
+      console.log(`  ⚠️  Role not found: ${roleName}`);
+      continue;
+    }
+
+    console.log(`\n  Processing role: ${roleName}`);
+
+    for (const permissionName of permissionNames) {
+      const permissionId = permissionMap.get(permissionName);
+      if (!permissionId) {
+        console.log(
+          `    ⚠️  Permission not found: ${permissionName} for role ${roleName}`,
+        );
+        continue;
+      }
+
+      try {
+        const wasNewlyCreated = await assignPermissionToRole(
+          queryRunner,
+          roleId,
+          permissionId,
+          roleName,
+          permissionName,
+        );
+
+        if (wasNewlyCreated) {
+          assigned++;
+        } else {
+          skipped++;
+        }
+      } catch (error) {
+        console.error(
+          `    ❌ Error assigning ${permissionName} to ${roleName}:`,
+          error,
+        );
+      }
+    }
+  }
+
+  return { assigned, skipped };
+}
+
+/**
+ * Displays summary of seed results
+ */
+function displaySeedResults(
+  permissionsInserted: number,
+  permissionsUpdated: number,
+  rolesInserted: number,
+  rolesUpdated: number,
+  rolePermissionsAssigned: number,
+  rolePermissionsSkipped: number,
+): void {
+  console.log("\n📊 SEED SCRIPT RESULTS:");
+  console.log("=====================================================");
+  console.log(`✅ Permissions inserted: ${permissionsInserted}`);
+  console.log(`🔄 Permissions updated: ${permissionsUpdated}`);
+  console.log(`✅ Roles inserted: ${rolesInserted}`);
+  console.log(`🔄 Roles updated: ${rolesUpdated}`);
+  console.log(`✅ Role-permissions assigned: ${rolePermissionsAssigned}`);
+  console.log(`⏭️  Role-permissions skipped: ${rolePermissionsSkipped}`);
+  console.log("=====================================================");
+}
+
+/**
+ * Displays all roles and their assigned permissions
+ */
+async function displayRolesWithPermissions(
+  queryRunner: QueryRunner,
+  roleMap: Map<string, string>,
+): Promise<void> {
+  console.log("\n📋 ROLES AND THEIR PERMISSIONS:");
+  console.log("=====================================================");
+
+  for (const roleName of Object.keys(ROLE_PERMISSIONS)) {
+    const roleId = roleMap.get(roleName);
+    if (!roleId) continue;
+
+    const permissions: { name: string }[] = (await queryRunner.query(
+      `SELECT p.name 
+       FROM permissions p
+       JOIN role_permissions rp ON p.id = rp.permission_id
+       WHERE rp.role_id = $1
+       ORDER BY p.name`,
+      [roleId],
+    )) as { name: string }[];
+
+    console.log(`\n${roleName.toUpperCase()}:`);
+    permissions.forEach((p) => {
+      console.log(`  - ${p?.name}`);
+    });
+  }
+}
+
 async function seedPermissionsAndRoles() {
   console.log("🚀 Starting permissions and roles seed script...");
 
-  // Validate role-permission mappings before proceeding
   validateRolePermissions();
 
-  // Create data source
   const dataSource = new DataSource(getDatabaseConfig());
 
   try {
-    // Initialize connection
     await dataSource.initialize();
     console.log("✅ Database connection established");
 
     const queryRunner = dataSource.createQueryRunner();
     await queryRunner.connect();
 
-    // ==================== SEED PERMISSIONS ====================
-    console.log("\n📝 Seeding permissions...");
-    const permissionMap = new Map<string, string>(); // name -> id
-    let permissionsInserted = 0;
-    let permissionsUpdated = 0;
+    const {
+      permissionMap,
+      inserted: permissionsInserted,
+      updated: permissionsUpdated,
+    } = await seedPermissions(queryRunner);
 
-    for (const permission of PERMISSIONS) {
-      try {
-        // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
-        const result: { id: string; existed: boolean }[] =
-          (await queryRunner.query(
-            `INSERT INTO permissions (id, name, created_at, updated_at, is_deleted) 
-             VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-             ON CONFLICT (name) 
-             DO UPDATE SET 
-               updated_at = CURRENT_TIMESTAMP,
-               is_deleted = false
-             RETURNING id, (xmax = 0) AS existed`,
-            [permission.name],
-          )) as { id: string; existed: boolean }[];
+    const {
+      roleMap,
+      inserted: rolesInserted,
+      updated: rolesUpdated,
+    } = await seedRoles(queryRunner);
 
-        permissionMap.set(permission.name, result[0].id);
+    const {
+      assigned: rolePermissionsAssigned,
+      skipped: rolePermissionsSkipped,
+    } = await seedRolePermissions(queryRunner, roleMap, permissionMap);
 
-        // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
-        if (result[0].existed) {
-          permissionsInserted++;
-          console.log(`  ➕ Inserted permission: ${permission.name}`);
-        } else {
-          permissionsUpdated++;
-          console.log(`  🔄 Updated permission: ${permission.name}`);
-        }
-      } catch (error) {
-        console.error(
-          `  ❌ Error processing permission ${permission.name}:`,
-          error,
-        );
-      }
-    }
+    displaySeedResults(
+      permissionsInserted,
+      permissionsUpdated,
+      rolesInserted,
+      rolesUpdated,
+      rolePermissionsAssigned,
+      rolePermissionsSkipped,
+    );
 
-    // ==================== SEED ROLES ====================
-    console.log("\n📝 Seeding roles...");
-    const roleMap = new Map<string, string>(); // name -> id
-    let rolesInserted = 0;
-    let rolesUpdated = 0;
-
-    for (const role of ROLES) {
-      try {
-        // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
-        const result: { id: string; existed: boolean }[] =
-          (await queryRunner.query(
-            `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
-             VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-             ON CONFLICT (name) 
-             DO UPDATE SET 
-               updated_at = CURRENT_TIMESTAMP,
-               is_deleted = false
-             RETURNING id, (xmax = 0) AS existed`,
-            [role.name],
-          )) as { id: string; existed: boolean }[];
-
-        roleMap.set(role.name, result[0].id);
-
-        // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
-        if (result[0].existed) {
-          rolesInserted++;
-          console.log(`  ➕ Inserted role: ${role.name}`);
-        } else {
-          rolesUpdated++;
-          console.log(`  🔄 Updated role: ${role.name}`);
-        }
-      } catch (error) {
-        console.error(`  ❌ Error processing role ${role.name}:`, error);
-      }
-    }
-
-    // ==================== SEED ROLE-PERMISSIONS ====================
-    console.log("\n📝 Assigning permissions to roles...");
-    let rolePermissionsAssigned = 0;
-    let rolePermissionsSkipped = 0;
-
-    for (const [roleName, permissionNames] of Object.entries(
-      ROLE_PERMISSIONS,
-    )) {
-      const roleId = roleMap.get(roleName);
-      if (!roleId) {
-        console.log(`  ⚠️  Role not found: ${roleName}`);
-        continue;
-      }
-
-      console.log(`\n  Processing role: ${roleName}`);
-
-      for (const permissionName of permissionNames) {
-        const permissionId = permissionMap.get(permissionName);
-        if (!permissionId) {
-          console.log(
-            `    ⚠️  Permission not found: ${permissionName} for role ${roleName}`,
-          );
-          continue;
-        }
-
-        try {
-          // Use PostgreSQL UPSERT (INSERT ... ON CONFLICT) for atomic operation
-          const result: { existed: boolean }[] = (await queryRunner.query(
-            `INSERT INTO role_permissions (id, role_id, permission_id, created_at, updated_at) 
-             VALUES (uuid_generate_v4(), $1, $2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-             ON CONFLICT (role_id, permission_id) 
-             DO UPDATE SET 
-               updated_at = CURRENT_TIMESTAMP
-             RETURNING (xmax = 0) AS existed`,
-            [roleId, permissionId],
-          )) as { existed: boolean }[];
-
-          // xmax = 0 means this is a new row (INSERT), xmax > 0 means row existed (UPDATE)
-          if (result[0].existed) {
-            rolePermissionsAssigned++;
-            console.log(`    ✅ Assigned: ${permissionName}`);
-          } else {
-            rolePermissionsSkipped++;
-            // Optionally log skipped assignments for debugging
-            // console.log(`    ⏭️  Already assigned: ${permissionName}`);
-          }
-        } catch (error) {
-          console.error(
-            `    ❌ Error assigning ${permissionName} to ${roleName}:`,
-            error,
-          );
-        }
-      }
-    }
-
-    console.log("\n📊 SEED SCRIPT RESULTS:");
-    console.log("=====================================================");
-    console.log(`✅ Permissions inserted: ${permissionsInserted}`);
-    console.log(`🔄 Permissions updated: ${permissionsUpdated}`);
-    console.log(`✅ Roles inserted: ${rolesInserted}`);
-    console.log(`🔄 Roles updated: ${rolesUpdated}`);
-    console.log(`✅ Role-permissions assigned: ${rolePermissionsAssigned}`);
-    console.log(`⏭️  Role-permissions skipped: ${rolePermissionsSkipped}`);
-    console.log("=====================================================");
-
-    // Display all roles with their permissions
-    console.log("\n📋 ROLES AND THEIR PERMISSIONS:");
-    console.log("=====================================================");
-
-    for (const roleName of Object.keys(ROLE_PERMISSIONS)) {
-      const roleId = roleMap.get(roleName);
-      if (!roleId) continue;
-
-      const permissions: { name: string }[] = (await queryRunner.query(
-        `SELECT p.name 
-         FROM permissions p
-         JOIN role_permissions rp ON p.id = rp.permission_id
-         WHERE rp.role_id = $1
-         ORDER BY p.name`,
-        [roleId],
-      )) as { name: string }[];
-
-      console.log(`\n${roleName.toUpperCase()}:`);
-      permissions.forEach((p) => {
-        console.log(`  - ${p?.name}`);
-      });
-    }
+    await displayRolesWithPermissions(queryRunner, roleMap);
 
     await queryRunner.release();
     console.log(
@@ -522,7 +618,6 @@ async function seedPermissionsAndRoles() {
     console.error("❌ Error during seeding:", error);
     throw error;
   } finally {
-    // Close connection
     if (dataSource.isInitialized) {
       await dataSource.destroy();
       console.log("🔌 Database connection closed");

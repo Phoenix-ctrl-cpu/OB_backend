@@ -3,6 +3,7 @@ import { CustomLogger } from "@logger/custom-logger";
 import { UserRepository } from "./repositories/user.repository";
 import * as bcryptLib from "bcrypt";
 import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
+import { DataSource, EntityManager } from "typeorm";
 
 // Type definitions for bcrypt until @types/bcrypt is installed
 interface BcryptModule {
@@ -45,6 +46,8 @@ import { CreateUserDetailsDto } from "../user-details/dto/user-details.dto";
 import { PermissionService } from "../permissions/services/permission.service";
 import { RoleResponseDto } from "../permissions/dto";
 import { PaginationConfig } from "@common/config/pagination.config";
+import { UserRole } from "@permissionEntities/user-role.entity";
+import { Role } from "@permissionEntities/role.entity";
 
 @Injectable()
 export class UserService {
@@ -55,6 +58,7 @@ export class UserService {
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
     private readonly userDetailsService: UserDetailsService,
     private readonly permissionService: PermissionService,
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -1083,19 +1087,112 @@ export class UserService {
     }
   }
 
-  async updateUserWithDetails(
-    userId: string,
+  /**
+   * Extracts user-specific fields from the update DTO
+   */
+  private extractUserData(
     data: UpdateUserWithDetailsDto,
     currentUser: JwtUser,
-  ): Promise<{ user: User | null; userDetails?: UserDetails | null }> {
-    this.logger.enter("updateUserWithDetails");
+  ): Partial<User> {
+    const userData: Partial<User> = {
+      updatedBy: currentUser.sub,
+    };
 
-    try {
-      // Check if user exists
-      const existingUser = await this.userRepository.findById(userId);
-      if (!existingUser) {
+    if (data.firstName !== undefined) userData.firstName = data.firstName;
+    if (data.lastName !== undefined) userData.lastName = data.lastName;
+    if (data.type !== undefined) userData.type = data.type;
+
+    return userData;
+  }
+
+  /**
+   * Extracts user details fields from the update DTO
+   */
+  private extractUserDetailsData(
+    data: UpdateUserWithDetailsDto,
+    userId: string,
+  ): Partial<CreateUserDetailsDto> {
+    const userDetailsData: Partial<CreateUserDetailsDto> = {
+      userId: userId,
+    };
+
+    // Field mapping to reduce cognitive complexity
+    const userDetailsFields: Array<keyof UpdateUserWithDetailsDto> = [
+      "gender",
+      "dateOfBirth",
+      "secondaryEmail",
+      "mobilePhone",
+      "homePhone",
+      "workPhone",
+      "street",
+      "city",
+      "state",
+      "zip",
+      "highSchool",
+      "undergradUniversity",
+      "major",
+      "minor",
+      "school",
+      "grade",
+      "hourlyRate",
+      "notes",
+    ];
+
+    for (const field of userDetailsFields) {
+      if (data[field] !== undefined) {
+        userDetailsData[field as keyof CreateUserDetailsDto] = data[
+          field
+        ] as never;
+      }
+    }
+
+    return userDetailsData;
+  }
+
+  /**
+   * Checks if the DTO contains any user details fields
+   */
+  private hasUserDetailsFields(data: UpdateUserWithDetailsDto): boolean {
+    const userOnlyFields = new Set([
+      "email",
+      "password",
+      "firstName",
+      "lastName",
+      "type",
+      "status",
+    ]);
+
+    return Object.keys(data as Record<string, string>).some(
+      (key) =>
+        !userOnlyFields.has(key) &&
+        (data as Record<string, string>)[key] !== undefined,
+    );
+  }
+
+  /**
+   * Handles user type change and role reassignment
+   * @param manager - Optional EntityManager for transaction support
+   */
+  private async handleUserTypeChange(
+    userId: string,
+    newType: UserType,
+    existingType: UserType,
+    manager?: EntityManager,
+  ): Promise<void> {
+    this.logger.debug(
+      `User type changed from ${existingType} to ${newType}. Updating user roles.`,
+    );
+
+    // If manager is provided, use it for transactional operations
+    if (manager) {
+      // Find the role by name using the transaction manager
+      const newRole = await manager.findOne(Role, {
+        where: { name: newType, isDeleted: false },
+      });
+      if (!newRole) {
+        this.logger.error(`Role not found for type: ${newType}`);
         throw new AppException(
-          ErrorCodes.USER_NOT_FOUND,
+          ErrorCodes.ROLE_NOT_FOUND,
           new CustomExceptionSource(
             this.constructor.name,
             "updateUserWithDetails",
@@ -1103,140 +1200,158 @@ export class UserService {
         );
       }
 
-      // Extract user data
-      const userData: Partial<User> = {};
-      if (data.firstName !== undefined) userData.firstName = data.firstName;
-      if (data.lastName !== undefined) userData.lastName = data.lastName;
-      if (data.type !== undefined) userData.type = data.type;
-
-      // Add audit information
-      userData.updatedBy = currentUser.sub;
-
-      // Update the user if there's any user data to update
-      let updatedUser = existingUser;
-      if (Object.keys(userData).length > 1) {
-        // More than just updatedBy
-        updatedUser = await this.userRepository.updateUser(userId, userData);
-      }
-
-      // Handle role update if type has changed
-      if (data.type !== undefined && data.type !== existingUser.type) {
-        this.logger.debug(
-          `User type changed from ${existingUser.type} to ${data.type}. Updating user roles.`,
-        );
-
-        // Get the new role based on the new type
-        const newRoleName = data.type;
-        const newRole = await this.permissionService.getRoleByName(newRoleName);
-        if (!newRole) {
-          this.logger.error(`Role not found for type: ${newRoleName}`);
-          throw new AppException(
-            ErrorCodes.ROLE_NOT_FOUND,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "updateUserWithDetails",
-            ),
-          );
-        }
-
-        // Remove all existing roles with a single bulk delete operation
-        const removedCount: number =
-          await this.permissionService.removeAllRolesFromUser(userId);
-        this.logger.debug(
-          `Removed ${removedCount} existing roles from user ${userId}`,
-        );
-
-        // Assign the new role
-        this.logger.debug(
-          `Assigning new role ${newRole.name} to user ${userId}`,
-        );
-        await this.permissionService.assignRoleToUser({
-          userId: userId,
-          roleId: newRole.id,
-        });
-      }
-
-      let updatedUserDetails = null as UserDetails | null;
-
-      // Check if any user details fields are provided
-      const hasUserDetails = Object.keys(data as Record<string, string>).some(
-        (key) =>
-          ![
-            "email",
-            "password",
-            "firstName",
-            "lastName",
-            "type",
-            "status",
-          ].includes(key) &&
-          (data as Record<string, string>)[key] !== undefined,
+      // Remove all existing roles from user within transaction
+      const deleteResult = await manager.delete(UserRole, { userId });
+      this.logger.debug(
+        `Removed ${deleteResult.affected || 0} existing roles from user ${userId}`,
       );
 
-      if (hasUserDetails) {
-        // Check if user details already exist
-        const existingUserDetails =
-          await this.userDetailsService.getUserDetailsByUserId(userId);
-
-        // Extract user details data
-        const userDetailsData: Partial<CreateUserDetailsDto> = {
-          userId: userId,
-        };
-
-        if (data.gender !== undefined) userDetailsData.gender = data.gender;
-        if (data.dateOfBirth !== undefined)
-          userDetailsData.dateOfBirth = data.dateOfBirth;
-        if (data.secondaryEmail !== undefined)
-          userDetailsData.secondaryEmail = data.secondaryEmail;
-        if (data.mobilePhone !== undefined)
-          userDetailsData.mobilePhone = data.mobilePhone;
-        if (data.homePhone !== undefined)
-          userDetailsData.homePhone = data.homePhone;
-        if (data.workPhone !== undefined)
-          userDetailsData.workPhone = data.workPhone;
-        if (data.street !== undefined) userDetailsData.street = data.street;
-        if (data.city !== undefined) userDetailsData.city = data.city;
-        if (data.state !== undefined) userDetailsData.state = data.state;
-        if (data.zip !== undefined) userDetailsData.zip = data.zip;
-        if (data.highSchool !== undefined)
-          userDetailsData.highSchool = data.highSchool;
-        if (data.undergradUniversity !== undefined)
-          userDetailsData.undergradUniversity = data.undergradUniversity;
-        if (data.major !== undefined) userDetailsData.major = data.major;
-        if (data.minor !== undefined) userDetailsData.minor = data.minor;
-        if (data.school !== undefined) userDetailsData.school = data.school;
-        if (data.grade !== undefined) userDetailsData.grade = data.grade;
-        if (data.hourlyRate !== undefined)
-          userDetailsData.hourlyRate = data.hourlyRate;
-        if (data.notes !== undefined) userDetailsData.notes = data.notes;
-
-        // Remove undefined values and userId (not needed for update)
-        const cleanedUserDetailsData = Object.fromEntries(
-          Object.entries(userDetailsData).filter(
-            ([key, value]) => value !== undefined && key !== "userId",
+      // Assign new role within transaction
+      this.logger.debug(`Assigning new role ${newRole.name} to user ${userId}`);
+      const userRole = manager.create(UserRole, {
+        userId: userId,
+        roleId: newRole.id,
+      });
+      await manager.save(UserRole, userRole);
+    } else {
+      // Fallback to service methods if no manager provided
+      const newRole = await this.permissionService.getRoleByName(newType);
+      if (!newRole) {
+        this.logger.error(`Role not found for type: ${newType}`);
+        throw new AppException(
+          ErrorCodes.ROLE_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateUserWithDetails",
           ),
         );
-
-        if (Object.keys(cleanedUserDetailsData).length > 0) {
-          if (existingUserDetails) {
-            // Update existing user details
-            updatedUserDetails =
-              await this.userDetailsService.updateUserDetails(
-                existingUserDetails.id,
-                cleanedUserDetailsData,
-              );
-          } else {
-            // Create new user details
-            updatedUserDetails =
-              await this.userDetailsService.createUserDetails(
-                userDetailsData as CreateUserDetailsDto,
-              );
-          }
-        }
       }
+
+      const removedCount: number =
+        await this.permissionService.removeAllRolesFromUser(userId);
+      this.logger.debug(
+        `Removed ${removedCount} existing roles from user ${userId}`,
+      );
+
+      this.logger.debug(`Assigning new role ${newRole.name} to user ${userId}`);
+      await this.permissionService.assignRoleToUser({
+        userId: userId,
+        roleId: newRole.id,
+      });
+    }
+  }
+
+  /**
+   * Handles creation or update of user details
+   * @param manager - Optional EntityManager for transaction support
+   */
+  private async handleUserDetailsUpdate(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    manager?: EntityManager,
+  ): Promise<UserDetails | null> {
+    const userDetailsData = this.extractUserDetailsData(data, userId);
+
+    // Remove undefined values and userId (not needed for update)
+    const cleanedUserDetailsData = Object.fromEntries(
+      Object.entries(userDetailsData).filter(
+        ([key, value]) => value !== undefined && key !== "userId",
+      ),
+    );
+
+    if (Object.keys(cleanedUserDetailsData).length === 0) {
+      return null;
+    }
+
+    // If manager is provided, use it for transactional operations
+    if (manager) {
+      // Find existing user details using transaction manager
+      const existingUserDetails = await manager.findOne(UserDetails, {
+        where: { userId },
+      });
+
+      if (existingUserDetails) {
+        // Update existing user details within transaction
+        await manager.update(
+          UserDetails,
+          existingUserDetails.id,
+          cleanedUserDetailsData,
+        );
+        return await manager.findOne(UserDetails, {
+          where: { id: existingUserDetails.id },
+        });
+      } else {
+        // Create new user details within transaction
+        const newUserDetails = manager.create(
+          UserDetails,
+          userDetailsData as CreateUserDetailsDto,
+        );
+        return await manager.save(UserDetails, newUserDetails);
+      }
+    } else {
+      // Fallback to service methods if no manager provided
+      const existingUserDetails =
+        await this.userDetailsService.getUserDetailsByUserId(userId);
+
+      if (existingUserDetails) {
+        return await this.userDetailsService.updateUserDetails(
+          existingUserDetails.id,
+          cleanedUserDetailsData,
+        );
+      } else {
+        const createData = {
+          ...cleanedUserDetailsData,
+          userId: userId,
+        } as CreateUserDetailsDto;
+        return await this.userDetailsService.createUserDetails(createData);
+      }
+    }
+  }
+
+  async updateUserWithDetails(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    currentUser: JwtUser,
+  ): Promise<{ user: User | null; userDetails?: UserDetails | null }> {
+    this.logger.enter("updateUserWithDetails");
+
+    // Create a query runner for transaction management
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const existingUser = await this.validateUserExists(
+        userId,
+        queryRunner.manager,
+      );
+      const updatedUser = await this.updateUserInTransaction(
+        userId,
+        data,
+        currentUser,
+        existingUser,
+        queryRunner.manager,
+      );
+      await this.handleTypeChangeIfNeeded(
+        userId,
+        data,
+        existingUser,
+        queryRunner.manager,
+      );
+      const updatedUserDetails = await this.updateUserDetailsIfNeeded(
+        userId,
+        data,
+        queryRunner.manager,
+      );
+
+      // Commit transaction if all operations succeed
+      await queryRunner.commitTransaction();
 
       this.logger.exit("updateUserWithDetails");
       return { user: updatedUser, userDetails: updatedUserDetails };
     } catch (error: unknown) {
+      // Rollback transaction on error
+      await queryRunner.rollbackTransaction();
       this.logger.error(
         `Error updating user with details: ${(error as Error).message}`,
         error,
@@ -1247,7 +1362,94 @@ export class UserService {
         "updateUserWithDetails",
         this.constructor.name,
       );
+    } finally {
+      // Release the query runner
+      await queryRunner.release();
     }
+  }
+
+  /**
+   * Validates that the user exists
+   */
+  private async validateUserExists(
+    userId: string,
+    manager: EntityManager,
+  ): Promise<User> {
+    const existingUser = await manager.findOne(User, {
+      where: { id: userId },
+    });
+    if (!existingUser) {
+      throw new AppException(
+        ErrorCodes.USER_NOT_FOUND,
+        new CustomExceptionSource(
+          this.constructor.name,
+          "updateUserWithDetails",
+        ),
+      );
+    }
+    return existingUser;
+  }
+
+  /**
+   * Updates user data within a transaction
+   */
+  private async updateUserInTransaction(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    currentUser: JwtUser,
+    existingUser: User,
+    manager: EntityManager,
+  ): Promise<User> {
+    const userData = this.extractUserData(data, currentUser);
+    const hasUserDataToUpdate = Object.keys(userData).length > 1;
+
+    if (!hasUserDataToUpdate) {
+      return existingUser;
+    }
+
+    await manager.update(User, userId, userData);
+    return await manager.findOne(User, {
+      where: { id: userId },
+    });
+  }
+
+  /**
+   * Handles user type change if needed
+   */
+  private async handleTypeChangeIfNeeded(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    existingUser: User,
+    manager: EntityManager,
+  ): Promise<void> {
+    const typeChanged =
+      data.type !== undefined && data.type !== existingUser.type;
+
+    if (!typeChanged) {
+      return;
+    }
+
+    await this.handleUserTypeChange(
+      userId,
+      data.type,
+      existingUser.type,
+      manager,
+    );
+  }
+
+  /**
+   * Updates user details if needed
+   */
+  private async updateUserDetailsIfNeeded(
+    userId: string,
+    data: UpdateUserWithDetailsDto,
+    manager: EntityManager,
+  ): Promise<UserDetails | null> {
+    if (!this.hasUserDetailsFields(data)) {
+      return null;
+    }
+
+    return await this.handleUserDetailsUpdate(userId, data, manager);
   }
 
   async getAllTutorsPaginated(
