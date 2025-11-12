@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, DeleteResult } from "typeorm";
+import { Repository, DeleteResult, In } from "typeorm";
 import { StudentParent } from "@userEntities/student-parent.entity";
 import {
   StudentParentQueryDto,
@@ -18,6 +18,16 @@ export class StudentParentRepository {
   async findByStudentId(studentId: string): Promise<StudentParent[]> {
     return this.studentParentRepository.find({
       where: { studentId },
+      relations: ["parent", "student"],
+    });
+  }
+
+  async findByStudentIds(studentIds: string[]): Promise<StudentParent[]> {
+    if (!studentIds || studentIds.length === 0) {
+      return [];
+    }
+    return this.studentParentRepository.find({
+      where: { studentId: In(studentIds) },
       relations: ["parent", "student"],
     });
   }

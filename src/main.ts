@@ -61,15 +61,32 @@ async function bootstrap(): Promise<void> {
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
+      skipMissingProperties: false, // Ensure missing properties are validated
       exceptionFactory: (errors) => {
         // Return only the first error message
         if (errors.length > 0) {
           const firstError = errors[0];
-          const firstConstraint = Object.values(
-            firstError.constraints || {},
-          )[0];
+          const propertyName = firstError.property;
+
+          // Get the first constraint message
+          const constraints = firstError.constraints || {};
+          const constraintKeys = Object.keys(constraints);
+          const firstConstraint =
+            constraintKeys.length > 0 ? constraints[constraintKeys[0]] : null;
+
+          // If property is missing, provide a clear message
+          if (firstError.value === undefined || firstError.value === null) {
+            const message = firstConstraint || `${propertyName} is required`;
+            return new BadRequestException({
+              statusCode: 400,
+              message,
+              error: "Bad Request",
+            });
+          }
+
+          // Use the constraint message if available
           const rawMessage =
-            firstConstraint || "Invalid input provided in the request";
+            firstConstraint || `Invalid value for ${propertyName}`;
           const message =
             typeof rawMessage === "string"
               ? rawMessage

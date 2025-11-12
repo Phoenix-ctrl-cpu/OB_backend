@@ -22,6 +22,7 @@ import {
   calculateSessionPayment,
   getEndDateString,
 } from "@utility/common.utility";
+import { UserType } from "@common/enums/user.enums";
 
 @Injectable()
 export class AssignmentSessionService {
@@ -44,6 +45,41 @@ export class AssignmentSessionService {
     );
 
     try {
+      // Validate that the tutor exists and get tutor details
+      this.logger.debug("Validating tutor existence");
+      const tutor = await this.userRepository.findById(currentUser.sub);
+      if (!tutor) {
+        this.logger.warn(`Tutor not found with ID: ${currentUser.sub}`);
+        throw new AppException(
+          ErrorCodes.USER_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "createAssignmentSession",
+          ),
+        );
+      }
+
+      // Double-check that the user is actually a tutor type in the database
+      if (tutor.type !== UserType.TUTOR) {
+        this.logger.warn(
+          `User ${currentUser.sub} is not a tutor in database. User type: ${tutor.type}`,
+        );
+        throw new AppException(
+          {
+            ...ErrorCodes.INSUFFICIENT_PERMISSIONS,
+            errorMessage: "Only tutors can create assignment sessions",
+          },
+          new CustomExceptionSource(
+            this.constructor.name,
+            "createAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Tutor validated: ${tutor.firstName} ${tutor.lastName} (ID: ${tutor.id})`,
+      );
+
       // Validate that the assignment exists
       this.logger.debug("Validating assignment existence");
       const assignment = await this.assignmentRepository.findById(
@@ -64,28 +100,6 @@ export class AssignmentSessionService {
 
       this.logger.debug(
         `Assignment validated: ${assignment.title} (ID: ${assignment.id})`,
-      );
-
-      // Validate that the tutor exists
-      this.logger.debug("Validating tutor existence");
-      const tutor = await this.userRepository.findById(
-        createAssignmentSessionDto.tutorId,
-      );
-      if (!tutor) {
-        this.logger.warn(
-          `Tutor not found with ID: ${createAssignmentSessionDto.tutorId}`,
-        );
-        throw new AppException(
-          ErrorCodes.USER_NOT_FOUND,
-          new CustomExceptionSource(
-            this.constructor.name,
-            "createAssignmentSession",
-          ),
-        );
-      }
-
-      this.logger.debug(
-        `Tutor validated: ${tutor.firstName} ${tutor.lastName}`,
       );
 
       //   // Calculate end time based on start time and duration
@@ -113,7 +127,7 @@ export class AssignmentSessionService {
       // Create assignment session data
       const sessionData = {
         assignmentId: createAssignmentSessionDto.assignmentId,
-        tutorId: createAssignmentSessionDto.tutorId,
+        tutorId: currentUser.sub, // Use current logged-in user ID as tutor ID
         date: createAssignmentSessionDto.date,
         startTime: createAssignmentSessionDto.startTime,
         endTime: endTimeString,
@@ -167,6 +181,7 @@ export class AssignmentSessionService {
     createdFrom?: string,
     createdTo?: string,
     month?: string,
+    sessionMonth?: string,
   ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
     this.logger.enter("getAllAssignmentSessionsPaginated");
     this.logger.debug(
@@ -180,6 +195,7 @@ export class AssignmentSessionService {
         createdFrom: createdFrom || "none",
         createdTo: createdTo || "none",
         month: month || "none",
+        sessionMonth: sessionMonth || "none",
       })}`,
     );
 
@@ -196,6 +212,7 @@ export class AssignmentSessionService {
           createdFrom,
           createdTo,
           month,
+          sessionMonth,
         );
 
       this.logger.debug(
@@ -458,6 +475,94 @@ export class AssignmentSessionService {
       this.databaseErrorHandler.handleDatabaseError(
         error,
         "deleteAssignmentSession",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getMySessionsPaginated(
+    tutorId: string,
+    page: number = PaginationConfig.DEFAULT_PAGE,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
+    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
+    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
+    searchParam?: string,
+    sessionMonth?: string,
+  ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
+    this.logger.enter("getMySessionsPaginated");
+    this.logger.debug(
+      `Fetching paginated assignment sessions for tutor ${tutorId} with params: ${JSON.stringify(
+        {
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam: searchParam || "none",
+          sessionMonth: sessionMonth || "none",
+        },
+      )}`,
+    );
+
+    try {
+      // Validate that the tutor exists
+      this.logger.debug("Validating tutor existence");
+      const tutor = await this.userRepository.findById(tutorId);
+      if (!tutor || tutor.type !== UserType.TUTOR) {
+        this.logger.error(`Tutor not found with ID: ${tutorId}`);
+        throw new AppException(
+          ErrorCodes.TUTOR_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "getMySessionsPaginated",
+          ),
+        );
+      }
+
+      this.logger.debug("Calling repository findByTutorIdPaginated method");
+      const [sessions, total] =
+        await this.assignmentSessionRepository.findByTutorIdPaginated(
+          tutorId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam || undefined,
+          sessionMonth || undefined,
+        );
+
+      this.logger.debug(
+        `Repository returned ${sessions.length} assignment sessions out of ${total} total for tutor ${tutorId}`,
+      );
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
+      );
+
+      // Map to response DTO
+      const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
+        data: sessions,
+        total,
+        page,
+        limit,
+      });
+
+      this.logger.debug(`Mapped paginated assignment sessions to response DTO`);
+      this.logger.exit("getMySessionsPaginated");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(
+        `Error fetching paginated assignment sessions for tutor`,
+        error,
+      );
+      this.logger.exit("getMySessionsPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getMySessionsPaginated",
         this.constructor.name,
       );
     }

@@ -37,6 +37,8 @@ import {
   GET_ASSIGNMENT_SESSION_BY_ID_SUCCESS_RESPONSE,
   GET_ASSIGNMENT_SESSIONS_BY_ASSIGNMENT_ID_API_OPERATION,
   GET_ASSIGNMENT_SESSIONS_BY_ASSIGNMENT_ID_SUCCESS_RESPONSE,
+  GET_MY_SESSIONS_API_OPERATION,
+  GET_MY_SESSIONS_SUCCESS_RESPONSE,
 } from "@swagger/assignment/assignment-session.crud.constants";
 import { RoleGuard } from "@common/guards/role.guard";
 import { RequirePermissions } from "@common/decorators/permissions.decorator";
@@ -83,6 +85,39 @@ export class AssignmentSessionController extends BaseController {
           currentUser,
         ),
       RequestMethod.POST,
+    );
+  }
+
+  @Get("my-sessions")
+  @ApiOperation(GET_MY_SESSIONS_API_OPERATION)
+  @ApiOkResponse({
+    ...GET_MY_SESSIONS_SUCCESS_RESPONSE,
+    type: PaginatedResponseDto<AssignmentSessionResponseDto>,
+  })
+  @RequirePermissions("session:read")
+  async getMySessions(
+    @Res() res: Response,
+    @Query() paginationDto: AssignmentSessionSearchPaginationDto,
+    @CurrentUser() currentUser: JwtUser,
+  ) {
+    this.logger.debug(
+      `Get my sessions request by tutor: ${currentUser.sub} with filters: ${JSON.stringify(paginationDto)}`,
+    );
+
+    return this.handleRequest(
+      res,
+      "getMySessions",
+      () =>
+        this.assignmentSessionService.getMySessionsPaginated(
+          currentUser.sub,
+          paginationDto.page,
+          paginationDto.limit,
+          paginationDto.sortBy,
+          paginationDto.sortOrder,
+          paginationDto.searchParam || undefined,
+          paginationDto.sessionMonth || undefined,
+        ),
+      RequestMethod.GET,
     );
   }
 
@@ -178,11 +213,12 @@ export class AssignmentSessionController extends BaseController {
           paginationDto.limit,
           paginationDto.sortBy,
           paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.assignmentId,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
-          paginationDto.month,
+          paginationDto.searchParam || undefined,
+          paginationDto.assignmentId || undefined,
+          paginationDto.createdFrom || undefined,
+          paginationDto.createdTo || undefined,
+          paginationDto.month || undefined,
+          paginationDto.sessionMonth || undefined,
         ),
       RequestMethod.GET,
     );
