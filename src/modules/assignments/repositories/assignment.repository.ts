@@ -192,6 +192,13 @@ export class AssignmentRepository {
       take: limit,
       order,
       where: whereConditions,
+      relations: [
+        "tutor",
+        "students",
+        "students.student",
+        "subjects",
+        "subjects.subject",
+      ],
     };
 
     this.logger.debug(
@@ -318,7 +325,13 @@ export class AssignmentRepository {
       take: limit,
       order,
       where: whereConditions,
-      relations: ["tutor", "students", "subjects"],
+      relations: [
+        "tutor",
+        "students",
+        "students.student",
+        "subjects",
+        "subjects.subject",
+      ],
     };
 
     this.logger.debug(
