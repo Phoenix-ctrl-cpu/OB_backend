@@ -197,7 +197,7 @@ export class CustomLogger {
       // Remove ANSI color codes for file logging
       if (!useColors) {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-        formattedMessage = formattedMessage.replaceAll(/\u001b\[[0-9;]*m/g, "");
+        formattedMessage = formattedMessage.replaceAll(/\x1b\[[0-9;]*m/g, "");
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
