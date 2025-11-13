@@ -21,7 +21,7 @@ export class CreateSubjectDto {
     message:
       "Subject name can only contain letters, numbers, spaces, and common punctuation (&, ', -, comma, period, parentheses)",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name: string;
 }
 
@@ -34,7 +34,7 @@ export class UpdateSubjectDto {
     message:
       "Subject name can only contain letters, numbers, spaces, and common punctuation (&, ', -, comma, period, parentheses)",
   })
-  @Transform(({ value }) => (value as string)?.trim())
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
   name: string;
 }
 

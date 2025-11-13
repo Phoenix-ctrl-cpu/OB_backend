@@ -1,17 +1,27 @@
 import { Injectable } from "@nestjs/common";
-import { Repository, ILike, FindManyOptions } from "typeorm";
+import { Repository } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Subject } from "@subjectEntities/subject.entity";
+import { BasePaginatedRepository } from "../../../common/repositories/base-paginated.repository";
 
 @Injectable()
-export class SubjectRepository {
+export class SubjectRepository extends BasePaginatedRepository<Subject> {
   protected readonly logger = CustomLogger.create(SubjectRepository.name);
+  protected readonly entityName = "subject";
+  protected readonly searchField: keyof Subject = "name";
 
   constructor(
     @InjectRepository(Subject)
-    private readonly subjectRepository: Repository<Subject>,
-  ) {}
+    protected readonly repository: Repository<Subject>,
+  ) {
+    super();
+  }
+
+  // Expose subjectRepository for backward compatibility with existing code
+  private get subjectRepository(): Repository<Subject> {
+    return this.repository;
+  }
 
   async createSubject(createData: Partial<Subject>): Promise<Subject> {
     this.logger.debug(
@@ -69,10 +79,12 @@ export class SubjectRepository {
   }
 
   async findByName(name: string): Promise<Subject | null> {
-    this.logger.debug(`Finding subject by name: "${name}" (case-insensitive)`);
+    // Name should already be lowercase, but ensure it is for safety
+    const lowerName = name.toLowerCase().trim();
+    this.logger.debug(`Finding subject by name: "${lowerName}"`);
     const subject = await this.subjectRepository.findOne({
       where: {
-        name: ILike(name), // Case-insensitive search
+        name: lowerName, // Exact match since names are stored in lowercase
         isDeleted: false,
       },
     });
@@ -91,69 +103,12 @@ export class SubjectRepository {
     sortOrder: "ASC" | "DESC",
     searchParam?: string,
   ): Promise<[Subject[], number]> {
-    this.logger.debug(
-      `Starting paginated subject query with params: ${JSON.stringify({
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-      })}`,
+    return this.baseFindAndCountPaginated(
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      searchParam,
     );
-
-    const skip = (page - 1) * limit;
-    const order = {};
-    order[sortBy] = sortOrder;
-
-    this.logger.debug(
-      `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
-    );
-
-    // Build where clause with search parameter
-    const baseConditions = {
-      isDeleted: false,
-    };
-    this.logger.debug(`Base conditions: ${JSON.stringify(baseConditions)}`);
-
-    let whereConditions: FindManyOptions<Subject>["where"] = baseConditions;
-
-    // Add search condition if provided
-    const trimmedSearchParam = searchParam?.trim();
-    if (trimmedSearchParam) {
-      this.logger.debug(
-        `Adding search conditions for: "${trimmedSearchParam}"`,
-      );
-      whereConditions = {
-        ...baseConditions,
-        name: ILike(`%${trimmedSearchParam}%`),
-      };
-      this.logger.debug(`Search conditions applied to name field`);
-    } else {
-      this.logger.debug(
-        "No search parameter provided, using base conditions only",
-      );
-    }
-
-    const findOptions: FindManyOptions<Subject> = {
-      skip,
-      take: limit,
-      order,
-      where: whereConditions,
-    };
-
-    this.logger.debug(
-      `Executing findAndCount with options: ${JSON.stringify({
-        skip: findOptions.skip,
-        take: findOptions.take,
-        order: findOptions.order,
-      })}`,
-    );
-
-    const result = await this.subjectRepository.findAndCount(findOptions);
-    this.logger.debug(
-      `Query completed. Found ${result[0].length} subjects out of ${result[1]} total`,
-    );
-
-    return result;
   }
 }

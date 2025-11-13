@@ -1,130 +1,171 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
+/**
+ * Helper class to reduce console.log duplication in migrations
+ */
+class MigrationLogger {
+  static logStep(step: string): void {
+    console.log(`📝 ${step}...`);
+  }
+
+  static logSuccess(step: string): void {
+    console.log(`✅ ${step}`);
+  }
+
+  static logStart(name: string): void {
+    console.log(`🚀 Starting ${name}...`);
+  }
+
+  static logComplete(name: string): void {
+    console.log(`🎉 ${name} completed successfully!`);
+  }
+
+  static logRevert(name: string): void {
+    console.log(`🔄 Reverting ${name}...`);
+  }
+}
+
 export class AddCategoryTable1700000000001 implements MigrationInterface {
+  private async executeQueriesWithLogging(
+    queryRunner: QueryRunner,
+    steps: Array<{ message: string; query: string }>,
+  ): Promise<void> {
+    for (const step of steps) {
+      MigrationLogger.logStep(step.message);
+      await queryRunner.query(step.query);
+      MigrationLogger.logSuccess(`${step.message} completed`);
+    }
+  }
+
   public async up(queryRunner: QueryRunner): Promise<void> {
-    console.log("🚀 Starting Category Table Migration...");
+    MigrationLogger.logStart("Category Table Migration");
 
-    // 1. Create categories table
-    console.log("📝 Creating categories table...");
-    await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS categories (
-        id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
-        name VARCHAR(100) NOT NULL UNIQUE,
-        description TEXT,
-        is_deleted BOOLEAN DEFAULT FALSE NOT NULL,
-        created_by UUID,
-        updated_by UUID,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
-      );
-    `);
-    console.log("✅ Categories table created");
+    const steps = [
+      {
+        message: "Creating categories table",
+        query: `
+          CREATE TABLE IF NOT EXISTS categories (
+            id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            description TEXT,
+            is_deleted BOOLEAN DEFAULT FALSE NOT NULL,
+            created_by UUID,
+            updated_by UUID,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+          );
+        `,
+      },
+      {
+        message: "Adding category_id column to issues table",
+        query: `
+          ALTER TABLE issues 
+          ADD COLUMN IF NOT EXISTS category_id UUID;
+        `,
+      },
+      {
+        message: "Migrating existing categories",
+        query: `
+          INSERT INTO categories (name, description, created_at, updated_at)
+          SELECT DISTINCT 
+            category, 
+            'Migrated from legacy issues', 
+            CURRENT_TIMESTAMP, 
+            CURRENT_TIMESTAMP
+          FROM issues
+          WHERE category IS NOT NULL 
+            AND category != ''
+          ON CONFLICT (name) DO NOTHING;
+        `,
+      },
+      {
+        message: "Updating issues with category_id references",
+        query: `
+          UPDATE issues i
+          SET category_id = c.id
+          FROM categories c
+          WHERE i.category = c.name
+            AND i.category IS NOT NULL 
+            AND i.category != '';
+        `,
+      },
+      {
+        message: "Adding foreign key constraint",
+        query: `
+          ALTER TABLE issues
+          ADD CONSTRAINT fk_issues_category
+          FOREIGN KEY (category_id)
+          REFERENCES categories(id)
+          ON DELETE SET NULL;
+        `,
+      },
+      {
+        message: "Dropping old category column",
+        query: `
+          ALTER TABLE issues
+          DROP COLUMN IF EXISTS category;
+        `,
+      },
+      {
+        message: "Making category_id NOT NULL",
+        query: `
+          ALTER TABLE issues
+          ALTER COLUMN category_id SET NOT NULL;
+        `,
+      },
+    ];
 
-    // 2. Add category_id column to issues table (nullable for now)
-    console.log("📝 Adding category_id column to issues table...");
-    await queryRunner.query(`
-      ALTER TABLE issues 
-      ADD COLUMN IF NOT EXISTS category_id UUID;
-    `);
-    console.log("✅ category_id column added");
+    await this.executeQueriesWithLogging(queryRunner, steps);
 
-    // 3. Insert default categories from existing issue categories
-    console.log("📝 Migrating existing categories...");
-    await queryRunner.query(`
-      INSERT INTO categories (name, description, created_at, updated_at)
-      SELECT DISTINCT 
-        category, 
-        'Migrated from legacy issues', 
-        CURRENT_TIMESTAMP, 
-        CURRENT_TIMESTAMP
-      FROM issues
-      WHERE category IS NOT NULL 
-        AND category != ''
-      ON CONFLICT (name) DO NOTHING;
-    `);
-    console.log("✅ Existing categories migrated");
-
-    // 4. Update issues to reference category_id instead of category string
-    console.log("📝 Updating issues with category_id references...");
-    await queryRunner.query(`
-      UPDATE issues i
-      SET category_id = c.id
-      FROM categories c
-      WHERE i.category = c.name
-        AND i.category IS NOT NULL 
-        AND i.category != '';
-    `);
-    console.log("✅ Issues updated with category_id");
-
-    // 5. Add foreign key constraint
-    console.log("📝 Adding foreign key constraint...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      ADD CONSTRAINT fk_issues_category
-      FOREIGN KEY (category_id)
-      REFERENCES categories(id)
-      ON DELETE SET NULL;
-    `);
-    console.log("✅ Foreign key constraint added");
-
-    // 6. Drop the old category column
-    console.log("📝 Dropping old category column...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      DROP COLUMN IF EXISTS category;
-    `);
-    console.log("✅ Old category column dropped");
-
-    // 7. Make category_id NOT NULL (only if all issues have been migrated)
-    console.log("📝 Making category_id NOT NULL...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      ALTER COLUMN category_id SET NOT NULL;
-    `);
-    console.log("✅ category_id set to NOT NULL");
-
-    console.log("🎉 Category Table Migration completed successfully!");
+    MigrationLogger.logComplete("Category Table Migration");
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    console.log("🔄 Reverting Category Table Migration...");
+    MigrationLogger.logRevert("Category Table Migration");
 
-    // 1. Add back the category string column
-    console.log("📝 Adding back category column...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      ADD COLUMN category VARCHAR(100);
-    `);
+    const steps = [
+      {
+        message: "Adding back category column",
+        query: `
+          ALTER TABLE issues
+          ADD COLUMN category VARCHAR(100);
+        `,
+      },
+      {
+        message: "Restoring category strings",
+        query: `
+          UPDATE issues i
+          SET category = c.name
+          FROM categories c
+          WHERE i.category_id = c.id;
+        `,
+      },
+      {
+        message: "Dropping foreign key constraint",
+        query: `
+          ALTER TABLE issues
+          DROP CONSTRAINT IF EXISTS fk_issues_category;
+        `,
+      },
+      {
+        message: "Dropping category_id column",
+        query: `
+          ALTER TABLE issues
+          DROP COLUMN IF EXISTS category_id;
+        `,
+      },
+      {
+        message: "Dropping categories table",
+        query: `
+          DROP TABLE IF EXISTS categories;
+        `,
+      },
+    ];
 
-    // 2. Populate category string from categories table
-    console.log("📝 Restoring category strings...");
-    await queryRunner.query(`
-      UPDATE issues i
-      SET category = c.name
-      FROM categories c
-      WHERE i.category_id = c.id;
-    `);
+    await this.executeQueriesWithLogging(queryRunner, steps);
 
-    // 3. Drop foreign key constraint
-    console.log("📝 Dropping foreign key constraint...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      DROP CONSTRAINT IF EXISTS fk_issues_category;
-    `);
-
-    // 4. Drop category_id column
-    console.log("📝 Dropping category_id column...");
-    await queryRunner.query(`
-      ALTER TABLE issues
-      DROP COLUMN IF EXISTS category_id;
-    `);
-
-    // 5. Drop categories table
-    console.log("📝 Dropping categories table...");
-    await queryRunner.query(`
-      DROP TABLE IF EXISTS categories;
-    `);
-
-    console.log("✅ Category Table Migration reverted successfully!");
+    MigrationLogger.logSuccess(
+      "Category Table Migration reverted successfully!",
+    );
   }
 }

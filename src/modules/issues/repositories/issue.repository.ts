@@ -3,14 +3,25 @@ import { Repository } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Issue } from "@issueEntities/issue.entity";
+import { BasePaginatedRepository } from "../../../common/repositories/base-paginated.repository";
 
 @Injectable()
-export class IssueRepository {
+export class IssueRepository extends BasePaginatedRepository<Issue> {
   protected readonly logger = CustomLogger.create(IssueRepository.name);
+  protected readonly entityName = "issue";
+  protected readonly searchField: keyof Issue = "title";
+
   constructor(
     @InjectRepository(Issue)
-    private readonly issueRepository: Repository<Issue>,
-  ) {}
+    protected readonly repository: Repository<Issue>,
+  ) {
+    super();
+  }
+
+  // Expose issueRepository for backward compatibility with existing code
+  private get issueRepository(): Repository<Issue> {
+    return this.repository;
+  }
 
   async createIssue(createData: Partial<Issue>): Promise<Issue> {
     this.logger.debug(
@@ -104,16 +115,6 @@ export class IssueRepository {
     sortOrder: "ASC" | "DESC",
     searchParam?: string,
   ): Promise<[Issue[], number]> {
-    this.logger.debug(
-      `Starting paginated issue query with params: ${JSON.stringify({
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-      })}`,
-    );
-
     const skip = (page - 1) * limit;
 
     this.logger.debug(

@@ -5,10 +5,13 @@ import { initializeTransactionalContext } from "typeorm-transactional";
 import { AppModule } from "./app.module";
 import { Application } from "./application";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
-import { ValidationPipe, BadRequestException } from "@nestjs/common";
+import { ValidationPipe } from "@nestjs/common";
 import { join } from "node:path";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Request, Response } from "express";
+import { AppException } from "./common/exception/app.exception";
+import { ErrorCodes } from "./common/exception/error-codes";
+import { CustomExceptionSource } from "./common/exception/custom-exception.types";
 
 (async () => {
   initializeTransactionalContext();
@@ -71,37 +74,40 @@ import { Request, Response } from "express";
           const firstConstraint =
             constraintKeys.length > 0 ? constraints[constraintKeys[0]] : null;
 
-          // If property is missing, provide a clear message
+          // Build the error message
+          let message: string;
           if (firstError.value === undefined || firstError.value === null) {
-            const message = firstConstraint || `${propertyName} is required`;
-            return new BadRequestException({
-              statusCode: 400,
-              message,
-              error: "Bad Request",
-            });
+            message = firstConstraint || `${propertyName} is required`;
+          } else {
+            const rawMessage =
+              firstConstraint || `Invalid value for ${propertyName}`;
+            message =
+              typeof rawMessage === "string"
+                ? rawMessage
+                : Array.isArray(rawMessage)
+                  ? (rawMessage as string[]).join(", ")
+                  : String(rawMessage);
           }
 
-          // Use the constraint message if available
-          const rawMessage =
-            firstConstraint || `Invalid value for ${propertyName}`;
-          const message =
-            typeof rawMessage === "string"
-              ? rawMessage
-              : Array.isArray(rawMessage)
-                ? (rawMessage as string[]).join(", ")
-                : String(rawMessage);
-
-          return new BadRequestException({
-            statusCode: 400,
-            message,
-            error: "Bad Request",
-          });
+          // Throw AppException to maintain consistent error format
+          throw new AppException(
+            {
+              errorCode: ErrorCodes.BAD_REQUEST_ERROR.errorCode,
+              statusCode: ErrorCodes.BAD_REQUEST_ERROR.statusCode,
+              errorMessage: message,
+            },
+            new CustomExceptionSource("ValidationPipe", "validate"),
+          );
         }
-        return new BadRequestException({
-          statusCode: 400,
-          message: "Invalid input provided in the request",
-          error: "Bad Request",
-        });
+        // Fallback error
+        throw new AppException(
+          {
+            errorCode: ErrorCodes.BAD_REQUEST_ERROR.errorCode,
+            statusCode: ErrorCodes.BAD_REQUEST_ERROR.statusCode,
+            errorMessage: "Invalid input provided in the request",
+          },
+          new CustomExceptionSource("ValidationPipe", "validate"),
+        );
       },
     }),
   );

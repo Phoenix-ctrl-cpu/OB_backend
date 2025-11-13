@@ -8,6 +8,10 @@ import {
 } from "class-validator";
 import { Transform } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  BaseSoftDeleteResponseDto,
+  BaseResponseDto,
+} from "@common/dto/base-response.dto";
 import { RoleResponseDto } from "./role.dto";
 
 /**
@@ -56,7 +60,7 @@ export class UpdatePermissionDto {
 /**
  * DTO for permission response
  */
-export class PermissionResponseDto {
+export class PermissionResponseDto extends BaseSoftDeleteResponseDto {
   @ApiProperty({
     description: "Permission ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
@@ -68,42 +72,12 @@ export class PermissionResponseDto {
     example: "create_assignment",
   })
   name: string;
-
-  @ApiProperty({
-    description: "Creation timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  createdAt: Date;
-
-  @ApiProperty({
-    description: "Last update timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  updatedAt: Date;
-
-  @ApiPropertyOptional({
-    description: "Created by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  createdBy?: string;
-
-  @ApiPropertyOptional({
-    description: "Updated by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  updatedBy?: string;
-
-  @ApiProperty({
-    description: "Whether the permission is deleted",
-    example: false,
-  })
-  isDeleted: boolean;
 }
 
 /**
  * DTO for role permission response
  */
-export class RolePermissionResponseDto {
+export class RolePermissionResponseDto extends BaseResponseDto {
   @ApiProperty({
     description: "Role permission ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
@@ -122,30 +96,6 @@ export class RolePermissionResponseDto {
   })
   permissionId: string;
 
-  @ApiProperty({
-    description: "Creation timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  createdAt: Date;
-
-  @ApiProperty({
-    description: "Last update timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  updatedAt: Date;
-
-  @ApiPropertyOptional({
-    description: "Created by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  createdBy?: string;
-
-  @ApiPropertyOptional({
-    description: "Updated by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  updatedBy?: string;
-
   @ApiPropertyOptional({
     description: "Permission details",
     type: PermissionResponseDto,
@@ -156,7 +106,7 @@ export class RolePermissionResponseDto {
 /**
  * DTO for user role response
  */
-export class UserRoleResponseDto {
+export class UserRoleResponseDto extends BaseResponseDto {
   @ApiProperty({
     description: "User role ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
@@ -174,30 +124,6 @@ export class UserRoleResponseDto {
     example: "123e4567-e89b-12d3-a456-426614174000",
   })
   roleId: string;
-
-  @ApiProperty({
-    description: "Creation timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  createdAt: Date;
-
-  @ApiProperty({
-    description: "Last update timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  updatedAt: Date;
-
-  @ApiPropertyOptional({
-    description: "Created by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  createdBy?: string;
-
-  @ApiPropertyOptional({
-    description: "Updated by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  updatedBy?: string;
 
   @ApiPropertyOptional({
     description: "Role details",

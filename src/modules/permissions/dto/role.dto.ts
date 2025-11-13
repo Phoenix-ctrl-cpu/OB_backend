@@ -9,6 +9,7 @@ import {
 } from "class-validator";
 import { Transform } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { BaseSoftDeleteResponseDto } from "@common/dto/base-response.dto";
 
 /**
  * DTO for creating a new role
@@ -56,7 +57,7 @@ export class UpdateRoleDto {
 /**
  * DTO for role response
  */
-export class RoleResponseDto {
+export class RoleResponseDto extends BaseSoftDeleteResponseDto {
   @ApiProperty({
     description: "Role ID",
     example: "123e4567-e89b-12d3-a456-426614174000",
@@ -68,36 +69,6 @@ export class RoleResponseDto {
     example: "admin",
   })
   name: string;
-
-  @ApiProperty({
-    description: "Creation timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  createdAt: Date;
-
-  @ApiProperty({
-    description: "Last update timestamp",
-    example: "2023-01-01T00:00:00.000Z",
-  })
-  updatedAt: Date;
-
-  @ApiPropertyOptional({
-    description: "Created by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  createdBy?: string;
-
-  @ApiPropertyOptional({
-    description: "Updated by user ID",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  updatedBy?: string;
-
-  @ApiProperty({
-    description: "Whether the role is deleted",
-    example: false,
-  })
-  isDeleted: boolean;
 }
 
 /**

@@ -27,6 +27,7 @@
       "@common/guards/*":["src/common/guards/*"],
       "@common/services/*":["src/common/services/*"],
       "@common/decorators/*":["src/common/decorators/*"],
+      "@common/repositories/*":["src/common/repositories/*"],
       "@templates/*":["src/modules/email/templates/*"],
       "@userDetailsEntities/*":["src/modules/user-details/entities/*"],
       "@utility/*":["src/common/utility/*"],
