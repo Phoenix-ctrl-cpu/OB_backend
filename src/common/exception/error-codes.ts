@@ -32,6 +32,7 @@ import {
   ACCESS_TOKEN_EXPIRE_TIME_NOT_SET,
   SUBJECT_NOT_FOUND,
   SUBJECT_ALREADY_DELETED,
+  SUBJECT_ALREADY_EXISTS,
   INVALID_ROLE_ASSIGNMENT,
   ROLE_PERMISSION_NOT_FOUND,
   STUDENT_NOT_FOUND,
@@ -42,6 +43,7 @@ import {
   ISSUE_ALREADY_ASSIGNED,
   ISSUE_NOT_ASSIGNED,
   CATEGORY_NOT_FOUND,
+  CATEGORY_ALREADY_EXISTS,
   ASSIGNMENT_SUBJECT_ALREADY_EXISTS,
   ASSIGNMENT_STUDENT_ALREADY_EXISTS,
   ASSIGNMENT_ALREADY_ACTIVE,
@@ -54,6 +56,7 @@ import {
   PARENT_ID_ALREADY_EXISTS,
   NOT_NEW_ASSIGNED_PARENT,
   TUTOR_NOT_FOUND,
+  DUPLICATE_ENTRY_EMAIL,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -195,6 +198,11 @@ export const ErrorCodes = {
     HttpStatusCode.INTERNAL_SERVER_ERROR,
     DATABASE_ERROR,
   ),
+  DUPLICATE_ENTRY_EMAIL: new CustomAppError(
+    "CE-2707",
+    HttpStatusCode.BAD_REQUEST,
+    DUPLICATE_ENTRY_EMAIL,
+  ),
   // Permission related error codes
   ROLE_NOT_FOUND: new CustomAppError(
     "CE-2801",
@@ -287,6 +295,16 @@ export const ErrorCodes = {
     "CE-2340",
     HttpStatusCode.NOT_FOUND,
     CATEGORY_NOT_FOUND,
+  ),
+  SUBJECT_ALREADY_EXISTS: new CustomAppError(
+    "CE-2341",
+    HttpStatusCode.BAD_REQUEST,
+    SUBJECT_ALREADY_EXISTS,
+  ),
+  CATEGORY_ALREADY_EXISTS: new CustomAppError(
+    "CE-2342",
+    HttpStatusCode.BAD_REQUEST,
+    CATEGORY_ALREADY_EXISTS,
   ),
   ASSIGNMENT_STUDENT_ALREADY_EXISTS: new CustomAppError(
     "CE-2815",

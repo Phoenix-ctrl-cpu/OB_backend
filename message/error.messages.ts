@@ -106,6 +106,7 @@ export const CATEGORY_ALREADY_EXISTS = "Category with this name already exists";
 export const RELATED_DATA_CONSTRAINT =
   "The operation cannot be completed due to related data constraints";
 export const DUPLICATE_ENTRY = "A record with this information already exists";
+export const DUPLICATE_ENTRY_EMAIL = "Email already exists";
 export const MISSING_REQUIRED_DATA = "Required information is missing";
 export const INVALID_DATA_FORMAT =
   "The provided data does not meet the required criteria";
@@ -159,6 +160,7 @@ export const TOKEN_EXPIRED = "Token expired";
 // Subject related messages
 export const SUBJECT_NOT_FOUND = "Subject not found";
 export const SUBJECT_ALREADY_DELETED = "Subject already deleted";
+export const SUBJECT_ALREADY_EXISTS = "Subject name already exists";
 export const ROLE_PERMISSION_NOT_FOUND = "Role permission assignment not found";
 
 // Student related messages

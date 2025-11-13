@@ -79,10 +79,12 @@ export class SubjectRepository extends BasePaginatedRepository<Subject> {
   }
 
   async findByName(name: string): Promise<Subject | null> {
-    this.logger.debug(`Finding subject by name: "${name}" (case-insensitive)`);
+    // Name should already be lowercase, but ensure it is for safety
+    const lowerName = name.toLowerCase().trim();
+    this.logger.debug(`Finding subject by name: "${lowerName}"`);
     const subject = await this.subjectRepository.findOne({
       where: {
-        name: ILike(name), // Case-insensitive search
+        name: lowerName, // Exact match since names are stored in lowercase
         isDeleted: false,
       },
     });

@@ -21,61 +21,99 @@ export class DatabaseErrorHandlerService {
     operation: string,
     serviceName: string,
   ): never {
-    if (error instanceof QueryFailedError) {
-      const errorCode = (error as unknown as { code: string }).code;
+    if (!(error instanceof QueryFailedError)) {
+      throw error;
+    }
 
-      // Handle foreign key constraint violations
-      if (errorCode === "23503") {
+    const errorCode = (error as unknown as { code: string }).code;
+    const exceptionSource = new CustomExceptionSource(serviceName, operation);
+
+    // Handle specific error codes
+    switch (errorCode) {
+      case "23503": // Foreign key constraint violations
         throw new AppException(
           ErrorCodes.RELATED_DATA_CONSTRAINT,
-          new CustomExceptionSource(serviceName, operation),
+          exceptionSource,
         );
-      }
-
-      // Handle unique constraint violations
-      if (errorCode === "23505") {
-        throw new AppException(
-          ErrorCodes.DUPLICATE_ENTRY,
-          new CustomExceptionSource(serviceName, operation),
+      case "23505": // Unique constraint violations
+        this.handleUniqueConstraintViolation(
+          error as QueryFailedError<Error>,
+          exceptionSource,
         );
-      }
-
-      // Handle not null constraint violations
-      if (errorCode === "23502") {
+        break;
+      case "23502": // Not null constraint violations
         throw new AppException(
           ErrorCodes.MISSING_REQUIRED_DATA,
-          new CustomExceptionSource(serviceName, operation),
+          exceptionSource,
         );
-      }
+      case "23514": // Check constraint violations
+        throw new AppException(ErrorCodes.INVALID_DATA_FORMAT, exceptionSource);
+    }
 
-      // Handle check constraint violations
-      if (errorCode === "23514") {
-        throw new AppException(
-          ErrorCodes.INVALID_DATA_FORMAT,
-          new CustomExceptionSource(serviceName, operation),
-        );
-      }
-
-      // Handle connection errors
-      const errorMessage = error.message.toLowerCase();
-      if (
-        errorMessage.includes("connection") ||
-        errorMessage.includes("timeout")
-      ) {
-        throw new AppException(
-          ErrorCodes.DATABASE_CONNECTION_ERROR,
-          new CustomExceptionSource(serviceName, operation),
-        );
-      }
-
-      // Handle generic database errors
+    // Handle connection errors
+    if (this.isConnectionError(error.message)) {
       throw new AppException(
-        ErrorCodes.DATABASE_ERROR,
-        new CustomExceptionSource(serviceName, operation),
+        ErrorCodes.DATABASE_CONNECTION_ERROR,
+        exceptionSource,
       );
     }
 
-    // Re-throw the original error if it's not a database error
-    throw error;
+    // Handle generic database errors
+    throw new AppException(ErrorCodes.DATABASE_ERROR, exceptionSource);
+  }
+
+  /**
+   * Handle unique constraint violations with specific error codes based on constraint type
+   */
+  private handleUniqueConstraintViolation(
+    error: QueryFailedError,
+    exceptionSource: CustomExceptionSource,
+  ): never {
+    const constraintName = this.extractConstraintName(error.message);
+
+    if (this.isEmailConstraint(constraintName)) {
+      throw new AppException(ErrorCodes.DUPLICATE_ENTRY_EMAIL, exceptionSource);
+    }
+
+    if (constraintName.includes("subjects_name_key")) {
+      throw new AppException(
+        ErrorCodes.SUBJECT_ALREADY_EXISTS,
+        exceptionSource,
+      );
+    }
+
+    // Fallback to generic duplicate entry error
+    throw new AppException(ErrorCodes.DUPLICATE_ENTRY, exceptionSource);
+  }
+
+  /**
+   * Extract constraint name from error message
+   */
+  private extractConstraintName(errorMessage: string): string {
+    const regex = /constraint\s+"([^"]+)"/i;
+    const constraintMatch = regex.exec(errorMessage.toLowerCase());
+    return constraintMatch ? constraintMatch[1].toLowerCase() : "";
+  }
+
+  /**
+   * Check if constraint is an email constraint
+   */
+  private isEmailConstraint(constraintName: string): boolean {
+    const emailConstraints = [
+      "users_email_key",
+      "students_email_key",
+      "parents_email_key",
+    ];
+    return emailConstraints.includes(constraintName);
+  }
+
+  /**
+   * Check if error message indicates a connection error
+   */
+  private isConnectionError(errorMessage: string): boolean {
+    const lowerMessage = errorMessage.toLowerCase();
+    return (
+      lowerMessage.includes("connection") || lowerMessage.includes("timeout")
+    );
   }
 }

@@ -59,6 +59,11 @@ export class SubjectService {
     );
 
     try {
+      // Convert subject name to lowercase to prevent duplicates
+      if (data.name) {
+        data.name = data.name.toLowerCase().trim();
+      }
+
       this.logger.debug(
         `Checking if subject with name "${data.name}" already exists`,
       );
@@ -68,7 +73,7 @@ export class SubjectService {
       if (existingSubject) {
         this.logger.warn(`Subject with name "${data.name}" already exists`);
         throw new AppException(
-          ErrorCodes.DUPLICATE_ENTRY,
+          ErrorCodes.SUBJECT_ALREADY_EXISTS,
           new CustomExceptionSource(this.constructor.name, "createSubject"),
         );
       }
@@ -223,6 +228,23 @@ export class SubjectService {
   ): Promise<Subject | null> {
     this.logger.enter("updateSubject");
     try {
+      // Convert subject name to lowercase to prevent duplicates
+      if (data.name) {
+        data.name = data.name.toLowerCase().trim();
+
+        // Check if the new name already exists (excluding current subject)
+        const existingSubject = await this.subjectRepository.findByName(
+          data.name,
+        );
+        if (existingSubject && existingSubject.id !== id) {
+          this.logger.warn(`Subject with name "${data.name}" already exists`);
+          throw new AppException(
+            ErrorCodes.SUBJECT_ALREADY_EXISTS,
+            new CustomExceptionSource(this.constructor.name, "updateSubject"),
+          );
+        }
+      }
+
       data.updatedBy = currentUser.sub;
       const subject = await this.subjectRepository.updateSubject(id, data);
       this.logger.exit("updateSubject");
