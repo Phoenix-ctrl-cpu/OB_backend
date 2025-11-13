@@ -252,13 +252,16 @@ export class UserRepository {
       "status",
       "type",
     ]);
-    const sortKey = allowedSortBy.has(sortBy) ? sortBy : "createdAt";
+    const primarySort = allowedSortBy.has(sortBy) ? sortBy : "createdAt";
+
     if (!allowedSortBy.has(sortBy)) {
       this.logger.warn(
         `Invalid sort key received: ${sortBy}. Defaulting to 'createdAt'.`,
       );
     }
-    queryBuilder.orderBy(`user.${sortKey}`, sortOrder);
+    queryBuilder
+      .orderBy(`user.${primarySort}`, sortOrder)
+      .addOrderBy("user.id", "ASC");
 
     // Apply pagination
     queryBuilder.skip(skip).take(limit);
