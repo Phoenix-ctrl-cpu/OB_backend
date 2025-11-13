@@ -117,20 +117,7 @@ export class UserController extends BaseController {
     return this.handleRequest(
       res,
       "getAllUsers",
-      () =>
-        this.userService.getAllUsersPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          {
-            searchParam: paginationDto.searchParam,
-            type: paginationDto.type,
-            status: paginationDto.status,
-            createdFrom: paginationDto.createdFrom,
-            createdTo: paginationDto.createdTo,
-          },
-        ),
+      () => this.userService.getAllUsersPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

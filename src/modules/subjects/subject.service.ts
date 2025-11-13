@@ -26,7 +26,10 @@ import {
   StudentSubjectListResponseDto,
   UpdateStudentSubjectsDto,
 } from "./dto/student-subject.dto";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  BaseSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import { JwtUser } from "@common/types/jwt-user.type";
 import { AppException } from "@exception/app.exception";
 import { ErrorCodes } from "@exception/error-codes";
@@ -126,33 +129,27 @@ export class SubjectService {
   }
 
   async getAllSubjectsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<SubjectListResponseDto> {
     this.logger.enter("getAllSubjectsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.debug(
       `Fetching paginated subjects with params: ${JSON.stringify({
         page,
         limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
       })}`,
     );
 
     try {
       this.logger.debug("Calling repository findAndCountPaginated method");
       const [subjects, total] =
-        await this.subjectRepository.findAndCountPaginated(
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam,
-        );
+        await this.subjectRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${subjects.length} subjects out of ${total} total`,

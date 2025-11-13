@@ -117,14 +117,7 @@ export class SubjectController extends BaseController {
     return this.handleRequest(
       res,
       "getAllSubjects",
-      () =>
-        this.subjectService.getAllSubjectsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-        ),
+      () => this.subjectService.getAllSubjectsPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

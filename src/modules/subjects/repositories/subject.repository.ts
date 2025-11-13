@@ -4,6 +4,8 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Subject } from "@subjectEntities/subject.entity";
 import { BasePaginatedRepository } from "../../../common/repositories/base-paginated.repository";
+import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class SubjectRepository extends BasePaginatedRepository<Subject> {
@@ -97,12 +99,14 @@ export class SubjectRepository extends BasePaginatedRepository<Subject> {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<[Subject[], number]> {
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+    const searchParam = queryDto.searchParam;
+
     return this.baseFindAndCountPaginated(
       page,
       limit,

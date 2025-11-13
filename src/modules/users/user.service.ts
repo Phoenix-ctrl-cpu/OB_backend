@@ -46,6 +46,7 @@ import { CreateUserDetailsDto } from "../user-details/dto/user-details.dto";
 import { PermissionService } from "../permissions/services/permission.service";
 import { RoleResponseDto } from "../permissions/dto";
 import { PaginationConfig } from "@common/config/pagination.config";
+import { UserSearchPaginationDto } from "@common/dto/pagination.dto";
 import { UserRole } from "@permissionEntities/user-role.entity";
 import { Role } from "@permissionEntities/role.entity";
 
@@ -205,19 +206,7 @@ export class UserService {
     }
   }
 
-  async getAllUsersPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    filters?: {
-      searchParam?: string;
-      type?: UserType;
-      status?: UserStatus;
-      createdFrom?: string;
-      createdTo?: string;
-    },
-  ): Promise<{
+  async getAllUsersPaginated(queryDto: UserSearchPaginationDto): Promise<{
     data: UserResponseDto[];
     page: number;
     limit: number;
@@ -226,37 +215,28 @@ export class UserService {
     hasNext: boolean;
     hasPrev: boolean;
   }> {
-    const { searchParam, type, status, createdFrom, createdTo } = filters || {};
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.enter("getAllUsersPaginated");
     this.logger.debug(
       `Fetching paginated users with params: ${JSON.stringify({
         page,
         limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        type: type || "none",
-        status: status || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
+        type: queryDto.type || "none",
+        status: queryDto.status || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
       })}`,
     );
 
     try {
       this.logger.debug("Calling repository findAndCountPaginated method");
-      const [users, total] = await this.userRepository.findAndCountPaginated(
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        {
-          searchParam,
-          type,
-          status,
-          createdFrom,
-          createdTo,
-        },
-      );
+      const [users, total] =
+        await this.userRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${users.length} users out of ${total} total`,

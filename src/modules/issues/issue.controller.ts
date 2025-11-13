@@ -97,14 +97,7 @@ export class IssueController extends BaseController {
     return this.handleRequest(
       res,
       "getAllIssues",
-      () =>
-        this.issueService.getAllIssuesPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-        ),
+      () => this.issueService.getAllIssuesPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

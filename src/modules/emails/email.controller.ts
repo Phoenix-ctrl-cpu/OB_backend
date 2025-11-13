@@ -91,14 +91,7 @@ export class EmailController extends BaseController {
     return this.handleRequest(
       res,
       "getAllEmails",
-      () =>
-        this.emailService.getAllEmailsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-        ),
+      () => this.emailService.getAllEmailsPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

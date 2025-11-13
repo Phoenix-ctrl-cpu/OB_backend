@@ -4,6 +4,8 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { User } from "@userEntities/user.entity";
 import { UserType, UserStatus } from "@common/enums/user.enums";
+import { UserSearchPaginationDto } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class UserRepository {
@@ -137,19 +139,14 @@ export class UserRepository {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    filters?: {
-      searchParam?: string;
-      type?: UserType;
-      status?: UserStatus;
-      createdFrom?: string;
-      createdTo?: string;
-    },
+    queryDto: UserSearchPaginationDto,
   ): Promise<[User[], number]> {
-    const { searchParam, type, status, createdFrom, createdTo } = filters || {};
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+    const { searchParam, type, status, createdFrom, createdTo } = queryDto;
+
     this.logger.debug(
       `Starting paginated user query with params: ${JSON.stringify({
         page,

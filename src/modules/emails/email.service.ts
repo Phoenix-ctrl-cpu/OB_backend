@@ -13,7 +13,10 @@ import {
 } from "./dto/email.dto";
 import { Email } from "./entities/email.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  BaseSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import { PaginationConfig } from "@common/config/pagination.config";
 import { JwtUser } from "@common/types/jwt-user.type";
 import { ErrorCodes } from "@exception/error-codes";
@@ -61,21 +64,16 @@ export class EmailService {
   }
 
   async getAllEmailsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<PaginatedResponseDto<EmailResponseDto>> {
     this.logger.enter("getAllEmailsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     try {
-      const [emails, total] = await this.emailRepository.findAndCountPaginated(
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam,
-      );
+      const [emails, total] =
+        await this.emailRepository.findAndCountPaginated(queryDto);
 
       const totalPages = Math.ceil(total / limit);
       const hasNext = page < totalPages;
