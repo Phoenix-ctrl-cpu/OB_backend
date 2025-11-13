@@ -70,6 +70,9 @@ import {
 import { RequirePermissions } from "@common/decorators/permissions.decorator";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";
+import { AppException } from "@exception/app.exception";
+import { ErrorCodes } from "@exception/error-codes";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
 
 @ApiTags("User")
 @Controller("user")
@@ -256,15 +259,26 @@ export class UserController extends BaseController {
       res,
       "logout",
       async () => {
-        // Try to extract user ID from JWT token if available
-        let userId = logoutDto.userId;
+        // Extract authenticated user ID from JWT token if available
+        const currentUser = req["user"] as JwtUser | undefined;
+        const authenticatedUserId = currentUser?.sub;
 
-        if (!userId) {
-          const currentUser = req["user"] as JwtUser | undefined;
-          if (currentUser?.sub) {
-            userId = currentUser.sub;
+        // Extract user ID from request body
+        const bodyUserId = logoutDto.userId;
+
+        // Security check: If both JWT and body userId are present, they must match
+        if (authenticatedUserId && bodyUserId) {
+          if (authenticatedUserId !== bodyUserId) {
+            throw new AppException(
+              ErrorCodes.INSUFFICIENT_PERMISSIONS,
+              new CustomExceptionSource(this.constructor.name, "logout"),
+            );
           }
         }
+
+        // Determine which user ID to use for logout
+        // Prefer authenticated user ID from JWT if available, otherwise use body userId
+        const userId = authenticatedUserId || bodyUserId;
 
         if (!userId) {
           // If no user ID is provided and JWT is invalid, return success anyway

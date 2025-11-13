@@ -110,12 +110,7 @@ export class AssignmentSessionController extends BaseController {
       () =>
         this.assignmentSessionService.getMySessionsPaginated(
           currentUser.sub,
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam || undefined,
-          paginationDto.sessionMonth || undefined,
+          paginationDto,
         ),
       RequestMethod.GET,
     );

@@ -21,9 +21,28 @@ import { CustomExceptionSource } from "./common/exception/custom-exception.types
     abortOnError: true,
   });
 
-  const allowedOrigins: string[] = process.env.ALLOWED_ORIGINS
-    ? (JSON.parse(process.env.ALLOWED_ORIGINS) as string[])
-    : [];
+  // Parse ALLOWED_ORIGINS from environment variables with error handling
+  let allowedOrigins: string[] = [];
+  if (process.env.ALLOWED_ORIGINS) {
+    try {
+      allowedOrigins = JSON.parse(process.env.ALLOWED_ORIGINS) as string[];
+      // Ensure it's an array
+      if (!Array.isArray(allowedOrigins)) {
+        console.warn(
+          "⚠️  ALLOWED_ORIGINS is not an array, defaulting to empty array",
+        );
+        allowedOrigins = [];
+      }
+    } catch (error) {
+      console.error(
+        "❌ Failed to parse ALLOWED_ORIGINS from environment variables:",
+        error instanceof Error ? error.message : String(error),
+      );
+      console.warn("⚠️  Defaulting to empty allowed origins array");
+      allowedOrigins = [];
+    }
+  }
+
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
@@ -32,7 +51,8 @@ import { CustomExceptionSource } from "./common/exception/custom-exception.types
       if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS"));
+        // Deny request by returning null and false (don't throw error)
+        callback(null, false);
       }
     },
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",

@@ -196,24 +196,10 @@ export class AssignmentSessionService {
     try {
       const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
       const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
-      const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
-      const sortOrder =
-        queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
 
       this.logger.debug("Calling repository findAndCountPaginated method");
       const [sessions, total] =
-        await this.assignmentSessionRepository.findAndCountPaginated({
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam: queryDto.searchParam,
-          assignmentId: queryDto.assignmentId,
-          createdFrom: queryDto.createdFrom,
-          createdTo: queryDto.createdTo,
-          month: queryDto.month,
-          sessionMonth: queryDto.sessionMonth,
-        });
+        await this.assignmentSessionRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${sessions.length} assignment sessions out of ${total} total`,
@@ -478,23 +464,22 @@ export class AssignmentSessionService {
 
   async getMySessionsPaginated(
     tutorId: string,
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    sessionMonth?: string,
+    queryDto: AssignmentSessionSearchPaginationDto,
   ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
     this.logger.enter("getMySessionsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.debug(
       `Fetching paginated assignment sessions for tutor ${tutorId} with params: ${JSON.stringify(
         {
           page,
           limit,
-          sortBy,
-          sortOrder,
-          searchParam: searchParam || "none",
-          sessionMonth: sessionMonth || "none",
+          sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+          sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+          searchParam: queryDto.searchParam || "none",
+          sessionMonth: queryDto.sessionMonth || "none",
         },
       )}`,
     );
@@ -518,12 +503,7 @@ export class AssignmentSessionService {
       const [sessions, total] =
         await this.assignmentSessionRepository.findByTutorIdPaginated(
           tutorId,
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam || undefined,
-          sessionMonth || undefined,
+          queryDto,
         );
 
       this.logger.debug(

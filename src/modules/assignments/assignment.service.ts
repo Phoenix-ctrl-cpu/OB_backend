@@ -310,7 +310,7 @@ export class AssignmentService {
     }
   }
 
-  async getAssignmentById(id: string): Promise<AssignmentResponseDto | null> {
+  async getAssignmentById(id: string): Promise<AssignmentResponseDto> {
     this.logger.enter("getAssignmentById");
     this.logger.debug(`Fetching assignment with ID: ${id}`);
 
@@ -323,6 +323,10 @@ export class AssignmentService {
         );
       } else {
         this.logger.warn(`Assignment not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "getAssignmentById"),
+        );
       }
 
       this.logger.debug(
