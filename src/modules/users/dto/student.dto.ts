@@ -64,7 +64,7 @@ export class CreateStudentDto {
     message: "Street must be at least 1 character when provided",
   })
   @MaxLength(100, { message: "Street must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+  @Matches(/^[a-zA-Z0-9 ,.'-]+$/, {
     message:
       "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
   })
@@ -76,7 +76,7 @@ export class CreateStudentDto {
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
   @MaxLength(50, { message: "City must not exceed 50 characters" })
-  @Matches(/^[a-zA-Z .'\-]+$/, {
+  @Matches(/^[a-zA-Z .'-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -111,7 +111,7 @@ export class CreateStudentDto {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
-  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+  @Matches(/^[A-Za-z0-9 .,'&-]+(?: [A-Za-z0-9 .,'&-]+)*$/, {
     message:
       "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
   })
@@ -203,7 +203,7 @@ export class UpdateStudentDto {
     message: "Street must be at least 1 character when provided",
   })
   @MaxLength(100, { message: "Street must not exceed 100 characters" })
-  @Matches(/^[a-zA-Z0-9 ,.'\-]+$/, {
+  @Matches(/^[a-zA-Z0-9 ,.'-]+$/, {
     message:
       "Street can only contain letters, numbers, spaces, commas, periods, hyphens, and apostrophes",
   })
@@ -215,7 +215,7 @@ export class UpdateStudentDto {
   @IsString({ message: "City must be a string" })
   @MinLength(1, { message: "City must be at least 1 character when provided" })
   @MaxLength(50, { message: "City must not exceed 50 characters" })
-  @Matches(/^[a-zA-Z .'\-]+$/, {
+  @Matches(/^[a-zA-Z .'-]+$/, {
     message:
       "City can only contain letters, spaces, hyphens, periods, and apostrophes",
   })
@@ -250,7 +250,7 @@ export class UpdateStudentDto {
     message: "School must be at least 1 character when provided",
   })
   @MaxLength(255, { message: "School must not exceed 255 characters" })
-  @Matches(/^[A-Za-z0-9 .,'&\-]+(?: [A-Za-z0-9 .,'&\-]+)*$/, {
+  @Matches(/^[A-Za-z0-9 .,'&-]+(?: [A-Za-z0-9 .,'&-]+)*$/, {
     message:
       "School can only contain letters, numbers, spaces, and common punctuation (.,'-&)",
   })

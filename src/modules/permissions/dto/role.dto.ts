@@ -23,7 +23,7 @@ export class CreateRoleDto {
   @IsString({ message: "Role name must be a string" })
   @MinLength(2, { message: "Role name must be at least 2 characters" })
   @MaxLength(50, { message: "Role name must not exceed 50 characters" })
-  @Matches(/^[a-zA-Z0-9_\-]+$/, {
+  @Matches(/^[a-zA-Z0-9_-]+$/, {
     message:
       "Role name can only contain letters, numbers, underscores, and hyphens",
   })
@@ -45,7 +45,7 @@ export class UpdateRoleDto {
   @IsString({ message: "Role name must be a string" })
   @MinLength(2, { message: "Role name must be at least 2 characters" })
   @MaxLength(50, { message: "Role name must not exceed 50 characters" })
-  @Matches(/^[a-zA-Z0-9_\-\s]+$/, {
+  @Matches(/^[a-zA-Z0-9_-\s]+$/, {
     message:
       "Role name can only contain letters, numbers, underscores, space, and hyphens",
   })

@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -9,18 +15,12 @@ import {
   Req,
   Query,
   UseGuards,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response, Request } from "express";
 import { CurrentUser } from "@common/decorators/current-user.decorator";
 import { JwtUser } from "@common/types/jwt-user.type";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { UserService } from "./user.service";
 import {
   CREATE_USER_WITH_DETAILS_API_OPERATION,
@@ -123,11 +123,13 @@ export class UserController extends BaseController {
           paginationDto.limit,
           paginationDto.sortBy,
           paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.type,
-          paginationDto.status,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
+          {
+            searchParam: paginationDto.searchParam,
+            type: paginationDto.type,
+            status: paginationDto.status,
+            createdFrom: paginationDto.createdFrom,
+            createdTo: paginationDto.createdTo,
+          },
         ),
       RequestMethod.GET,
     );
@@ -258,14 +260,9 @@ export class UserController extends BaseController {
         let userId = logoutDto.userId;
 
         if (!userId) {
-          try {
-            const currentUser = req["user"] as JwtUser;
-            if (currentUser && currentUser.sub) {
-              userId = currentUser.sub;
-            }
-          } catch (error) {
-            // JWT token is invalid/expired, that's okay for logout
-            this.logger.log("Logout called with invalid/expired token");
+          const currentUser = req["user"] as JwtUser | undefined;
+          if (currentUser?.sub) {
+            userId = currentUser.sub;
           }
         }
 

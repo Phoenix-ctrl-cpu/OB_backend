@@ -13,9 +13,8 @@ import {
   MaxLength,
   Matches,
 } from "class-validator";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
-import { Type } from "class-transformer";
 import { Gender } from "@common/enums/user.enums";
 import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
 
@@ -68,12 +67,9 @@ export class CreateUserDetailsDto {
     message: "Mobile phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Mobile phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
@@ -84,12 +80,9 @@ export class CreateUserDetailsDto {
     message: "Home phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Home phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
@@ -100,12 +93,9 @@ export class CreateUserDetailsDto {
     message: "Work phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Work phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 
@@ -290,12 +280,9 @@ export class UpdateUserDetailsDto {
     message: "Mobile phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Mobile phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Mobile phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Mobile phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   mobilePhone?: string;
 
@@ -306,12 +293,9 @@ export class UpdateUserDetailsDto {
     message: "Home phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Home phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Home phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Home phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   homePhone?: string;
 
@@ -322,12 +306,9 @@ export class UpdateUserDetailsDto {
     message: "Work phone must be at least 10 characters when provided",
   })
   @MaxLength(20, { message: "Work phone must not exceed 20 characters" })
-  @Matches(
-    /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/,
-    {
-      message: "Work phone must be a valid phone number format",
-    },
-  )
+  @Matches(/^[+]?[(]?\d{1,4}[)]?[.\s-]?[(]?\d{1,4}[)]?[.\s-]?\d{1,9}$/, {
+    message: "Work phone must be a valid phone number format",
+  })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
 

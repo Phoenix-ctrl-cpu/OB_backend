@@ -14,7 +14,7 @@ interface BcryptModule {
 // Type-safe bcrypt wrapper
 const bcrypt = bcryptLib as BcryptModule;
 import { EmailService } from "../email/email.service";
-import * as crypto from "crypto";
+import * as crypto from "node:crypto";
 import { AppConfig } from "../../app.config";
 import { UserType, UserStatus } from "@common/enums/user.enums";
 import {
@@ -111,12 +111,12 @@ export class UserService {
         await Promise.allSettled(adminNotifications);
       }
 
-      const context =
-        changeType === "admin-reset"
-          ? ` (changed by admin: ${changedByAdminEmail})`
-          : changeType === "forgot-password"
-            ? " (via forgot password flow)"
-            : "";
+      let context = "";
+      if (changeType === "admin-reset") {
+        context = ` (changed by admin: ${changedByAdminEmail})`;
+      } else if (changeType === "forgot-password") {
+        context = " (via forgot password flow)";
+      }
       this.logger.debug(
         `Password change notifications sent for user: ${user.email}${context}`,
       );
@@ -210,11 +210,13 @@ export class UserService {
     limit: number = PaginationConfig.DEFAULT_LIMIT,
     sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
     sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    type?: UserType,
-    status?: UserStatus,
-    createdFrom?: string,
-    createdTo?: string,
+    filters?: {
+      searchParam?: string;
+      type?: UserType;
+      status?: UserStatus;
+      createdFrom?: string;
+      createdTo?: string;
+    },
   ): Promise<{
     data: UserResponseDto[];
     page: number;
@@ -224,6 +226,7 @@ export class UserService {
     hasNext: boolean;
     hasPrev: boolean;
   }> {
+    const { searchParam, type, status, createdFrom, createdTo } = filters || {};
     this.logger.enter("getAllUsersPaginated");
     this.logger.debug(
       `Fetching paginated users with params: ${JSON.stringify({
@@ -246,11 +249,13 @@ export class UserService {
         limit,
         sortBy,
         sortOrder,
-        searchParam,
-        type,
-        status,
-        createdFrom,
-        createdTo,
+        {
+          searchParam,
+          type,
+          status,
+          createdFrom,
+          createdTo,
+        },
       );
 
       this.logger.debug(

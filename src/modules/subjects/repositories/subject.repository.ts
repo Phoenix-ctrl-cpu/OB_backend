@@ -43,9 +43,9 @@ export class SubjectRepository {
     const subject = await this.subjectRepository.findOne({
       where: { id, isDeleted: false },
     });
-    this.logger.debug(
-      `Subject lookup result: ${subject ? `Found - ${subject.name}` : "Not found"}`,
-    );
+    const subjectName = subject?.name;
+    const lookupResult = subjectName ? `Found - ${subjectName}` : "Not found";
+    this.logger.debug(`Subject lookup result: ${lookupResult}`);
     return subject;
   }
 
@@ -76,9 +76,11 @@ export class SubjectRepository {
         isDeleted: false,
       },
     });
-    this.logger.debug(
-      `Subject name lookup result: ${subject ? `Found - ${subject.name}` : "Not found"}`,
-    );
+    const subjectName = subject?.name;
+    const nameLookupResult = subjectName
+      ? `Found - ${subjectName}`
+      : "Not found";
+    this.logger.debug(`Subject name lookup result: ${nameLookupResult}`);
     return subject;
   }
 
@@ -116,13 +118,14 @@ export class SubjectRepository {
     let whereConditions: FindManyOptions<Subject>["where"] = baseConditions;
 
     // Add search condition if provided
-    if (searchParam && searchParam.trim()) {
+    const trimmedSearchParam = searchParam?.trim();
+    if (trimmedSearchParam) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${trimmedSearchParam}"`,
       );
       whereConditions = {
         ...baseConditions,
-        name: ILike(`%${searchParam.trim()}%`),
+        name: ILike(`%${trimmedSearchParam}%`),
       };
       this.logger.debug(`Search conditions applied to name field`);
     } else {

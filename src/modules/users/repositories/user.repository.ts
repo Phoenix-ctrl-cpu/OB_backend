@@ -134,7 +134,6 @@ export class UserRepository {
     }
 
     await this.userRepository.update(id, updateData);
-    return;
   }
 
   async findAndCountPaginated(
@@ -142,12 +141,15 @@ export class UserRepository {
     limit: number,
     sortBy: string,
     sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    type?: UserType,
-    status?: UserStatus,
-    createdFrom?: string,
-    createdTo?: string,
+    filters?: {
+      searchParam?: string;
+      type?: UserType;
+      status?: UserStatus;
+      createdFrom?: string;
+      createdTo?: string;
+    },
   ): Promise<[User[], number]> {
+    const { searchParam, type, status, createdFrom, createdTo } = filters || {};
     this.logger.debug(
       `Starting paginated user query with params: ${JSON.stringify({
         page,
@@ -211,10 +213,11 @@ export class UserRepository {
     }
 
     // Apply search parameter across user fields including full name
-    if (searchParam && searchParam.trim()) {
-      const searchTerm = `%${searchParam.trim()}%`;
+    const trimmedSearchParam = searchParam?.trim();
+    if (trimmedSearchParam) {
+      const searchTerm = `%${trimmedSearchParam}%`;
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${trimmedSearchParam}"`,
       );
       queryBuilder.andWhere(
         "(user.firstName ILIKE :searchParam OR user.lastName ILIKE :searchParam OR user.email ILIKE :searchParam OR CONCAT(user.firstName, ' ', user.lastName) ILIKE :searchParam)",
@@ -230,9 +233,7 @@ export class UserRepository {
     }
 
     // Apply sorting
-    queryBuilder.orderBy(`user.${sortBy}`, sortOrder);
-
-    const allowedSortBy = [
+    const allowedSortBy = new Set([
       "id",
       "firstName",
       "lastName",
@@ -240,9 +241,9 @@ export class UserRepository {
       "createdAt",
       "status",
       "type",
-    ];
-    const sortKey = allowedSortBy.includes(sortBy) ? sortBy : "createdAt";
-    if (!allowedSortBy.includes(sortBy)) {
+    ]);
+    const sortKey = allowedSortBy.has(sortBy) ? sortBy : "createdAt";
+    if (!allowedSortBy.has(sortBy)) {
       this.logger.warn(
         `Invalid sort key received: ${sortBy}. Defaulting to 'createdAt'.`,
       );
@@ -298,8 +299,9 @@ export class UserRepository {
     }
 
     // Apply search parameter across user fields including full name
-    if (searchParam && searchParam.trim()) {
-      const likeSearch = `%${searchParam.trim()}%`;
+    const trimmedSearchParam = searchParam?.trim();
+    if (trimmedSearchParam) {
+      const likeSearch = `%${trimmedSearchParam}%`;
       queryBuilder.andWhere(
         "(user.firstName ILIKE :likeSearch OR user.lastName ILIKE :likeSearch OR user.email ILIKE :likeSearch OR CONCAT(COALESCE(user.firstName, ''), ' ', COALESCE(user.lastName, '')) ILIKE :likeSearch)",
         {
@@ -309,7 +311,7 @@ export class UserRepository {
     }
 
     // Apply sorting (validate before applying)
-    const allowedSortBy = [
+    const allowedSortBy = new Set([
       "id",
       "email",
       "firstName",
@@ -317,9 +319,9 @@ export class UserRepository {
       "status",
       "createdAt",
       "updatedAt",
-    ];
-    const sortKey = allowedSortBy.includes(sortBy) ? sortBy : "createdAt";
-    if (!allowedSortBy.includes(sortBy)) {
+    ]);
+    const sortKey = allowedSortBy.has(sortBy) ? sortBy : "createdAt";
+    if (!allowedSortBy.has(sortBy)) {
       this.logger.warn(`
         Invalid sort key received: ${sortBy}. Defaulting to 'createdAt'.`);
     }
