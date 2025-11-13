@@ -218,7 +218,7 @@ export class EmailService {
 
       // Create email data using constants
       const emailData: CreateEmailDto = {
-        recipients: await this.getSupportEmail(),
+        recipients: this.getSupportEmail(),
         subject: emailSubject,
         body: emailBody,
         source: HAVING_TROUBLE_FORM_SOURCE,
