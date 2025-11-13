@@ -6,11 +6,11 @@ import { AppModule } from "./app.module";
 import { Application } from "./application";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { ValidationPipe, BadRequestException } from "@nestjs/common";
-import { join } from "path";
+import { join } from "node:path";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Request, Response } from "express";
 
-async function bootstrap(): Promise<void> {
+(async () => {
   initializeTransactionalContext();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -26,10 +26,7 @@ async function bootstrap(): Promise<void> {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
       if (!origin) return callback(null, true);
 
-      if (
-        allowedOrigins.indexOf(origin) !== -1 ||
-        allowedOrigins.includes("*")
-      ) {
+      if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -70,12 +67,14 @@ async function bootstrap(): Promise<void> {
           )[0];
           const rawMessage =
             firstConstraint || "Invalid input provided in the request";
-          const message =
-            typeof rawMessage === "string"
-              ? rawMessage
-              : Array.isArray(rawMessage)
-                ? (rawMessage as string[]).join(", ")
-                : String(rawMessage);
+          let message: string;
+          if (typeof rawMessage === "string") {
+            message = rawMessage;
+          } else if (Array.isArray(rawMessage)) {
+            message = (rawMessage as string[]).join(", ");
+          } else {
+            message = JSON.stringify(rawMessage);
+          }
 
           return new BadRequestException({
             statusCode: 400,
@@ -144,5 +143,4 @@ async function bootstrap(): Promise<void> {
     `✅ Readiness Probe:      ${baseUrl}/api/cardinal-education-service/v1/health/readiness`,
   );
   console.log("=".repeat(60) + "\n");
-}
-bootstrap();
+})();

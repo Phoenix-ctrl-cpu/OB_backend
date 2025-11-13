@@ -10,7 +10,10 @@ import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { ErrorCodes } from "@exception/error-codes";
 import { UserRepository } from "@userRepositories/user.repository";
 import { PaginationConfig } from "@common/config/pagination.config";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  AssignmentSessionSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import {
   CreateAssignmentSessionDto,
   UpdateAssignmentSessionDto,
@@ -158,45 +161,43 @@ export class AssignmentSessionService {
   }
 
   async getAllAssignmentSessionsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    assignmentId?: string,
-    createdFrom?: string,
-    createdTo?: string,
-    month?: string,
+    queryDto: AssignmentSessionSearchPaginationDto,
   ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
     this.logger.enter("getAllAssignmentSessionsPaginated");
     this.logger.debug(
       `Fetching paginated assignment sessions with params: ${JSON.stringify({
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        assignmentId: assignmentId || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
-        month: month || "none",
+        page: queryDto.page || PaginationConfig.DEFAULT_PAGE,
+        limit: queryDto.limit || PaginationConfig.DEFAULT_LIMIT,
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
+        assignmentId: queryDto.assignmentId || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
+        month: queryDto.month || "none",
       })}`,
     );
 
     try {
+      const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+      const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+      const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+      const sortOrder =
+        queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+
       this.logger.debug("Calling repository findAndCountPaginated method");
       const [sessions, total] =
-        await this.assignmentSessionRepository.findAndCountPaginated(
+        await this.assignmentSessionRepository.findAndCountPaginated({
           page,
           limit,
           sortBy,
           sortOrder,
-          searchParam,
-          assignmentId,
-          createdFrom,
-          createdTo,
-          month,
-        );
+          searchParam: queryDto.searchParam,
+          assignmentId: queryDto.assignmentId,
+          createdFrom: queryDto.createdFrom,
+          createdTo: queryDto.createdTo,
+          month: queryDto.month,
+        });
 
       this.logger.debug(
         `Repository returned ${sessions.length} assignment sessions out of ${total} total`,
@@ -341,11 +342,7 @@ export class AssignmentSessionService {
       }
 
       // Calculate payment if duration is provided and assignment has tutor rate
-      if (
-        updateData.duration &&
-        existingSession.assignment &&
-        existingSession.assignment.tutorRate
-      ) {
+      if (updateData.duration && existingSession.assignment?.tutorRate) {
         updateData.payment = calculateSessionPayment(
           updateData.duration,
           existingSession.assignment.tutorRate,

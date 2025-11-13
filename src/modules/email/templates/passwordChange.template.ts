@@ -10,12 +10,14 @@ export interface PasswordChangeEmailData {
 export function generatePasswordChangeEmailTemplate(
   data: PasswordChangeEmailData,
 ): string {
-  const changeReason =
-    data.changeType === "admin-reset"
-      ? `by an administrator (${data.changedBy})`
-      : data.changeType === "forgot-password"
-        ? "using the forgot password feature"
-        : "by you";
+  let changeReason: string;
+  if (data.changeType === "admin-reset") {
+    changeReason = `by an administrator (${data.changedBy})`;
+  } else if (data.changeType === "forgot-password") {
+    changeReason = "using the forgot password feature";
+  } else {
+    changeReason = "by you";
+  }
 
   const passwordSection = data.newPassword
     ? `

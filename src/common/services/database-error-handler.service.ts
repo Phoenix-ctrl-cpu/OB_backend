@@ -22,7 +22,7 @@ export class DatabaseErrorHandlerService {
     serviceName: string,
   ): never {
     if (error instanceof QueryFailedError) {
-      const errorCode = (error as unknown as { code: string }).code;
+      const errorCode = (error.driverError as { code?: string }).code;
 
       // Handle foreign key constraint violations
       if (errorCode === "23503") {

@@ -8,6 +8,8 @@ export const generateNotificationEmailTemplate = (
   subject: string,
   message: string,
 ): string => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+  const formattedMessage = message.replaceAll("\n", "<br>");
   return `
       <!DOCTYPE html>
       <html lang="en">
@@ -29,7 +31,7 @@ export const generateNotificationEmailTemplate = (
             <h1>${subject}</h1>
           </div>
           <div class="content">
-            <p>${message.replace(/\n/g, "<br>")}</p>
+            <p>${formattedMessage}</p>
           </div>
           <div class="footer">
             <p>&copy; 2025 Cardinal Education. All rights reserved.</p>

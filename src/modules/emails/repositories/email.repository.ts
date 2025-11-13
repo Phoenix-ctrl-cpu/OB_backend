@@ -76,7 +76,7 @@ export class EmailRepository {
     let whereConditions: FindManyOptions<Email>["where"] = baseConditions;
 
     // Add search condition if provided - search in subject, recipients, and source fields
-    if (searchParam && searchParam.trim()) {
+    if (searchParam?.trim()) {
       whereConditions = [
         {
           ...baseConditions,

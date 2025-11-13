@@ -11,6 +11,17 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Assignment } from "@assignmentEntities/assignment.entity";
 
+interface FindByTutorIdPaginatedParams {
+  tutorId: string;
+  page: number;
+  limit: number;
+  sortBy: string;
+  sortOrder: "ASC" | "DESC";
+  searchParam?: string;
+  createdFrom?: string;
+  createdTo?: string;
+}
+
 @Injectable()
 export class AssignmentRepository {
   protected readonly logger = CustomLogger.create(AssignmentRepository.name);
@@ -89,29 +100,22 @@ export class AssignmentRepository {
   }
 
   async findByTutorIdPaginated(
-    tutorId: string,
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    params: FindByTutorIdPaginatedParams,
   ): Promise<[Assignment[], number]> {
     this.logger.debug(
       `Starting paginated query for tutor with params: ${JSON.stringify({
-        tutorId,
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        tutorId: params.tutorId,
+        page: params.page,
+        limit: params.limit,
+        sortBy: params.sortBy,
+        sortOrder: params.sortOrder,
+        searchParam: params.searchParam || "none",
+        createdFrom: params.createdFrom || "none",
+        createdTo: params.createdTo || "none",
       })}`,
     );
 
-    const skip = (page - 1) * limit;
+    const skip = (params.page - 1) * params.limit;
     const allowedSortFields = new Set<keyof Assignment>([
       "createdAt",
       "updatedAt",
@@ -119,10 +123,11 @@ export class AssignmentRepository {
       "status",
       "tutorId",
     ]);
-    const safeSortBy = allowedSortFields.has(sortBy as keyof Assignment)
-      ? sortBy
+    const safeSortBy = allowedSortFields.has(params.sortBy as keyof Assignment)
+      ? params.sortBy
       : "createdAt";
-    const safeSortOrder: "ASC" | "DESC" = sortOrder === "DESC" ? "DESC" : "ASC";
+    const safeSortOrder: "ASC" | "DESC" =
+      params.sortOrder === "DESC" ? "DESC" : "ASC";
     const order: Record<string, "ASC" | "DESC"> = {
       [safeSortBy]: safeSortOrder,
     };
@@ -132,7 +137,7 @@ export class AssignmentRepository {
     );
 
     const baseConditions: Record<string, unknown> = {
-      tutorId,
+      tutorId: params.tutorId,
       isDeleted: false,
     };
     this.logger.debug(
@@ -140,22 +145,22 @@ export class AssignmentRepository {
     );
 
     // Add date range filters if provided
-    if (createdFrom && createdTo) {
+    if (params.createdFrom && params.createdTo) {
       baseConditions.createdAt = Between(
-        new Date(createdFrom),
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(params.createdFrom),
+        new Date(params.createdTo + "T23:59:59.999Z"),
       );
       this.logger.debug(
-        `Added date range filter: ${createdFrom} to ${createdTo}`,
+        `Added date range filter: ${params.createdFrom} to ${params.createdTo}`,
       );
-    } else if (createdFrom) {
-      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
-      this.logger.debug(`Added date from filter: ${createdFrom}`);
-    } else if (createdTo) {
+    } else if (params.createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(new Date(params.createdFrom));
+      this.logger.debug(`Added date from filter: ${params.createdFrom}`);
+    } else if (params.createdTo) {
       baseConditions.createdAt = LessThanOrEqual(
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(params.createdTo + "T23:59:59.999Z"),
       );
-      this.logger.debug(`Added date to filter: ${createdTo}`);
+      this.logger.debug(`Added date to filter: ${params.createdTo}`);
     }
 
     this.logger.debug(
@@ -164,18 +169,18 @@ export class AssignmentRepository {
     let whereConditions: FindManyOptions<Assignment>["where"] = baseConditions;
 
     // Add search condition if provided - search in title and description fields
-    if (searchParam && searchParam.trim()) {
+    if (params.searchParam?.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${params.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          title: ILike(`%${searchParam.trim()}%`),
+          title: ILike(`%${params.searchParam.trim()}%`),
         },
         {
           ...baseConditions,
-          description: ILike(`%${searchParam.trim()}%`),
+          description: ILike(`%${params.searchParam.trim()}%`),
         },
       ];
       this.logger.debug(
@@ -189,7 +194,7 @@ export class AssignmentRepository {
 
     const findOptions: FindManyOptions<Assignment> = {
       skip,
-      take: limit,
+      take: params.limit,
       order,
       where: whereConditions,
       relations: [
@@ -212,7 +217,7 @@ export class AssignmentRepository {
 
     const result = await this.assignmentRepository.findAndCount(findOptions);
     this.logger.debug(
-      `Query completed for tutor ${tutorId}. Found ${result[0].length} assignments out of ${result[1]} total`,
+      `Query completed for tutor ${params.tutorId}. Found ${result[0].length} assignments out of ${result[1]} total`,
     );
 
     return result;
@@ -297,7 +302,7 @@ export class AssignmentRepository {
     let whereConditions: FindManyOptions<Assignment>["where"] = baseConditions;
 
     // Add search condition if provided - search in title and description fields
-    if (searchParam && searchParam.trim()) {
+    if (searchParam?.trim()) {
       this.logger.debug(
         `Adding search conditions for: "${searchParam.trim()}"`,
       );

@@ -28,9 +28,8 @@ export class CategoryRepository {
     const category = await this.categoryRepository.findOne({
       where: { id, isDeleted: false },
     });
-    this.logger.debug(
-      `Category lookup result: ${category ? `Found - ${category.name}` : "Not found"}`,
-    );
+    const resultMessage = category ? `Found - ${category.name}` : "Not found";
+    this.logger.debug(`Category lookup result: ${resultMessage}`);
     return category;
   }
 
@@ -39,9 +38,8 @@ export class CategoryRepository {
     const category = await this.categoryRepository.findOne({
       where: { name, isDeleted: false },
     });
-    this.logger.debug(
-      `Category lookup result: ${category ? `Found - ${category.name}` : "Not found"}`,
-    );
+    const resultMessage = category ? `Found - ${category.name}` : "Not found";
+    this.logger.debug(`Category lookup result: ${resultMessage}`);
     return category;
   }
 

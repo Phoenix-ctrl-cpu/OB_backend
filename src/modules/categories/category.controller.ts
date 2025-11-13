@@ -1,5 +1,4 @@
-import { Controller, Get, Res } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
+import { Controller, Get, Res, RequestMethod } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,

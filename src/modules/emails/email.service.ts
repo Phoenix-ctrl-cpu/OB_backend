@@ -234,7 +234,8 @@ export class EmailService {
           to: emailData.recipients,
           subject: emailData.subject,
           text: emailData.body,
-          html: emailData.body.replace(/\n/g, "<br>"), // Convert line breaks to HTML
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+          html: emailData.body.replaceAll("\n", "<br>"), // Convert line breaks to HTML
         });
 
         if (emailSent) {

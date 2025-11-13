@@ -52,7 +52,7 @@ export class CreateAssignmentSessionDto {
   })
   @IsNotEmpty({ message: "Start time is required" })
   @IsString({ message: "Start time must be a string" })
-  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+  @Matches(/^([0-1]?\d|2[0-3]):[0-5]\d$/, {
     message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
   })
   startTime: string;
@@ -99,7 +99,7 @@ export class UpdateAssignmentSessionDto {
   })
   @IsOptional()
   @IsString({ message: "Start time must be a string" })
-  @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
+  @Matches(/^([0-1]?\d|2[0-3]):[0-5]\d$/, {
     message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
   })
   startTime?: string;
@@ -175,7 +175,7 @@ export class AssignmentSessionResponseDto {
   duration?: number;
 
   @ApiProperty({
-    example: 50.0,
+    example: 50,
     description: "Calculated payment based on duration and tutor rate",
     required: false,
   })

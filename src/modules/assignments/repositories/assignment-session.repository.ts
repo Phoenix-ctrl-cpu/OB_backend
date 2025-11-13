@@ -11,6 +11,18 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { AssignmentSession } from "@assignmentEntities/assignment-session.entity";
 
+interface FindAndCountPaginatedParams {
+  page: number;
+  limit: number;
+  sortBy: string;
+  sortOrder: "ASC" | "DESC";
+  searchParam?: string;
+  assignmentId?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  month?: string;
+}
+
 @Injectable()
 export class AssignmentSessionRepository {
   protected readonly logger = CustomLogger.create(
@@ -161,34 +173,26 @@ export class AssignmentSessionRepository {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    assignmentId?: string,
-    createdFrom?: string,
-    createdTo?: string,
-    month?: string,
+    params: FindAndCountPaginatedParams,
   ): Promise<[AssignmentSession[], number]> {
     this.logger.enter("findAndCountPaginated");
     this.logger.debug(
       `Starting paginated query with params: ${JSON.stringify({
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        assignmentId: assignmentId || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
-        month: month || "none",
+        page: params.page,
+        limit: params.limit,
+        sortBy: params.sortBy,
+        sortOrder: params.sortOrder,
+        searchParam: params.searchParam || "none",
+        assignmentId: params.assignmentId || "none",
+        createdFrom: params.createdFrom || "none",
+        createdTo: params.createdTo || "none",
+        month: params.month || "none",
       })}`,
     );
 
-    const skip = (page - 1) * limit;
+    const skip = (params.page - 1) * params.limit;
     const order = {};
-    order[sortBy] = sortOrder;
+    order[params.sortBy] = params.sortOrder;
 
     this.logger.debug(
       `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
@@ -202,36 +206,34 @@ export class AssignmentSessionRepository {
       `Initial base conditions: ${JSON.stringify(baseConditions)}`,
     );
 
-    // TODO: Need to add status filter
-
     // Add assignment filter if provided
-    if (assignmentId) {
-      baseConditions.assignmentId = assignmentId;
-      this.logger.debug(`Added assignment filter: ${assignmentId}`);
+    if (params.assignmentId) {
+      baseConditions.assignmentId = params.assignmentId;
+      this.logger.debug(`Added assignment filter: ${params.assignmentId}`);
     }
 
     // Add date range filters if provided
-    if (createdFrom && createdTo) {
+    if (params.createdFrom && params.createdTo) {
       baseConditions.createdAt = Between(
-        new Date(createdFrom),
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(params.createdFrom),
+        new Date(params.createdTo + "T23:59:59.999Z"),
       );
       this.logger.debug(
-        `Added date range filter: ${createdFrom} to ${createdTo}`,
+        `Added date range filter: ${params.createdFrom} to ${params.createdTo}`,
       );
-    } else if (createdFrom) {
-      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
-      this.logger.debug(`Added date from filter: ${createdFrom}`);
-    } else if (createdTo) {
+    } else if (params.createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(new Date(params.createdFrom));
+      this.logger.debug(`Added date from filter: ${params.createdFrom}`);
+    } else if (params.createdTo) {
       baseConditions.createdAt = LessThanOrEqual(
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(params.createdTo + "T23:59:59.999Z"),
       );
-      this.logger.debug(`Added date to filter: ${createdTo}`);
+      this.logger.debug(`Added date to filter: ${params.createdTo}`);
     }
 
     // Add month filter if provided
-    if (month) {
-      const [year, monthNum] = month.split("-");
+    if (params.month) {
+      const [year, monthNum] = params.month.split("-");
       const startDate = new Date(parseInt(year), parseInt(monthNum) - 1, 1);
       const endDate = new Date(
         parseInt(year),
@@ -245,7 +247,7 @@ export class AssignmentSessionRepository {
 
       baseConditions.createdAt = Between(startDate, endDate);
       this.logger.debug(
-        `Added month filter: ${month} (${startDate.toISOString()} to ${endDate.toISOString()})`,
+        `Added month filter: ${params.month} (${startDate.toISOString()} to ${endDate.toISOString()})`,
       );
     }
 
@@ -256,14 +258,14 @@ export class AssignmentSessionRepository {
       baseConditions;
 
     // Add search condition if provided - search in notes fields
-    if (searchParam && searchParam.trim()) {
+    if (params.searchParam && params.searchParam.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${params.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          notes: ILike(`%${searchParam.trim()}%`),
+          notes: ILike(`%${params.searchParam.trim()}%`),
         },
       ];
     }
@@ -271,7 +273,7 @@ export class AssignmentSessionRepository {
     const findOptions: FindManyOptions<AssignmentSession> = {
       where: whereConditions,
       skip,
-      take: limit,
+      take: params.limit,
       order,
       relations: ["assignment", "tutor", "createdByUser", "updatedByUser"],
     };

@@ -113,11 +113,11 @@ export class EmailService {
       };
 
       // Remove undefined fields
-      Object.keys(msg).forEach((key) => {
+      for (const key of Object.keys(msg)) {
         if (msg[key] === undefined) {
           delete msg[key];
         }
-      });
+      }
 
       this.logger.debug(`Sending email to: ${emailOptions.to}`);
       // TOOD: Uncomment this when sendgrid is configured

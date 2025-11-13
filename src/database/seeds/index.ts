@@ -91,15 +91,16 @@ async function runAllSeeds() {
 
 // Run the script if called directly
 if (require.main === module) {
-  runAllSeeds()
-    .then(() => {
+  (async () => {
+    try {
+      await runAllSeeds();
       console.log("✅ All seeds executed successfully");
       process.exit(0);
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error("❌ Seeding process failed:", error);
       process.exit(1);
-    });
+    }
+  })();
 }
 
 export { runAllSeeds };

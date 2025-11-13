@@ -2,14 +2,15 @@
  * Custom logger implementation to replace NRF library Logger
  * Now integrates with log-config.yaml
  */
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as yaml from "yaml";
 import { LoggerConfig } from "@common/types/logger.type";
+import { CustomException } from "@exception/custom-exception.types";
 
 export class CustomLogger {
-  private context: string;
-  private config: LoggerConfig;
+  private readonly context: string;
+  private readonly config: LoggerConfig;
 
   constructor(context: string) {
     this.context = context;
@@ -26,8 +27,10 @@ export class CustomLogger {
       const configFile = fs.readFileSync(configPath, "utf8");
       return yaml.parse(configFile) as LoggerConfig;
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       console.warn(
-        "Failed to load log-config.yaml, using default configuration",
+        `Failed to load log-config.yaml, using default configuration: ${errorMessage}`,
       );
       return this.getDefaultConfig();
     }
@@ -256,7 +259,7 @@ export class CustomLogger {
     this.logMessage("warn", message);
   }
 
-  error(messageOrError: string | unknown, error?: unknown): void {
+  error(messageOrError: string | CustomException, error?: unknown): void {
     if (typeof messageOrError === "string" && error !== undefined) {
       this.logMessage("error", `${messageOrError}`, false);
       console.error("Error details:", error);
