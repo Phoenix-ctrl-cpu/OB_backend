@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Repository, ILike } from "typeorm";
+import { Repository } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Subject } from "@subjectEntities/subject.entity";

@@ -70,7 +70,6 @@ Message:
 This email was automatically generated from the Cardinal Education "Having Trouble" form.
 Submitted on: {timestamp}`;
 export const HAVING_TROUBLE_FORM_SOURCE = "having-trouble-form";
-export const HAVING_TROUBLE_FORM_RECIPIENT = "connect@cardinaleducation.com";
 
 // User Details related messages
 export const USER_DETAILS_NOT_FOUND = "User details not found";

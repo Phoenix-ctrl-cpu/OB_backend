@@ -23,7 +23,6 @@ import {
   HAVING_TROUBLE_FORM_SUBJECT_PREFIX,
   HAVING_TROUBLE_FORM_EMAIL_TEMPLATE,
   HAVING_TROUBLE_FORM_SOURCE,
-  HAVING_TROUBLE_FORM_RECIPIENT,
 } from "@message/error.messages";
 
 @Injectable()
@@ -207,7 +206,7 @@ export class EmailService {
 
       // Create email data using constants
       const emailData: CreateEmailDto = {
-        recipients: HAVING_TROUBLE_FORM_RECIPIENT,
+        recipients: process.env.SUPPORT_MAIL,
         subject: emailSubject,
         body: emailBody,
         source: HAVING_TROUBLE_FORM_SOURCE,
