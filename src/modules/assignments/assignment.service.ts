@@ -229,39 +229,29 @@ export class AssignmentService {
   }
 
   async getAllAssignmentsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    queryDto: AssignmentSearchPaginationDto,
   ): Promise<PaginatedResponseDto<AssignmentResponseDto>> {
     this.logger.enter("getAllAssignmentsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.debug(
       `Fetching paginated assignments with params: ${JSON.stringify({
         page,
         limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
       })}`,
     );
 
     try {
       this.logger.debug("Calling repository findAndCountPaginated method");
       const [assignments, total] =
-        await this.assignmentRepository.findAndCountPaginated(
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam,
-          createdFrom,
-          createdTo,
-        );
+        await this.assignmentRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${assignments.length} assignments out of ${total} total`,
@@ -317,18 +307,13 @@ export class AssignmentService {
     try {
       this.logger.debug("Calling repository to find assignment by ID");
       const assignment = await this.assignmentRepository.findById(id);
-      if (assignment) {
-        this.logger.debug(
-          `Assignment found: ${assignment.title} (ID: ${assignment.id})`,
-        );
-      } else {
+      if (!assignment) {
         this.logger.warn(`Assignment not found with ID: ${id}`);
         throw new AppException(
           ErrorCodes.ASSIGNMENT_NOT_FOUND,
           new CustomExceptionSource(this.constructor.name, "getAssignmentById"),
         );
       }
-
       this.logger.debug(
         `Assignment found: ${assignment.title} (ID: ${assignment.id}) with ${assignment.students?.length || 0} students`,
       );
@@ -813,9 +798,6 @@ export class AssignmentService {
     try {
       const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
       const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
-      const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
-      const sortOrder =
-        queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
 
       this.logger.debug("Calling repository findByTutorIdPaginated method");
       const tutor = await this.userRepository.findById(tutorId);
@@ -830,16 +812,10 @@ export class AssignmentService {
         );
       }
       const [assignments, total] =
-        await this.assignmentRepository.findByTutorIdPaginated({
+        await this.assignmentRepository.findByTutorIdPaginated(
           tutorId,
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam: queryDto.searchParam,
-          createdFrom: queryDto.createdFrom,
-          createdTo: queryDto.createdTo,
-        });
+          queryDto,
+        );
 
       this.logger.debug(
         `Repository returned ${assignments.length} assignments out of ${total} total for tutor ${tutorId}`,

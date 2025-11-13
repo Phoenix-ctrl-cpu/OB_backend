@@ -46,7 +46,10 @@ import { CustomExceptionSource } from "./common/exception/custom-exception.types
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
-      if (!origin) return callback(null, true);
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
 
       if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
         callback(null, true);

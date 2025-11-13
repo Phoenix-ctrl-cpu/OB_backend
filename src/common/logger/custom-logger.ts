@@ -266,6 +266,9 @@ export class CustomLogger {
     if (typeof messageOrError === "string" && error !== undefined) {
       this.logMessage("error", `${messageOrError}`, false);
       console.error("Error details:", error);
+    } else if (messageOrError instanceof Error) {
+      this.logMessage("error", messageOrError.message, false);
+      console.error("Error details:", messageOrError);
     } else {
       this.logMessage("error", "Error occurred", false);
       console.error("Error details:", messageOrError);

@@ -152,16 +152,7 @@ export class AssignmentController extends BaseController {
     return this.handleRequest(
       res,
       "getAllAssignments",
-      () =>
-        this.assignmentService.getAllAssignmentsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
-        ),
+      () => this.assignmentService.getAllAssignmentsPaginated(paginationDto),
       RequestMethod.GET,
     );
   }
