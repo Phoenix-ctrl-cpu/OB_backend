@@ -59,9 +59,10 @@ export class EmailService {
     }
   }
 
-  async getSupportEmail(): Promise<string> {
+  private getSupportEmail(): string {
     const supportEmail = process.env.SUPPORT_MAIL;
     if (!supportEmail) {
+      this.logger.error("SUPPORT_MAIL environment variable is not set.");
       throw new AppException(
         ErrorCodes.SUPPORT_EMAIL_NOT_FOUND,
         new CustomExceptionSource(this.constructor.name, "getSupportEmail"),
