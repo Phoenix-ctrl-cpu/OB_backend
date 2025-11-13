@@ -58,23 +58,38 @@ import { Request, Response } from "express";
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
+      skipMissingProperties: false, // Ensure missing properties are validated
       exceptionFactory: (errors) => {
         // Return only the first error message
         if (errors.length > 0) {
           const firstError = errors[0];
-          const firstConstraint = Object.values(
-            firstError.constraints || {},
-          )[0];
-          const rawMessage =
-            firstConstraint || "Invalid input provided in the request";
-          let message: string;
-          if (typeof rawMessage === "string") {
-            message = rawMessage;
-          } else if (Array.isArray(rawMessage)) {
-            message = (rawMessage as string[]).join(", ");
-          } else {
-            message = JSON.stringify(rawMessage);
+          const propertyName = firstError.property;
+
+          // Get the first constraint message
+          const constraints = firstError.constraints || {};
+          const constraintKeys = Object.keys(constraints);
+          const firstConstraint =
+            constraintKeys.length > 0 ? constraints[constraintKeys[0]] : null;
+
+          // If property is missing, provide a clear message
+          if (firstError.value === undefined || firstError.value === null) {
+            const message = firstConstraint || `${propertyName} is required`;
+            return new BadRequestException({
+              statusCode: 400,
+              message,
+              error: "Bad Request",
+            });
           }
+
+          // Use the constraint message if available
+          const rawMessage =
+            firstConstraint || `Invalid value for ${propertyName}`;
+          const message =
+            typeof rawMessage === "string"
+              ? rawMessage
+              : Array.isArray(rawMessage)
+                ? (rawMessage as string[]).join(", ")
+                : String(rawMessage);
 
           return new BadRequestException({
             statusCode: 400,

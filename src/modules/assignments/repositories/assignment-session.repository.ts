@@ -10,6 +10,9 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { AssignmentSession } from "@assignmentEntities/assignment-session.entity";
+import { AppException } from "@exception/app.exception";
+import { ErrorCodes } from "@exception/error-codes";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
 
 interface FindAndCountPaginatedParams {
   page: number;
@@ -21,6 +24,7 @@ interface FindAndCountPaginatedParams {
   createdFrom?: string;
   createdTo?: string;
   month?: string;
+  sessionMonth?: string;
 }
 
 @Injectable()
@@ -234,10 +238,14 @@ export class AssignmentSessionRepository {
     // Add month filter if provided
     if (params.month) {
       const [year, monthNum] = params.month.split("-");
-      const startDate = new Date(parseInt(year), parseInt(monthNum) - 1, 1);
+      const startDate = new Date(
+        Number.parseInt(year),
+        Number.parseInt(monthNum) - 1,
+        1,
+      );
       const endDate = new Date(
-        parseInt(year),
-        parseInt(monthNum),
+        Number.parseInt(year),
+        Number.parseInt(monthNum),
         0,
         23,
         59,
@@ -251,6 +259,52 @@ export class AssignmentSessionRepository {
       );
     }
 
+    // Add session month filter if provided (MM-YYYY format, filters by session date field)
+    if (params.sessionMonth) {
+      const match = /^(\d{2})-(\d{4})$/.test(params.sessionMonth);
+      if (!match) {
+        this.logger.error(
+          `Invalid sessionMonth format: ${params.sessionMonth}`,
+        );
+        throw new AppException(
+          ErrorCodes.INVALID_DATA_FORMAT,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "findAndCountPaginated",
+          ),
+        );
+      }
+      const [monthNum, year] = params.sessionMonth.split("-");
+      const monthInt = Number.parseInt(monthNum, 10);
+      const yearInt = Number.parseInt(year, 10);
+      if (
+        Number.isNaN(monthInt) ||
+        Number.isNaN(yearInt) ||
+        monthInt < 1 ||
+        monthInt > 12 ||
+        yearInt < 1000 ||
+        yearInt > 9999
+      ) {
+        this.logger.error(`
+          Invalid sessionMonth value. Month must be 01-12 and year must be 4 digits: ${params.sessionMonth}`);
+        throw new AppException(
+          ErrorCodes.INVALID_DATA_FORMAT,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "findAndCountPaginated",
+          ),
+        );
+      }
+      const startDate = `${year}-${monthNum}-01`;
+      const lastDay = new Date(yearInt, monthInt, 0).getDate();
+      const endDate = `${year}-${monthNum}-${lastDay.toString().padStart(2, "0")}`;
+
+      baseConditions.date = Between(startDate, endDate);
+      this.logger.debug(
+        `Added session month filter: ${params.sessionMonth} (${startDate} to ${endDate})`,
+      );
+    }
+
     this.logger.debug(
       `Final base conditions: ${JSON.stringify(baseConditions)}`,
     );
@@ -258,7 +312,7 @@ export class AssignmentSessionRepository {
       baseConditions;
 
     // Add search condition if provided - search in notes fields
-    if (params.searchParam && params.searchParam.trim()) {
+    if (params.searchParam?.trim()) {
       this.logger.debug(
         `Adding search conditions for: "${params.searchParam.trim()}"`,
       );
@@ -294,6 +348,128 @@ export class AssignmentSessionRepository {
       `Query completed. Found ${result[0].length} assignment sessions out of ${result[1]} total`,
     );
 
+    return result;
+  }
+
+  async findByTutorIdPaginated(
+    tutorId: string,
+    page: number,
+    limit: number,
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    searchParam?: string,
+    sessionMonth?: string,
+  ): Promise<[AssignmentSession[], number]> {
+    this.logger.enter("findByTutorIdPaginated");
+    this.logger.debug(
+      `Starting paginated query for tutor ${tutorId} with params: ${JSON.stringify(
+        {
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          searchParam: searchParam || "none",
+          sessionMonth: sessionMonth || "none",
+        },
+      )}`,
+    );
+
+    const skip = (page - 1) * limit;
+    const allowedSortColumns = new Set<keyof AssignmentSession>([
+      "createdAt",
+      "updatedAt",
+      "date",
+      "startTime",
+      "endTime",
+      "duration",
+      "status",
+      "payment",
+      "assignmentId",
+      "tutorId",
+      "id",
+    ]);
+    const order: Record<string, "ASC" | "DESC"> = {};
+    const safeSortBy = allowedSortColumns.has(sortBy as keyof AssignmentSession)
+      ? sortBy
+      : "createdAt";
+    order[safeSortBy] = sortOrder;
+
+    this.logger.debug(
+      `Calculated skip: ${skip}, order: ${JSON.stringify(order)}`,
+    );
+
+    // Build where clause with tutor filter and date filters
+    const baseConditions: Record<string, unknown> = {
+      isDeleted: false,
+      tutorId: tutorId,
+    };
+    this.logger.debug(
+      `Initial base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+
+    // Add session month filter if provided (MM-YYYY format, filters by session date field)
+    if (sessionMonth) {
+      const [monthNum, year] = sessionMonth.split("-");
+      // Convert MM-YYYY to YYYY-MM-DD format for date range
+      const startDate = `${year}-${monthNum}-01`;
+      // Get the last day of the month
+      const lastDay = new Date(
+        Number.parseInt(year),
+        Number.parseInt(monthNum),
+        0,
+      ).getDate();
+      const endDate = `${year}-${monthNum}-${lastDay.toString().padStart(2, "0")}`;
+
+      baseConditions.date = Between(startDate, endDate);
+      this.logger.debug(
+        `Added session month filter: ${sessionMonth} (${startDate} to ${endDate})`,
+      );
+    }
+
+    this.logger.debug(
+      `Final base conditions: ${JSON.stringify(baseConditions)}`,
+    );
+    let whereConditions: FindManyOptions<AssignmentSession>["where"] =
+      baseConditions;
+
+    // Add search condition if provided - search in notes fields
+    if (searchParam?.trim()) {
+      this.logger.debug(
+        `Adding search conditions for: "${searchParam.trim()}"`,
+      );
+      whereConditions = [
+        {
+          ...baseConditions,
+          notes: ILike(`%${searchParam.trim()}%`),
+        },
+      ];
+    }
+
+    const findOptions: FindManyOptions<AssignmentSession> = {
+      where: whereConditions,
+      skip,
+      take: limit,
+      order,
+      relations: ["assignment", "tutor", "createdByUser", "updatedByUser"],
+    };
+
+    this.logger.debug(
+      `Final find options: ${JSON.stringify({
+        where: findOptions.where,
+        skip: findOptions.skip,
+        take: findOptions.take,
+        order: findOptions.order,
+        relations: findOptions.relations,
+      })}`,
+    );
+
+    const result =
+      await this.assignmentSessionRepository.findAndCount(findOptions);
+    this.logger.debug(
+      `Query completed. Found ${result[0].length} assignment sessions out of ${result[1]} total for tutor ${tutorId}`,
+    );
+
+    this.logger.exit("findByTutorIdPaginated");
     return result;
   }
 }

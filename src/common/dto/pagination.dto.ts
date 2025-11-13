@@ -206,4 +206,17 @@ export class AssignmentSessionSearchPaginationDto extends BaseSearchPaginationDt
     message: "Month must be in YYYY-MM format",
   })
   month?: string;
+
+  @ApiProperty({
+    example: "09-2025",
+    required: false,
+    description:
+      "Filter assignment sessions by session month (MM-YYYY format). Filters sessions by their session date field.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{2}-\d{4}$/, {
+    message: "Session month must be in MM-YYYY format (e.g., 09-2025)",
+  })
+  sessionMonth?: string;
 }

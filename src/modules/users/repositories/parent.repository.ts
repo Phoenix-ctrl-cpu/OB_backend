@@ -91,10 +91,25 @@ export class ParentRepository {
 
     // Apply search parameter
     if (searchParam) {
-      queryBuilder.andWhere(
-        "(parent.firstName ILIKE :searchParam OR parent.lastName ILIKE :searchParam OR parent.email ILIKE :searchParam)",
-        { searchParam: `%${searchParam}%` },
-      );
+      const nameParts = searchParam
+        .split(" ")
+        .filter((part) => part.length > 0);
+      if (nameParts.length > 1) {
+        queryBuilder.andWhere(
+          "(parent.firstName ILIKE :part1 AND parent.lastName ILIKE :part2 OR parent.firstName ILIKE :part2 AND parent.lastName ILIKE :part1 OR parent.firstName ILIKE :searchParam OR parent.lastName ILIKE :searchParam OR parent.email ILIKE :searchParam)",
+          {
+            searchParam: `%${searchParam}%`,
+            part1: `%${nameParts[0]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
+          },
+        );
+      } else {
+        queryBuilder.andWhere(
+          "(parent.firstName ILIKE :searchParam OR parent.lastName ILIKE :searchParam OR parent.email ILIKE :searchParam)",
+          { searchParam: `%${searchParam}%` },
+        );
+      }
     }
 
     // Apply sorting

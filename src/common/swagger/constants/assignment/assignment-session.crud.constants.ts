@@ -116,3 +116,23 @@ export const GET_ASSIGNMENT_SESSIONS_BY_ASSIGNMENT_ID_SUCCESS_RESPONSE = {
     items: { $ref: "#/components/schemas/CreateAssignmentSessionDto" },
   },
 };
+
+export const GET_MY_SESSIONS_API_OPERATION = {
+  summary: "Get my (tutor) sessions",
+  description:
+    "Returns paginated assignment sessions for the authenticated tutor with optional date filtering.",
+};
+
+export const GET_MY_SESSIONS_SUCCESS_RESPONSE = {
+  description: "Paginated list of assignment sessions for the tutor",
+};
+
+export const GET_ALL_SESSIONS_API_OPERATION = {
+  summary: "Get all assignment sessions",
+  description:
+    "Returns paginated assignment sessions with optional date filtering.",
+};
+
+export const GET_ALL_SESSIONS_SUCCESS_RESPONSE = {
+  description: "Paginated list of all assignment sessions",
+};

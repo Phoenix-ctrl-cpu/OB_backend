@@ -189,7 +189,8 @@ export const GET_ALL_ASSIGNMENTS_SUCCESS_RESPONSE = {
 
 export const GET_ASSIGNMENT_BY_ID_API_OPERATION = {
   summary: "Get assignment by ID",
-  description: "Returns an assignment by its ID.",
+  description:
+    "Returns an assignment by its ID, including all students and their parent information.",
 };
 
 export const GET_ASSIGNMENT_BY_ID_SUCCESS_RESPONSE = {

@@ -85,6 +85,12 @@ const PERMISSIONS = [
   { name: "assignment:delete", description: "Delete assignments" },
   { name: "assignment:submit", description: "Submit assignments" },
   { name: "assignment:grade", description: "Grade assignments" },
+
+  // Session permissions
+  { name: "session:create", description: "Create new sessions" },
+  { name: "session:read", description: "View session details" },
+  { name: "session:update", description: "Update session information" },
+  { name: "session:delete", description: "Delete sessions" },
 ];
 
 // Define the roles to be inserted
@@ -156,6 +162,9 @@ const ROLE_PERMISSIONS = {
     "assignment:delete",
     "assignment:submit",
     "assignment:grade",
+    "session:read",
+    "session:update",
+    "session:delete",
   ],
   Reader: [
     // Master has most permissions except permission management
@@ -187,6 +196,7 @@ const ROLE_PERMISSIONS = {
     "student:list",
     "student:update",
     "student:delete",
+    "session:read",
   ],
   Connect: [
     // User permissions
@@ -222,6 +232,10 @@ const ROLE_PERMISSIONS = {
     "assignment:delete",
     "assignment:submit",
     "assignment:grade",
+
+    "session:read",
+    "session:update",
+    "session:delete",
   ],
   Tutor: [
     // Tutor has limited permissions - mostly read access
@@ -233,8 +247,14 @@ const ROLE_PERMISSIONS = {
     "category:list",
     "user-detail:read",
 
-    // Assginment
+    // Assignment
     "assignment:read",
+
+    // Session CRUD permissions
+    "session:create",
+    "session:read",
+    "session:update",
+    "session:delete",
   ],
 };
 

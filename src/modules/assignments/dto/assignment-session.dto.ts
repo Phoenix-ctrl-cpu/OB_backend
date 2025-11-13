@@ -4,12 +4,19 @@ import {
   IsOptional,
   IsUUID,
   IsNotEmpty,
+  IsDefined,
   IsDateString,
   IsNumber,
   Min,
+  Max,
   MinLength,
   MaxLength,
   Matches,
+  ValidationArguments,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  registerDecorator,
+  ValidationOptions,
 } from "class-validator";
 import { Transform } from "class-transformer";
 import {
@@ -18,52 +25,164 @@ import {
 } from "@assignmentEntities/assignment-session.entity";
 import { PaginatedResponseDto } from "@common/dto/pagination.dto";
 
+// Custom validator for date not in the past
+@ValidatorConstraint({ name: "isNotPastDate", async: false })
+export class IsNotPastDateConstraint implements ValidatorConstraintInterface {
+  validate(dateValue: string): boolean {
+    if (!dateValue) return true; // Let @IsNotEmpty handle empty values
+
+    const sessionDate = new Date(dateValue + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return sessionDate.getTime() >= today.getTime();
+  }
+
+  defaultMessage(): string {
+    return "Date cannot be in the past";
+  }
+}
+
+// Custom decorator for date not in the past
+export function IsNotPastDate(validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: "isNotPastDate",
+      target: object.constructor,
+      propertyName: propertyName,
+      options: validationOptions,
+      constraints: [],
+      validator: IsNotPastDateConstraint,
+    });
+  };
+}
+
+// Custom validator for start time not in the past when date is today
+@ValidatorConstraint({ name: "isValidStartTime", async: false })
+export class IsValidStartTimeConstraint
+  implements ValidatorConstraintInterface
+{
+  validate(startTimeValue: string, args: ValidationArguments): boolean {
+    if (!startTimeValue) return true;
+
+    const dateValue = (args.object as CreateAssignmentSessionDto).date;
+    if (!dateValue) return true;
+
+    // Build a sessionDate (midnight) in local time
+    const [yyyy, mm, dd] = dateValue.split("-").map(Number);
+    if (!yyyy || !mm || !dd) return true;
+    const sessionDate = new Date(yyyy, mm - 1, dd, 0, 0, 0, 0);
+
+    const today = new Date();
+    const todayLocalMidnight = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      0,
+      0,
+      0,
+      0,
+    );
+
+    // If date is today, check if start time is not in the past
+    if (sessionDate.getTime() === todayLocalMidnight.getTime()) {
+      const [hours, minutes] = startTimeValue.split(":").map(Number);
+      if (
+        Number.isNaN(hours) ||
+        Number.isNaN(minutes) ||
+        hours < 0 ||
+        hours > 23 ||
+        minutes < 0 ||
+        minutes > 59
+      ) {
+        return false;
+      }
+
+      // Construct session start datetime on today's date
+      const sessionDateTime = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+        hours,
+        minutes,
+        0,
+        0,
+      );
+
+      const now = new Date();
+      return sessionDateTime.getTime() >= now.getTime();
+    }
+
+    return true;
+  }
+
+  defaultMessage(): string {
+    return "Start time cannot be in the past when scheduling for today";
+  }
+}
+
+// Custom decorator for start time validation
+export function IsValidStartTime(validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: "isValidStartTime",
+      target: object.constructor,
+      propertyName: propertyName,
+      options: validationOptions,
+      constraints: [],
+      validator: IsValidStartTimeConstraint,
+    });
+  };
+}
+
 export class CreateAssignmentSessionDto {
   @ApiProperty({
-    example: "OPTIONAL",
-    description: "ID of the assignment",
+    example: "550e8400-e29b-41d4-a716-446655440001",
+    description: "ID of the assignment (required)",
   })
+  @IsDefined({ message: "Assignment ID is required" })
   @IsNotEmpty({ message: "Assignment ID is required" })
   @IsUUID("4", { message: "Assignment ID must be a valid UUID" })
   assignmentId: string;
 
   @ApiProperty({
-    example: "550e8400-e29b-41d4-a716-446655440002",
-    description: "ID of the tutor",
-  })
-  @IsNotEmpty({ message: "Tutor ID is required" })
-  @IsUUID("4", { message: "Tutor ID must be a valid UUID" })
-  tutorId: string;
-
-  @ApiProperty({
     example: "2025-09-22",
-    description: "Date of the session (YYYY-MM-DD)",
+    description: "Date of the session (YYYY-MM-DD). Cannot be in the past.",
   })
+  @IsDefined({ message: "Date is required" })
   @IsNotEmpty({ message: "Date is required" })
   @IsDateString(
     {},
     { message: "Date must be a valid date in YYYY-MM-DD format" },
   )
+  @IsNotPastDate({ message: "Date cannot be in the past" })
   date: string;
 
   @ApiProperty({
     example: "10:00",
-    description: "Start time of the session (HH:MM format)",
+    description:
+      "Start time of the session (HH:MM format). Cannot be in the past when scheduling for today.",
   })
+  @IsDefined({ message: "Start time is required" })
   @IsNotEmpty({ message: "Start time is required" })
   @IsString({ message: "Start time must be a string" })
   @Matches(/^([0-1]?\d|2[0-3]):[0-5]\d$/, {
     message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
   })
+  @IsValidStartTime({
+    message: "Start time cannot be in the past when scheduling for today",
+  })
   startTime: string;
 
   @ApiProperty({
     example: 60,
-    description: "Duration of the session in minutes",
+    description: "Duration of the session in minutes (1-480 minutes)",
   })
+  @IsDefined({ message: "Duration is required" })
   @IsNotEmpty({ message: "Duration is required" })
   @IsNumber({}, { message: "Duration must be a valid number" })
   @Min(1, { message: "Duration must be at least 1 minute" })
+  @Max(480, { message: "Duration cannot exceed 480 minutes (8 hours)" })
   duration: number;
 
   @ApiProperty({

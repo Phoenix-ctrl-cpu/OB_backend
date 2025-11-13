@@ -31,6 +31,7 @@ import { UserDetailsService } from "../user-details/user-details.service";
 import { StudentParentRepository } from "@userRepositories/student-parent.repository";
 import { StudentRepository } from "@userRepositories/student.repository";
 import { UserType } from "@common/enums/user.enums";
+import { Parent } from "@userEntities/parent.entity";
 
 @Injectable()
 export class AssignmentService {
@@ -309,7 +310,7 @@ export class AssignmentService {
     }
   }
 
-  async getAssignmentById(id: string): Promise<Assignment | null> {
+  async getAssignmentById(id: string): Promise<AssignmentResponseDto | null> {
     this.logger.enter("getAssignmentById");
     this.logger.debug(`Fetching assignment with ID: ${id}`);
 
@@ -323,8 +324,65 @@ export class AssignmentService {
       } else {
         this.logger.warn(`Assignment not found with ID: ${id}`);
       }
+
+      this.logger.debug(
+        `Assignment found: ${assignment.title} (ID: ${assignment.id}) with ${assignment.students?.length || 0} students`,
+      );
+
+      // Get students with their parents
+      const studentsWithParents: StudentWithParentsResponseDto[] = [];
+
+      if (assignment.students && assignment.students.length > 0) {
+        this.logger.debug(
+          `Processing ${assignment.students.length} students to get their parents`,
+        );
+
+        const studentIds = assignment.students.map((s) => s.studentId);
+        const allStudentParents =
+          await this.studentParentRepository.findByStudentIds(studentIds);
+
+        const parentsByStudentId = new Map<string, Parent[]>();
+        for (const sp of allStudentParents) {
+          if (!parentsByStudentId.has(sp.studentId)) {
+            parentsByStudentId.set(sp.studentId, []);
+          }
+          parentsByStudentId.get(sp.studentId).push(sp.parent);
+        }
+
+        for (const assignmentStudent of assignment.students) {
+          const parents =
+            parentsByStudentId.get(assignmentStudent.studentId) || [];
+
+          this.logger.debug(
+            `Found ${parents.length} parents for student ${assignmentStudent.studentId}`,
+          );
+
+          studentsWithParents.push({
+            id: assignmentStudent.id,
+            studentId: assignmentStudent.studentId,
+            status: assignmentStudent.status,
+            targetDate: assignmentStudent.targetDate,
+            completionDate: assignmentStudent.completionDate,
+            createdAt: assignmentStudent.createdAt,
+            updatedAt: assignmentStudent.updatedAt,
+            student: assignmentStudent.student,
+            parents: parents,
+          });
+        }
+      }
+
+      // Map to response DTO with students and parents
+      const responseDto: AssignmentResponseDto = {
+        ...mapAssignmentToResponseDto(assignment),
+        students: studentsWithParents,
+      };
+
+      this.logger.debug(
+        `Successfully mapped assignment to response DTO with ${studentsWithParents.length} students and their parents`,
+      );
+
       this.logger.exit("getAssignmentById");
-      return assignment;
+      return responseDto;
     } catch (error: unknown) {
       this.logger.error(
         `Error getting assignment by id: ${(error as Error).message}`,

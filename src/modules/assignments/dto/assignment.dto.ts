@@ -447,7 +447,7 @@ export class AssignmentResponseDto {
     required: false,
   })
   @IsOptional()
-  students?: AssignmentStudentResponseDto[];
+  students?: AssignmentStudentResponseDto[] | StudentWithParentsResponseDto[];
 
   @ApiProperty({
     type: [AssignmentSubjectResponseDto],
