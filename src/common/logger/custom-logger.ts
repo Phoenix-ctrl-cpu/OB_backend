@@ -9,6 +9,7 @@ import { LoggerConfig } from "@common/types/logger.type";
 import { CustomException } from "@exception/custom-exception.types";
 
 export class CustomLogger {
+  private static readonly ANSI_ESCAPE_CODE_REGEX = /\x1b\[[0-9;]*m/g;
   private readonly context: string;
   private readonly config: LoggerConfig;
 
@@ -196,8 +197,10 @@ export class CustomLogger {
 
       // Remove ANSI color codes for file logging
       if (!useColors) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-        formattedMessage = formattedMessage.replaceAll(/\x1b\[[0-9;]*m/g, "");
+        formattedMessage = formattedMessage.replace(
+          CustomLogger.ANSI_ESCAPE_CODE_REGEX,
+          "",
+        );
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
