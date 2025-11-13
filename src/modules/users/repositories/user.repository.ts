@@ -212,14 +212,27 @@ export class UserRepository {
 
     // Apply search parameter across user fields including full name
     if (searchParam && searchParam.trim()) {
-      const searchTerm = `%${searchParam.trim()}%`;
-      this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
-      );
-      queryBuilder.andWhere(
-        "(user.firstName ILIKE :searchParam OR user.lastName ILIKE :searchParam OR user.email ILIKE :searchParam OR CONCAT(user.firstName, ' ', user.lastName) ILIKE :searchParam)",
-        { searchParam: searchTerm },
-      );
+      const trimmedSearch = searchParam.trim();
+      const searchTerm = `%${trimmedSearch}%`;
+      const nameParts = trimmedSearch
+        .split(" ")
+        .filter((part) => part.length > 0);
+      this.logger.debug(`Adding search conditions for: "${trimmedSearch}"`);
+      if (nameParts.length > 1) {
+        queryBuilder.andWhere(
+          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.email ILIKE :searchParam)",
+          {
+            searchParam: searchTerm,
+            part1: `%${nameParts[0]}%`,
+            part2: `%${nameParts[1]}%`,
+          },
+        );
+      } else {
+        queryBuilder.andWhere(
+          "(user.firstName ILIKE :searchParam OR user.lastName ILIKE :searchParam OR user.email ILIKE :searchParam)",
+          { searchParam: searchTerm },
+        );
+      }
       this.logger.debug(
         `Search conditions applied across firstName, lastName, email, and full name`,
       );
@@ -299,13 +312,28 @@ export class UserRepository {
 
     // Apply search parameter across user fields including full name
     if (searchParam && searchParam.trim()) {
-      const likeSearch = `%${searchParam.trim()}%`;
-      queryBuilder.andWhere(
-        "(user.firstName ILIKE :likeSearch OR user.lastName ILIKE :likeSearch OR user.email ILIKE :likeSearch OR CONCAT(COALESCE(user.firstName, ''), ' ', COALESCE(user.lastName, '')) ILIKE :likeSearch)",
-        {
-          likeSearch,
-        },
-      );
+      const trimmedSearch = searchParam.trim();
+      const likeSearch = `%${trimmedSearch}%`;
+      const nameParts = trimmedSearch
+        .split(" ")
+        .filter((part) => part.length > 0);
+      if (nameParts.length > 1) {
+        queryBuilder.andWhere(
+          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.email ILIKE :likeSearch)",
+          {
+            likeSearch,
+            part1: `%${nameParts[0]}%`,
+            part2: `%${nameParts[1]}%`,
+          },
+        );
+      } else {
+        queryBuilder.andWhere(
+          "(user.firstName ILIKE :likeSearch OR user.lastName ILIKE :likeSearch OR user.email ILIKE :likeSearch)",
+          {
+            likeSearch,
+          },
+        );
+      }
     }
 
     // Apply sorting (validate before applying)
