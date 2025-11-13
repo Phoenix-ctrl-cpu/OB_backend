@@ -25,6 +25,47 @@ export class UserDetailsService {
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
   ) {}
 
+  /**
+   * Validates and converts date of birth string to ISO format
+   * @throws AppException if date is in the future
+   */
+  private validateAndConvertDateOfBirth(
+    dateOfBirth: string,
+    methodName: string,
+  ): string {
+    this.logger.debug(`Validating date of birth: ${dateOfBirth}`);
+    const dob = new Date(dateOfBirth);
+    const today = new Date();
+    if (dob > today) {
+      this.logger.warn(`Invalid date of birth: ${dateOfBirth} (future date)`);
+      throw new AppException(
+        ErrorCodes.BAD_REQUEST_ERROR,
+        new CustomExceptionSource(this.constructor.name, methodName),
+        INVALID_DATE_OF_BIRTH,
+      );
+    }
+    const isoDate = dob.toISOString();
+    this.logger.debug(`Date of birth validated and converted: ${isoDate}`);
+    return isoDate;
+  }
+
+  /**
+   * Validates hourly rate
+   * @throws AppException if rate is negative
+   */
+  private validateHourlyRate(hourlyRate: number, methodName: string): void {
+    this.logger.debug(`Validating hourly rate: ${hourlyRate}`);
+    if (hourlyRate < 0) {
+      this.logger.warn(`Invalid hourly rate: ${hourlyRate} (negative value)`);
+      throw new AppException(
+        ErrorCodes.BAD_REQUEST_ERROR,
+        new CustomExceptionSource(this.constructor.name, methodName),
+        INVALID_HOURLY_RATE,
+      );
+    }
+    this.logger.debug(`Hourly rate validated: ${hourlyRate}`);
+  }
+
   async createUserDetails(data: CreateUserDetailsDto): Promise<UserDetails> {
     this.logger.enter("createUserDetails");
     this.logger.debug(
@@ -61,45 +102,15 @@ export class UserDetailsService {
       // Convert dateOfBirth from string to Date if provided
       const userDetailsData: CreateUserDetailsDto = { ...data };
       if (data.dateOfBirth) {
-        this.logger.debug(`Validating date of birth: ${data.dateOfBirth}`);
-        const dob = new Date(data.dateOfBirth);
-        const today = new Date();
-        if (dob > today) {
-          this.logger.warn(
-            `Invalid date of birth: ${data.dateOfBirth} (future date)`,
-          );
-          throw new AppException(
-            ErrorCodes.BAD_REQUEST_ERROR,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "createUserDetails",
-            ),
-            INVALID_DATE_OF_BIRTH,
-          );
-        }
-        userDetailsData.dateOfBirth = dob.toISOString();
-        this.logger.debug(
-          `Date of birth validated and converted: ${userDetailsData.dateOfBirth}`,
+        userDetailsData.dateOfBirth = this.validateAndConvertDateOfBirth(
+          data.dateOfBirth,
+          "createUserDetails",
         );
       }
 
       // Validate hourly rate if provided
       if (data.hourlyRate !== undefined) {
-        this.logger.debug(`Validating hourly rate: ${data.hourlyRate}`);
-        if (data.hourlyRate < 0) {
-          this.logger.warn(
-            `Invalid hourly rate: ${data.hourlyRate} (negative value)`,
-          );
-          throw new AppException(
-            ErrorCodes.BAD_REQUEST_ERROR,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "createUserDetails",
-            ),
-            INVALID_HOURLY_RATE,
-          );
-        }
-        this.logger.debug(`Hourly rate validated: ${data.hourlyRate}`);
+        this.validateHourlyRate(data.hourlyRate, "createUserDetails");
       }
 
       this.logger.debug("Calling repository to create user details");
@@ -194,45 +205,15 @@ export class UserDetailsService {
       // Convert dateOfBirth from string to Date if provided
       const userDetailsData: UpdateUserDetailsDto = { ...data };
       if (data.dateOfBirth) {
-        this.logger.debug(`Validating date of birth: ${data.dateOfBirth}`);
-        const dob = new Date(data.dateOfBirth);
-        const today = new Date();
-        if (dob > today) {
-          this.logger.warn(
-            `Invalid date of birth: ${data.dateOfBirth} (future date)`,
-          );
-          throw new AppException(
-            ErrorCodes.BAD_REQUEST_ERROR,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "updateUserDetails",
-            ),
-            INVALID_DATE_OF_BIRTH,
-          );
-        }
-        userDetailsData.dateOfBirth = dob.toISOString();
-        this.logger.debug(
-          `Date of birth validated and converted: ${userDetailsData.dateOfBirth}`,
+        userDetailsData.dateOfBirth = this.validateAndConvertDateOfBirth(
+          data.dateOfBirth,
+          "updateUserDetails",
         );
       }
 
       // Validate hourly rate if provided
       if (data.hourlyRate !== undefined) {
-        this.logger.debug(`Validating hourly rate: ${data.hourlyRate}`);
-        if (data.hourlyRate < 0) {
-          this.logger.warn(
-            `Invalid hourly rate: ${data.hourlyRate} (negative value)`,
-          );
-          throw new AppException(
-            ErrorCodes.BAD_REQUEST_ERROR,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "updateUserDetails",
-            ),
-            INVALID_HOURLY_RATE,
-          );
-        }
-        this.logger.debug(`Hourly rate validated: ${data.hourlyRate}`);
+        this.validateHourlyRate(data.hourlyRate, "updateUserDetails");
       }
 
       this.logger.debug("Calling repository to update user details");

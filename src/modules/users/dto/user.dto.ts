@@ -20,6 +20,8 @@ import { UserType, UserStatus, Gender } from "@common/enums/user.enums";
 import { User } from "@userEntities/user.entity";
 import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
 import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
+// src/modules/users/dto/user.dto.ts
+import { BaseUserDetailsDto } from "../../user-details/dto/user-details.dto";
 
 export class CreateUserDto {
   @ApiProperty({ example: "user@example.com" })
@@ -273,7 +275,7 @@ export class TrackLoginDto {
   ipAddress: string;
 }
 
-export class CreateUserWithDetailsDto {
+export class CreateUserWithDetailsDto extends BaseUserDetailsDto {
   // User fields
   @ApiProperty({ example: "user@example.com" })
   @IsNotEmpty({ message: "Email is required" })
@@ -521,7 +523,7 @@ export class CreateUserWithDetailsDto {
   notes?: string;
 }
 
-export class UpdateUserWithDetailsDto {
+export class UpdateUserWithDetailsDto extends BaseUserDetailsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })
@@ -557,7 +559,6 @@ export class UpdateUserWithDetailsDto {
   })
   type?: UserType;
 
-  // User Details fields
   @ApiProperty({
     example: Gender.MALE,
     enum: Gender,
