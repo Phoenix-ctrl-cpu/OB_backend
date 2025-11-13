@@ -59,6 +59,17 @@ export class EmailService {
     }
   }
 
+  async getSupportEmail(): Promise<string> {
+    const supportEmail = process.env.SUPPORT_MAIL;
+    if (!supportEmail) {
+      throw new AppException(
+        ErrorCodes.SUPPORT_EMAIL_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, "getSupportEmail"),
+      );
+    }
+    return supportEmail;
+  }
+
   async getAllEmailsPaginated(
     page: number = PaginationConfig.DEFAULT_PAGE,
     limit: number = PaginationConfig.DEFAULT_LIMIT,
@@ -206,7 +217,7 @@ export class EmailService {
 
       // Create email data using constants
       const emailData: CreateEmailDto = {
-        recipients: process.env.SUPPORT_MAIL,
+        recipients: await this.getSupportEmail(),
         subject: emailSubject,
         body: emailBody,
         source: HAVING_TROUBLE_FORM_SOURCE,

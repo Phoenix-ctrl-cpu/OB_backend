@@ -57,6 +57,7 @@ import {
   NOT_NEW_ASSIGNED_PARENT,
   TUTOR_NOT_FOUND,
   DUPLICATE_ENTRY_EMAIL,
+  SUPPORT_EMAIL_NOT_FOUND,
 } from "@message/error.messages";
 import { CustomAppError } from "./custom-exception.types";
 import { HttpStatusCode } from "./http-status-codes";
@@ -362,5 +363,10 @@ export const ErrorCodes = {
     "CE-3003",
     HttpStatusCode.BAD_REQUEST,
     PARENT_ID_ALREADY_EXISTS,
+  ),
+  SUPPORT_EMAIL_NOT_FOUND: new CustomAppError(
+    "CE-3006",
+    HttpStatusCode.NOT_FOUND,
+    SUPPORT_EMAIL_NOT_FOUND,
   ),
 };
