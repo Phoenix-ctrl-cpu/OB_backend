@@ -182,11 +182,12 @@ export class StudentParentRepository {
         .filter((part) => part.length > 0);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(student.firstName ILIKE :part1 AND student.lastName ILIKE :part2 OR student.firstName ILIKE :part2 AND student.lastName ILIKE :part1 OR student.email ILIKE :studentSearch)",
+          "(student.firstName ILIKE :part1 AND student.lastName ILIKE :part2 OR student.firstName ILIKE :part2 AND student.lastName ILIKE :part1 OR student.firstName ILIKE :studentSearch OR student.lastName ILIKE :studentSearch OR student.email ILIKE :studentSearch)",
           {
             studentSearch: `%${studentSearch}%`,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {
@@ -204,11 +205,12 @@ export class StudentParentRepository {
         .filter((part) => part.length > 0);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(parent.firstName ILIKE :part1 AND parent.lastName ILIKE :part2 OR parent.firstName ILIKE :part2 AND parent.lastName ILIKE :part1 OR parent.email ILIKE :parentSearch)",
+          "(parent.firstName ILIKE :part1 AND parent.lastName ILIKE :part2 OR parent.firstName ILIKE :part2 AND parent.lastName ILIKE :part1 OR parent.firstName ILIKE :parentSearch OR parent.lastName ILIKE :parentSearch OR parent.email ILIKE :parentSearch)",
           {
             parentSearch: `%${parentSearch}%`,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {
@@ -274,11 +276,12 @@ export class StudentParentRepository {
         .filter((part) => part.length > 0);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(parent.firstName ILIKE :part1 AND parent.lastName ILIKE :part2 OR parent.firstName ILIKE :part2 AND parent.lastName ILIKE :part1 OR parent.email ILIKE :searchParam)",
+          "(parent.firstName ILIKE :part1 AND parent.lastName ILIKE :part2 OR parent.firstName ILIKE :part2 AND parent.lastName ILIKE :part1 OR parent.firstName ILIKE :searchParam OR parent.lastName ILIKE :searchParam OR parent.email ILIKE :searchParam)",
           {
             searchParam: `%${searchParam}%`,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {
@@ -342,11 +345,12 @@ export class StudentParentRepository {
         .filter((part) => part.length > 0);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(student.firstName ILIKE :part1 AND student.lastName ILIKE :part2 OR student.firstName ILIKE :part2 AND student.lastName ILIKE :part1 OR student.email ILIKE :searchParam)",
+          "(student.firstName ILIKE :part1 AND student.lastName ILIKE :part2 OR student.firstName ILIKE :part2 AND student.lastName ILIKE :part1 OR student.firstName ILIKE :searchParam OR student.lastName ILIKE :searchParam OR student.email ILIKE :searchParam)",
           {
             searchParam: `%${searchParam}%`,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {

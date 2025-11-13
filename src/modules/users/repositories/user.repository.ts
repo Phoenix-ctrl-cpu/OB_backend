@@ -220,11 +220,12 @@ export class UserRepository {
       this.logger.debug(`Adding search conditions for: "${trimmedSearch}"`);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.email ILIKE :searchParam)",
+          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.firstName ILIKE :searchParam OR user.lastName ILIKE :searchParam OR user.email ILIKE :searchParam)",
           {
             searchParam: searchTerm,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {
@@ -319,11 +320,12 @@ export class UserRepository {
         .filter((part) => part.length > 0);
       if (nameParts.length > 1) {
         queryBuilder.andWhere(
-          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.email ILIKE :likeSearch)",
+          "(user.firstName ILIKE :part1 AND user.lastName ILIKE :part2 OR user.firstName ILIKE :part2 AND user.lastName ILIKE :part1 OR user.firstName ILIKE :likeSearch OR user.lastName ILIKE :likeSearch OR user.email ILIKE :likeSearch)",
           {
             likeSearch,
             part1: `%${nameParts[0]}%`,
-            part2: `%${nameParts[1]}%`,
+            // part2: `%${nameParts[1]}%`,
+            part2: `%${nameParts[nameParts.length - 1]}%`,
           },
         );
       } else {
