@@ -179,9 +179,6 @@ export class HavingTroubleFormResponseDto {
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
   id: string;
 
-  @ApiProperty({ example: "connect@cardinaleducation.com" })
-  recipients: string;
-
   @ApiProperty({ example: "Having Trouble Form Submission - Login Issue" })
   subject: string;
 
@@ -213,7 +210,6 @@ export function mapEmailToHavingTroubleResponseDto(
 ): HavingTroubleFormResponseDto {
   return {
     id: email.id,
-    recipients: email.recipients,
     subject: email.subject,
     createdAt: email.createdAt,
     source: email.source,

@@ -70,7 +70,6 @@ Message:
 This email was automatically generated from the Cardinal Education "Having Trouble" form.
 Submitted on: {timestamp}`;
 export const HAVING_TROUBLE_FORM_SOURCE = "having-trouble-form";
-export const HAVING_TROUBLE_FORM_RECIPIENT = "connect@cardinaleducation.com";
 
 // User Details related messages
 export const USER_DETAILS_NOT_FOUND = "User details not found";
@@ -216,6 +215,8 @@ export const PARENT_ID_ALREADY_EXISTS = "Parent Email already exists";
 export const PARENT_CREATED_SUCCESSFULLY = "Parent created successfully";
 export const PARENT_UPDATED_SUCCESSFULLY = "Parent updated successfully";
 export const PARENT_DELETED_SUCCESSFULLY = "Parent deleted successfully";
+export const SUPPORT_EMAIL_NOT_FOUND =
+  "SUPPORT_MAIL environment variable is not set";
 
 // Student-Parent relationship error messages
 export const STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS =
