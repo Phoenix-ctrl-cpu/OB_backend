@@ -24,6 +24,7 @@ import {
   HAVING_TROUBLE_FORM_EMAIL_TEMPLATE,
   HAVING_TROUBLE_FORM_SOURCE,
 } from "@message/error.messages";
+import { AppConfig } from "src/app.config";
 
 @Injectable()
 export class EmailService {
@@ -60,9 +61,12 @@ export class EmailService {
   }
 
   private getSupportEmail(): string {
-    const supportEmail = process.env.SUPPORT_MAIL;
-    if (!supportEmail) {
-      this.logger.error("SUPPORT_MAIL environment variable is not set.");
+    const raw = AppConfig.get("SUPPORT_MAIL");
+    const supportEmail = raw?.trim();
+    if (!supportEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
+      this.logger.error(
+        "SUPPORT_MAIL environment variable is missing or invalid.",
+      );
       throw new AppException(
         ErrorCodes.SUPPORT_EMAIL_NOT_FOUND,
         new CustomExceptionSource(this.constructor.name, "getSupportEmail"),
@@ -200,23 +204,31 @@ export class EmailService {
     );
 
     try {
-      // Create email content using constants
-      const emailSubject = formData.subject
-        ? `${HAVING_TROUBLE_FORM_SUBJECT_PREFIX} - ${formData.subject}`
+      const sanitize = (v: string) =>
+        v
+          .replace(/[\r\n]+/g, " ")
+          .replace(/[\x00-\x1F\x7F]/g, "")
+          .trim();
+
+      const safeName = sanitize(formData.name);
+      const safeEmail = sanitize(formData.email);
+      const safeSubject = formData.subject ? sanitize(formData.subject) : "";
+      const safeMessage = sanitize(formData.message);
+
+      const emailSubject = safeSubject
+        ? `${HAVING_TROUBLE_FORM_SUBJECT_PREFIX} - ${safeSubject}`
         : HAVING_TROUBLE_FORM_SUBJECT_PREFIX;
 
-      // Replace placeholders in the email template
       let emailBody = HAVING_TROUBLE_FORM_EMAIL_TEMPLATE;
-      emailBody = emailBody.replace("{name}", formData.name);
-      emailBody = emailBody.replace("{email}", formData.email);
+      emailBody = emailBody.replace("{name}", safeName);
+      emailBody = emailBody.replace("{email}", safeEmail);
       emailBody = emailBody.replace(
         "{subject}",
-        formData.subject ? `Subject: ${formData.subject}` : "",
+        safeSubject ? `Subject: ${safeSubject}` : "",
       );
-      emailBody = emailBody.replace("{message}", formData.message);
+      emailBody = emailBody.replace("{message}", safeMessage);
       emailBody = emailBody.replace("{timestamp}", new Date().toISOString());
 
-      // Create email data using constants
       const emailData: CreateEmailDto = {
         recipients: this.getSupportEmail(),
         subject: emailSubject,

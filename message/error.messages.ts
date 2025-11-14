@@ -215,7 +215,8 @@ export const PARENT_ID_ALREADY_EXISTS = "Parent Email already exists";
 export const PARENT_CREATED_SUCCESSFULLY = "Parent created successfully";
 export const PARENT_UPDATED_SUCCESSFULLY = "Parent updated successfully";
 export const PARENT_DELETED_SUCCESSFULLY = "Parent deleted successfully";
-export const SUPPORT_EMAIL_NOT_FOUND = "Support email not found";
+export const SUPPORT_EMAIL_NOT_FOUND =
+  "SUPPORT_MAIL environment variable is not set";
 
 // Student-Parent relationship error messages
 export const STUDENT_PARENT_RELATIONSHIP_ALREADY_EXISTS =

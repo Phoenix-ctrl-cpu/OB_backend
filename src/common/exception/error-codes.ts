@@ -366,7 +366,7 @@ export const ErrorCodes = {
   ),
   SUPPORT_EMAIL_NOT_FOUND: new CustomAppError(
     "CE-3006",
-    HttpStatusCode.NOT_FOUND,
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
     SUPPORT_EMAIL_NOT_FOUND,
   ),
 };
