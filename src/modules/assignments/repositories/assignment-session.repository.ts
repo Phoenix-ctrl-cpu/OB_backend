@@ -13,6 +13,8 @@ import { AssignmentSession } from "@assignmentEntities/assignment-session.entity
 import { AppException } from "@exception/app.exception";
 import { ErrorCodes } from "@exception/error-codes";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
+import { AssignmentSessionSearchPaginationDto } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class AssignmentSessionRepository {
@@ -164,29 +166,27 @@ export class AssignmentSessionRepository {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    assignmentId?: string,
-    createdFrom?: string,
-    createdTo?: string,
-    month?: string,
-    sessionMonth?: string,
+    queryDto: AssignmentSessionSearchPaginationDto,
   ): Promise<[AssignmentSession[], number]> {
     this.logger.enter("findAndCountPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+
     this.logger.debug(
       `Starting paginated query with params: ${JSON.stringify({
         page,
         limit,
         sortBy,
         sortOrder,
-        searchParam: searchParam || "none",
-        assignmentId: assignmentId || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
-        month: month || "none",
+        searchParam: queryDto.searchParam || "none",
+        assignmentId: queryDto.assignmentId || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
+        month: queryDto.month || "none",
+        sessionMonth: queryDto.sessionMonth || "none",
       })}`,
     );
 
@@ -206,36 +206,36 @@ export class AssignmentSessionRepository {
       `Initial base conditions: ${JSON.stringify(baseConditions)}`,
     );
 
-    // TODO: Need to add status filter
-
     // Add assignment filter if provided
-    if (assignmentId) {
-      baseConditions.assignmentId = assignmentId;
-      this.logger.debug(`Added assignment filter: ${assignmentId}`);
+    if (queryDto.assignmentId) {
+      baseConditions.assignmentId = queryDto.assignmentId;
+      this.logger.debug(`Added assignment filter: ${queryDto.assignmentId}`);
     }
 
     // Add date range filters if provided
-    if (createdFrom && createdTo) {
+    if (queryDto.createdFrom && queryDto.createdTo) {
       baseConditions.createdAt = Between(
-        new Date(createdFrom),
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdFrom),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
       this.logger.debug(
-        `Added date range filter: ${createdFrom} to ${createdTo}`,
+        `Added date range filter: ${queryDto.createdFrom} to ${queryDto.createdTo}`,
       );
-    } else if (createdFrom) {
-      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
-      this.logger.debug(`Added date from filter: ${createdFrom}`);
-    } else if (createdTo) {
+    } else if (queryDto.createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(
+        new Date(queryDto.createdFrom),
+      );
+      this.logger.debug(`Added date from filter: ${queryDto.createdFrom}`);
+    } else if (queryDto.createdTo) {
       baseConditions.createdAt = LessThanOrEqual(
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
-      this.logger.debug(`Added date to filter: ${createdTo}`);
+      this.logger.debug(`Added date to filter: ${queryDto.createdTo}`);
     }
 
     // Add month filter if provided
-    if (month) {
-      const [year, monthNum] = month.split("-");
+    if (queryDto.month) {
+      const [year, monthNum] = queryDto.month.split("-");
       const startDate = new Date(
         Number.parseInt(year),
         Number.parseInt(monthNum) - 1,
@@ -253,15 +253,17 @@ export class AssignmentSessionRepository {
 
       baseConditions.createdAt = Between(startDate, endDate);
       this.logger.debug(
-        `Added month filter: ${month} (${startDate.toISOString()} to ${endDate.toISOString()})`,
+        `Added month filter: ${queryDto.month} (${startDate.toISOString()} to ${endDate.toISOString()})`,
       );
     }
 
     // Add session month filter if provided (MM-YYYY format, filters by session date field)
-    if (sessionMonth) {
-      const match = /^(\d{2})-(\d{4})$/.test(sessionMonth);
+    if (queryDto.sessionMonth) {
+      const match = /^(\d{2})-(\d{4})$/.test(queryDto.sessionMonth);
       if (!match) {
-        this.logger.error(`Invalid sessionMonth format: ${sessionMonth}`);
+        this.logger.error(
+          `Invalid sessionMonth format: ${queryDto.sessionMonth}`,
+        );
         throw new AppException(
           ErrorCodes.INVALID_DATA_FORMAT,
           new CustomExceptionSource(
@@ -270,7 +272,7 @@ export class AssignmentSessionRepository {
           ),
         );
       }
-      const [monthNum, year] = sessionMonth.split("-");
+      const [monthNum, year] = queryDto.sessionMonth.split("-");
       const monthInt = Number.parseInt(monthNum, 10);
       const yearInt = Number.parseInt(year, 10);
       if (
@@ -282,7 +284,7 @@ export class AssignmentSessionRepository {
         yearInt > 9999
       ) {
         this.logger.error(`
-          Invalid sessionMonth value. Month must be 01-12 and year must be 4 digits: ${sessionMonth}`);
+          Invalid sessionMonth value. Month must be 01-12 and year must be 4 digits: ${queryDto.sessionMonth}`);
         throw new AppException(
           ErrorCodes.INVALID_DATA_FORMAT,
           new CustomExceptionSource(
@@ -297,7 +299,7 @@ export class AssignmentSessionRepository {
 
       baseConditions.date = Between(startDate, endDate);
       this.logger.debug(
-        `Added session month filter: ${sessionMonth} (${startDate} to ${endDate})`,
+        `Added session month filter: ${queryDto.sessionMonth} (${startDate} to ${endDate})`,
       );
     }
 
@@ -308,14 +310,14 @@ export class AssignmentSessionRepository {
       baseConditions;
 
     // Add search condition if provided - search in notes fields
-    if (searchParam?.trim()) {
+    if (queryDto.searchParam?.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${queryDto.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          notes: ILike(`%${searchParam.trim()}%`),
+          notes: ILike(`%${queryDto.searchParam.trim()}%`),
         },
       ];
     }
@@ -349,14 +351,15 @@ export class AssignmentSessionRepository {
 
   async findByTutorIdPaginated(
     tutorId: string,
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    sessionMonth?: string,
+    queryDto: AssignmentSessionSearchPaginationDto,
   ): Promise<[AssignmentSession[], number]> {
     this.logger.enter("findByTutorIdPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+
     this.logger.debug(
       `Starting paginated query for tutor ${tutorId} with params: ${JSON.stringify(
         {
@@ -364,8 +367,8 @@ export class AssignmentSessionRepository {
           limit,
           sortBy,
           sortOrder,
-          searchParam: searchParam || "none",
-          sessionMonth: sessionMonth || "none",
+          searchParam: queryDto.searchParam || "none",
+          sessionMonth: queryDto.sessionMonth || "none",
         },
       )}`,
     );
@@ -404,8 +407,8 @@ export class AssignmentSessionRepository {
     );
 
     // Add session month filter if provided (MM-YYYY format, filters by session date field)
-    if (sessionMonth) {
-      const [monthNum, year] = sessionMonth.split("-");
+    if (queryDto.sessionMonth) {
+      const [monthNum, year] = queryDto.sessionMonth.split("-");
       // Convert MM-YYYY to YYYY-MM-DD format for date range
       const startDate = `${year}-${monthNum}-01`;
       // Get the last day of the month
@@ -418,7 +421,7 @@ export class AssignmentSessionRepository {
 
       baseConditions.date = Between(startDate, endDate);
       this.logger.debug(
-        `Added session month filter: ${sessionMonth} (${startDate} to ${endDate})`,
+        `Added session month filter: ${queryDto.sessionMonth} (${startDate} to ${endDate})`,
       );
     }
 
@@ -429,14 +432,14 @@ export class AssignmentSessionRepository {
       baseConditions;
 
     // Add search condition if provided - search in notes fields
-    if (searchParam?.trim()) {
+    if (queryDto.searchParam?.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${queryDto.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          notes: ILike(`%${searchParam.trim()}%`),
+          notes: ILike(`%${queryDto.searchParam.trim()}%`),
         },
       ];
     }

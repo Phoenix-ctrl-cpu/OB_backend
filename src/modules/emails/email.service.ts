@@ -13,7 +13,10 @@ import {
 } from "./dto/email.dto";
 import { Email } from "./entities/email.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  BaseSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import { PaginationConfig } from "@common/config/pagination.config";
 import { JwtUser } from "@common/types/jwt-user.type";
 import { ErrorCodes } from "@exception/error-codes";
@@ -76,21 +79,16 @@ export class EmailService {
   }
 
   async getAllEmailsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<PaginatedResponseDto<EmailResponseDto>> {
     this.logger.enter("getAllEmailsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     try {
-      const [emails, total] = await this.emailRepository.findAndCountPaginated(
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam,
-      );
+      const [emails, total] =
+        await this.emailRepository.findAndCountPaginated(queryDto);
 
       const totalPages = Math.ceil(total / limit);
       const hasNext = page < totalPages;
@@ -257,7 +255,8 @@ export class EmailService {
           to: emailData.recipients,
           subject: emailData.subject,
           text: emailData.body,
-          html: emailData.body.replace(/\n/g, "<br>"), // Convert line breaks to HTML
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+          html: emailData.body.replaceAll("\n", "<br>"), // Convert line breaks to HTML
         });
 
         if (emailSent) {

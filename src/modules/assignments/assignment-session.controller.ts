@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -10,16 +16,10 @@ import {
   Query,
   Patch,
   Delete,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { AssignmentSessionService } from "./assignment-session.service";
 import {
   CreateAssignmentSessionDto,
@@ -110,12 +110,7 @@ export class AssignmentSessionController extends BaseController {
       () =>
         this.assignmentSessionService.getMySessionsPaginated(
           currentUser.sub,
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam || undefined,
-          paginationDto.sessionMonth || undefined,
+          paginationDto,
         ),
       RequestMethod.GET,
     );
@@ -209,16 +204,7 @@ export class AssignmentSessionController extends BaseController {
       "getAssignmentSessionsByAssignmentId",
       () =>
         this.assignmentSessionService.getAllAssignmentSessionsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam || undefined,
-          paginationDto.assignmentId || undefined,
-          paginationDto.createdFrom || undefined,
-          paginationDto.createdTo || undefined,
-          paginationDto.month || undefined,
-          paginationDto.sessionMonth || undefined,
+          paginationDto,
         ),
       RequestMethod.GET,
     );

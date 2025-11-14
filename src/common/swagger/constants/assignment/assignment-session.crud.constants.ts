@@ -56,7 +56,7 @@ export const UPDATE_ASSIGNMENT_SESSION_SUCCESS_RESPONSE = {
       startTime: "10:00",
       endTime: "11:00",
       duration: 60,
-      payment: 50.0,
+      payment: 50,
       status: "completed",
       notes: "Student struggled with integration by parts",
       isDeleted: false,

@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -9,16 +15,10 @@ import {
   UseGuards,
   Query,
   Patch,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { AssignmentService } from "./assignment.service";
 import {
   CreateAssignmentDto,
@@ -152,16 +152,7 @@ export class AssignmentController extends BaseController {
     return this.handleRequest(
       res,
       "getAllAssignments",
-      () =>
-        this.assignmentService.getAllAssignmentsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
-        ),
+      () => this.assignmentService.getAllAssignmentsPaginated(paginationDto),
       RequestMethod.GET,
     );
   }
@@ -292,13 +283,7 @@ export class AssignmentController extends BaseController {
       (): Promise<PaginatedResponseDto<AssignmentResponseDto>> =>
         this.assignmentService.getAssignmentsByTutorIdPaginated(
           tutorId,
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
+          paginationDto,
         ),
       RequestMethod.GET,
     );

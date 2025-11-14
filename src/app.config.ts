@@ -4,11 +4,10 @@ import {
   CustomAppError,
 } from "./common/exception/custom-exception.types";
 import { CustomLogger } from "./common/logger/custom-logger";
-import { HttpStatusCode } from "./common/exception/http-status-codes";
 import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
 import { ErrorCodes } from "@exception/error-codes";
 import { JwtUser, JwtUserPayload } from "./common/types/jwt-user.type";
-import { NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 
 /**
  * Simple configuration class to replace Config.AppConfig
@@ -29,13 +28,6 @@ export class ExceptionSource extends CustomExceptionSource {}
  * The `AppError` class is a subclass of the `CustomAppError` class in TypeScript.
  */
 export class AppError extends CustomAppError {}
-
-/**
- * Simple request validation class
- */
-export class AppReq {
-  // Simple request validation can be implemented here if needed
-}
 
 /**
  * The `Logger` class extends the `CustomLogger` class.
@@ -74,14 +66,6 @@ export class AuthenticateApiKey {
     }
   }
 }
-
-/**
- * The `HttpStatus` constant provides access to standard HTTP status codes.
- * throughout the application in a structured manner.
- *
- * @constant {HttpStatusCode}
- */
-export const HttpCodes = HttpStatusCode;
 
 /**
  * The `MessageFormatter` class provides methods to retrieve localized success and error messages using the `I18n.SimpleMessages` instance.

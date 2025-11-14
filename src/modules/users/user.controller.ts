@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -9,18 +15,12 @@ import {
   Req,
   Query,
   UseGuards,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response, Request } from "express";
 import { CurrentUser } from "@common/decorators/current-user.decorator";
 import { JwtUser } from "@common/types/jwt-user.type";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { UserService } from "./user.service";
 import {
   CREATE_USER_WITH_DETAILS_API_OPERATION,
@@ -117,18 +117,7 @@ export class UserController extends BaseController {
     return this.handleRequest(
       res,
       "getAllUsers",
-      () =>
-        this.userService.getAllUsersPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-          paginationDto.type,
-          paginationDto.status,
-          paginationDto.createdFrom,
-          paginationDto.createdTo,
-        ),
+      () => this.userService.getAllUsersPaginated(paginationDto),
       RequestMethod.GET,
     );
   }
@@ -254,29 +243,20 @@ export class UserController extends BaseController {
       res,
       "logout",
       async () => {
-        // Try to extract user ID from JWT token if available
-        let userId = logoutDto.userId;
+        // Extract authenticated user ID from JWT token
+        const currentUser = req["user"] as JwtUser | undefined;
+        const authenticatedUserId = currentUser?.sub;
 
-        if (!userId) {
-          try {
-            const currentUser = req["user"] as JwtUser;
-            if (currentUser && currentUser.sub) {
-              userId = currentUser.sub;
-            }
-          } catch (error) {
-            // JWT token is invalid/expired, that's okay for logout
-            this.logger.log("Logout called with invalid/expired token");
-          }
-        }
-
-        if (!userId) {
-          // If no user ID is provided and JWT is invalid, return success anyway
+        // Security: Only allow logout using authenticated JWT token
+        if (!authenticatedUserId) {
           return {
             success: true,
             message: "Logout completed (no valid session found)",
           };
         }
 
+        // Use only the authenticated user ID for logout
+        const userId = authenticatedUserId;
         return await this.userService.logout(userId);
       },
       RequestMethod.POST,

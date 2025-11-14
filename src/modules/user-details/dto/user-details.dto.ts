@@ -13,9 +13,8 @@ import {
   MaxLength,
   Matches,
 } from "class-validator";
+import { Transform, Type } from "class-transformer";
 import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { Type } from "class-transformer";
 import { Gender } from "@common/enums/user.enums";
 import { IsStudentDateOfBirth } from "@common/decorators/student-date-of-birth.decorator";
 

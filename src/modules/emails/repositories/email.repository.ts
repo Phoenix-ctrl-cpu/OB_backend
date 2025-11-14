@@ -4,6 +4,8 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Email } from "@emailEntities/email.entity";
 import { JwtUser } from "@common/types/jwt-user.type";
+import { BaseSearchPaginationDto } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class EmailRepository {
@@ -60,12 +62,14 @@ export class EmailRepository {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<[Email[], number]> {
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+    const searchParam = queryDto.searchParam;
+
     const skip = (page - 1) * limit;
     const order = {};
     order[sortBy] = sortOrder;
@@ -76,7 +80,7 @@ export class EmailRepository {
     let whereConditions: FindManyOptions<Email>["where"] = baseConditions;
 
     // Add search condition if provided - search in subject, recipients, and source fields
-    if (searchParam && searchParam.trim()) {
+    if (searchParam?.trim()) {
       whereConditions = [
         {
           ...baseConditions,

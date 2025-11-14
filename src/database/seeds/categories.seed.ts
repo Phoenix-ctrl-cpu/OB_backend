@@ -121,9 +121,9 @@ async function seedCategories() {
       await queryRunner.query(
         "SELECT name, description FROM categories WHERE is_deleted = false ORDER BY name",
       );
-    allCategories.forEach((cat) => {
+    for (const cat of allCategories) {
       console.log(`  • ${cat.name}: ${cat.description}`);
-    });
+    }
     console.log("=====================================================");
 
     await queryRunner.release();
@@ -142,15 +142,16 @@ async function seedCategories() {
 
 // Run the script if called directly
 if (require.main === module) {
-  seedCategories()
-    .then(() => {
+  (async () => {
+    try {
+      await seedCategories();
       console.log("✅ Script execution completed");
       process.exit(0);
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error("❌ Script execution failed:", error);
       process.exit(1);
-    });
+    }
+  })();
 }
 
 export { seedCategories, CATEGORIES };

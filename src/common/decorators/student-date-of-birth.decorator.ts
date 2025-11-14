@@ -36,7 +36,7 @@ export function IsStudentDateOfBirth(validationOptions?: ValidationOptions) {
           today.setHours(0, 0, 0, 0);
 
           // Check if date is valid
-          if (isNaN(dateOfBirth.getTime())) {
+          if (Number.isNaN(dateOfBirth.getTime())) {
             return false;
           }
 
@@ -72,7 +72,7 @@ export function IsStudentDateOfBirth(validationOptions?: ValidationOptions) {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
 
-          if (isNaN(dateOfBirth.getTime())) {
+          if (Number.isNaN(dateOfBirth.getTime())) {
             return "Date of birth must be a valid date";
           }
 

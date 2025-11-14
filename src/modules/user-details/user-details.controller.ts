@@ -1,5 +1,4 @@
-import { Controller, Get, Res, Param } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
+import { Controller, Get, Res, Param, RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import {

@@ -259,6 +259,113 @@ const ROLE_PERMISSIONS = {
 };
 
 /**
+ * Finds duplicate permissions within a role's permission list
+ */
+function findDuplicatesInRole(permissionNames: string[]): string[] {
+  const permissionSet = new Set<string>();
+  const duplicates: string[] = [];
+
+  for (const permissionName of permissionNames) {
+    if (permissionSet.has(permissionName)) {
+      if (!duplicates.includes(permissionName)) {
+        duplicates.push(permissionName);
+      }
+    } else {
+      permissionSet.add(permissionName);
+    }
+  }
+
+  return duplicates;
+}
+
+/**
+ * Validates a single role's permissions
+ */
+function validateRole(
+  roleName: string,
+  permissionNames: string[],
+  definedPermissions: Set<string>,
+): {
+  undefinedErrors: string[];
+  duplicateErrors: string[];
+  totalValidated: number;
+} {
+  const undefinedErrors: string[] = [];
+  const duplicateErrors: string[] = [];
+
+  // Check for undefined permissions
+  for (const permissionName of permissionNames) {
+    if (!definedPermissions.has(permissionName)) {
+      undefinedErrors.push(
+        `Role "${roleName}" references undefined permission: "${permissionName}"`,
+      );
+    }
+  }
+
+  // Check for duplicates
+  const duplicatesInRole = findDuplicatesInRole(permissionNames);
+  for (const perm of duplicatesInRole) {
+    duplicateErrors.push(
+      `Role "${roleName}" has duplicate permission: "${perm}"`,
+    );
+  }
+
+  return {
+    undefinedErrors,
+    duplicateErrors,
+    totalValidated: permissionNames.length,
+  };
+}
+
+/**
+ * Reports validation errors to the console
+ */
+function reportValidationErrors(
+  undefinedErrors: string[],
+  duplicateErrors: string[],
+): void {
+  console.error("\n❌ VALIDATION FAILED - Configuration errors detected:");
+  console.error("=====================================================");
+
+  if (undefinedErrors.length > 0) {
+    console.error("\n📋 Undefined Permissions:");
+    for (const error of undefinedErrors) {
+      console.error(`  • ${error}`);
+    }
+  }
+
+  if (duplicateErrors.length > 0) {
+    console.error("\n📋 Duplicate Permissions:");
+    for (const error of duplicateErrors) {
+      console.error(`  • ${error}`);
+    }
+  }
+
+  console.error("=====================================================\n");
+}
+
+/**
+ * Creates an error message from validation errors
+ */
+function createErrorMessage(
+  undefinedErrors: string[],
+  duplicateErrors: string[],
+): string {
+  const errorParts: string[] = [];
+  if (undefinedErrors.length > 0) {
+    errorParts.push(`${undefinedErrors.length} undefined permission(s) found`);
+  }
+  if (duplicateErrors.length > 0) {
+    errorParts.push(`${duplicateErrors.length} duplicate permission(s) found`);
+  }
+
+  return (
+    `Validation failed: ${errorParts.join(" and ")}. ` +
+    `Please fix the ROLE_PERMISSIONS configuration.`
+  );
+}
+
+/**
  * Validates that all permissions referenced in ROLE_PERMISSIONS are defined in PERMISSIONS
  * and that there are no duplicate permissions within a role
  * @throws Error if any permission is not defined or if duplicates are found
@@ -266,9 +373,7 @@ const ROLE_PERMISSIONS = {
 function validateRolePermissions(): void {
   console.log("\n🔍 Validating role-permission mappings...");
 
-  // Create a Set of all defined permission names for fast lookup
   const definedPermissions = new Set(PERMISSIONS.map((p) => p.name));
-
   const undefinedErrors: string[] = [];
   const duplicateErrors: string[] = [];
   let totalValidated = 0;
@@ -276,76 +381,18 @@ function validateRolePermissions(): void {
 
   // Check each role's permissions
   for (const [roleName, permissionNames] of Object.entries(ROLE_PERMISSIONS)) {
-    // Check for duplicates within this role's permissions
-    const permissionSet = new Set<string>();
-    const duplicatesInRole: string[] = [];
-
-    for (const permissionName of permissionNames) {
-      totalValidated++;
-
-      // Check if permission is undefined
-      if (!definedPermissions.has(permissionName)) {
-        undefinedErrors.push(
-          `Role "${roleName}" references undefined permission: "${permissionName}"`,
-        );
-      }
-
-      // Check for duplicates within the same role
-      if (permissionSet.has(permissionName)) {
-        if (!duplicatesInRole.includes(permissionName)) {
-          duplicatesInRole.push(permissionName);
-        }
-      } else {
-        permissionSet.add(permissionName);
-      }
-    }
-
-    // Report duplicates for this role
-    if (duplicatesInRole.length > 0) {
-      totalDuplicates += duplicatesInRole.length;
-      duplicatesInRole.forEach((perm) => {
-        duplicateErrors.push(
-          `Role "${roleName}" has duplicate permission: "${perm}"`,
-        );
-      });
-    }
+    const result = validateRole(roleName, permissionNames, definedPermissions);
+    undefinedErrors.push(...result.undefinedErrors);
+    duplicateErrors.push(...result.duplicateErrors);
+    totalValidated += result.totalValidated;
+    totalDuplicates += result.duplicateErrors.length;
   }
 
-  // Report all validation errors
+  // Report errors if any found
   const hasErrors = undefinedErrors.length > 0 || duplicateErrors.length > 0;
-
   if (hasErrors) {
-    console.error("\n❌ VALIDATION FAILED - Configuration errors detected:");
-    console.error("=====================================================");
-
-    if (undefinedErrors.length > 0) {
-      console.error("\n📋 Undefined Permissions:");
-      undefinedErrors.forEach((error) => console.error(`  • ${error}`));
-    }
-
-    if (duplicateErrors.length > 0) {
-      console.error("\n📋 Duplicate Permissions:");
-      duplicateErrors.forEach((error) => console.error(`  • ${error}`));
-    }
-
-    console.error("=====================================================\n");
-
-    const errorParts: string[] = [];
-    if (undefinedErrors.length > 0) {
-      errorParts.push(
-        `${undefinedErrors.length} undefined permission(s) found`,
-      );
-    }
-    if (duplicateErrors.length > 0) {
-      errorParts.push(
-        `${duplicateErrors.length} duplicate permission(s) found`,
-      );
-    }
-
-    throw new Error(
-      `Validation failed: ${errorParts.join(" and ")}. ` +
-        `Please fix the ROLE_PERMISSIONS configuration.`,
-    );
+    reportValidationErrors(undefinedErrors, duplicateErrors);
+    throw new Error(createErrorMessage(undefinedErrors, duplicateErrors));
   }
 
   const uniquePermissions = totalValidated - totalDuplicates;
@@ -582,9 +629,9 @@ async function displayRolesWithPermissions(
     )) as { name: string }[];
 
     console.log(`\n${roleName.toUpperCase()}:`);
-    permissions.forEach((p) => {
+    for (const p of permissions) {
       console.log(`  - ${p?.name}`);
-    });
+    }
   }
 }
 
@@ -647,15 +694,16 @@ async function seedPermissionsAndRoles() {
 
 // Run the script if called directly
 if (require.main === module) {
-  seedPermissionsAndRoles()
-    .then(() => {
+  (async () => {
+    try {
+      await seedPermissionsAndRoles();
       console.log("✅ Script execution completed");
       process.exit(0);
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error("❌ Script execution failed:", error);
       process.exit(1);
-    });
+    }
+  })();
 }
 
 export {

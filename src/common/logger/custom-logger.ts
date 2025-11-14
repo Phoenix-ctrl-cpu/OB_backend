@@ -2,14 +2,16 @@
  * Custom logger implementation to replace NRF library Logger
  * Now integrates with log-config.yaml
  */
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as yaml from "yaml";
 import { LoggerConfig } from "@common/types/logger.type";
+import { CustomException } from "@exception/custom-exception.types";
 
 export class CustomLogger {
-  private context: string;
-  private config: LoggerConfig;
+  private static readonly ANSI_ESCAPE_CODE_REGEX = /\x1b\[[0-9;]*m/g;
+  private readonly context: string;
+  private readonly config: LoggerConfig;
 
   constructor(context: string) {
     this.context = context;
@@ -26,8 +28,10 @@ export class CustomLogger {
       const configFile = fs.readFileSync(configPath, "utf8");
       return yaml.parse(configFile) as LoggerConfig;
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       console.warn(
-        "Failed to load log-config.yaml, using default configuration",
+        `Failed to load log-config.yaml, using default configuration: ${errorMessage}`,
       );
       return this.getDefaultConfig();
     }
@@ -134,7 +138,9 @@ export class CustomLogger {
     const resetCode = useColors ? "\x1b[0m" : "";
 
     // Get the formatter from config or use default
-    const formatter = this.config.logger?.handler?.formatter;
+    const formatterValue = this.config.logger?.handler?.formatter;
+    const formatter: string | undefined =
+      typeof formatterValue === "string" ? formatterValue : undefined;
 
     // Create info object similar to winston format
     const info = {
@@ -151,33 +157,53 @@ export class CustomLogger {
     // Apply the formatter
     try {
       // Parse the formatter string and replace variables
-      let formattedMessage = formatter
-        .replace(/info\.label/g, info.label)
-        .replace(/info\.timestamp/g, info.timestamp)
-        .replace(/info\.level/g, info.level)
-        .replace(/info\.message/g, info.message)
+      if (!formatter || typeof formatter !== "string") {
+        throw new Error("Formatter is not a valid string");
+      }
+
+      // At this point, formatter is guaranteed to be a string
+      // TypeScript needs explicit assertion due to optional chaining inference
+      const formatterStr = String(formatter);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      let formattedMessage: string = formatterStr
+        .replaceAll("info.label", info.label)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.timestamp", info.timestamp)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.level", info.level)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll("info.message", info.message)
         // Handle ternary operators for context
-        .replace(
-          /\(\(info\.context\)\s*\?\s*info\.context\s*:\s*"None"\)/g,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll(
+          '((info.context) ? info.context : "None")',
           info.context || "None",
         )
         // Handle ternary operators for stack
-        .replace(
-          /\(\(info\.stack\)\s*\?\s*info\.stack\s*:\s*"None"\)/g,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll(
+          '((info.stack) ? info.stack : "None")',
           (info.stack as string) || "None",
         )
         // Clean up the string concatenation syntax
-        .replace(/\s*\+\s*"/g, " ")
-        .replace(/"\s*\+\s*/g, " ")
-        .replace(/\s*\+\s*/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ")
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ")
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        .replaceAll('" +\n"', " ");
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      formattedMessage = formattedMessage.trim();
 
       // Remove ANSI color codes for file logging
       if (!useColors) {
-        formattedMessage = formattedMessage.replace(/\u001b\[[0-9;]*m/g, "");
+        formattedMessage = formattedMessage.replace(
+          CustomLogger.ANSI_ESCAPE_CODE_REGEX,
+          "",
+        );
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
       return formattedMessage;
     } catch (error) {
       // Fallback to default format if formatter fails
@@ -236,10 +262,13 @@ export class CustomLogger {
     this.logMessage("warn", message);
   }
 
-  error(messageOrError: string | unknown, error?: unknown): void {
+  error(messageOrError: string | CustomException, error?: unknown): void {
     if (typeof messageOrError === "string" && error !== undefined) {
       this.logMessage("error", `${messageOrError}`, false);
       console.error("Error details:", error);
+    } else if (messageOrError instanceof Error) {
+      this.logMessage("error", messageOrError.message, false);
+      console.error("Error details:", messageOrError);
     } else {
       this.logMessage("error", "Error occurred", false);
       console.error("Error details:", messageOrError);

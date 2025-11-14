@@ -20,7 +20,10 @@ import {
   UpdateStudentIssuesDto,
 } from "./dto/issue.dto";
 import { PaginationConfig } from "@common/config/pagination.config";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  BaseSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import { CategoryService } from "../categories/category.service";
 import { Transactional } from "typeorm-transactional";
 
@@ -107,32 +110,27 @@ export class IssueService {
   }
 
   async getAllIssuesPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
+    queryDto: BaseSearchPaginationDto,
   ): Promise<PaginatedResponseDto<IssueResponseDto>> {
     this.logger.enter("getAllIssuesPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.debug(
       `Fetching paginated issues with params: ${JSON.stringify({
         page,
         limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
       })}`,
     );
 
     try {
       this.logger.debug("Calling repository findAndCountPaginated method");
-      const [issues, total] = await this.issueRepository.findAndCountPaginated(
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        searchParam,
-      );
+      const [issues, total] =
+        await this.issueRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${issues.length} issues out of ${total} total`,

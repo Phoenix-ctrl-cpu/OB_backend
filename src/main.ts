@@ -6,14 +6,14 @@ import { AppModule } from "./app.module";
 import { Application } from "./application";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { ValidationPipe } from "@nestjs/common";
-import { join } from "path";
+import { join } from "node:path";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Request, Response } from "express";
 import { AppException } from "./common/exception/app.exception";
 import { ErrorCodes } from "./common/exception/error-codes";
 import { CustomExceptionSource } from "./common/exception/custom-exception.types";
 
-async function bootstrap(): Promise<void> {
+(async () => {
   initializeTransactionalContext();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -21,21 +21,41 @@ async function bootstrap(): Promise<void> {
     abortOnError: true,
   });
 
-  const allowedOrigins: string[] = process.env.ALLOWED_ORIGINS
-    ? (JSON.parse(process.env.ALLOWED_ORIGINS) as string[])
-    : [];
+  // Parse ALLOWED_ORIGINS from environment variables with error handling
+  let allowedOrigins: string[] = [];
+  if (process.env.ALLOWED_ORIGINS) {
+    try {
+      allowedOrigins = JSON.parse(process.env.ALLOWED_ORIGINS) as string[];
+      // Ensure it's an array
+      if (!Array.isArray(allowedOrigins)) {
+        console.warn(
+          "⚠️  ALLOWED_ORIGINS is not an array, defaulting to empty array",
+        );
+        allowedOrigins = [];
+      }
+    } catch (error) {
+      console.error(
+        "❌ Failed to parse ALLOWED_ORIGINS from environment variables:",
+        error instanceof Error ? error.message : String(error),
+      );
+      console.warn("⚠️  Defaulting to empty allowed origins array");
+      allowedOrigins = [];
+    }
+  }
+
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, Postman, etc.)
-      if (!origin) return callback(null, true);
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
 
-      if (
-        allowedOrigins.indexOf(origin) !== -1 ||
-        allowedOrigins.includes("*")
-      ) {
+      if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS"));
+        // Deny request by returning null and false (don't throw error)
+        callback(null, false);
       }
     },
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
@@ -167,5 +187,4 @@ async function bootstrap(): Promise<void> {
     `✅ Readiness Probe:      ${baseUrl}/api/cardinal-education-service/v1/health/readiness`,
   );
   console.log("=".repeat(60) + "\n");
-}
-bootstrap();
+})();

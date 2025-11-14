@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -8,16 +14,10 @@ import {
   Param,
   UseGuards,
   Query,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { EmailService } from "./email.service";
 import {
   CREATE_EMAIL_API_OPERATION,
@@ -91,14 +91,7 @@ export class EmailController extends BaseController {
     return this.handleRequest(
       res,
       "getAllEmails",
-      () =>
-        this.emailService.getAllEmailsPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-        ),
+      () => this.emailService.getAllEmailsPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

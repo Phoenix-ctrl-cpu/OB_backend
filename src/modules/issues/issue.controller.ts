@@ -1,4 +1,10 @@
-import { ApiBody } from "@nestjs/swagger";
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from "@nestjs/swagger";
 import {
   Controller,
   Post,
@@ -8,16 +14,10 @@ import {
   Param,
   Query,
   UseGuards,
+  RequestMethod,
 } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
-import {
-  ApiOkResponse,
-  ApiOperation,
-  ApiSecurity,
-  ApiTags,
-} from "@nestjs/swagger";
 import { IssueService } from "./issue.service";
 import {
   CREATE_ISSUE_API_OPERATION,
@@ -97,14 +97,7 @@ export class IssueController extends BaseController {
     return this.handleRequest(
       res,
       "getAllIssues",
-      () =>
-        this.issueService.getAllIssuesPaginated(
-          paginationDto.page,
-          paginationDto.limit,
-          paginationDto.sortBy,
-          paginationDto.sortOrder,
-          paginationDto.searchParam,
-        ),
+      () => this.issueService.getAllIssuesPaginated(paginationDto),
       RequestMethod.GET,
     );
   }

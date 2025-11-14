@@ -6,6 +6,7 @@ import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { UserGuardDto } from "@userDtos/user.dto";
 import { CustomLogger } from "@logger/custom-logger";
+import { Request } from "express";
 
 /**
  * Guard for checking user roles

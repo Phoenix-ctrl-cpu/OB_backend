@@ -201,15 +201,16 @@ async function seedAdminUser() {
 
 // Run the script if called directly
 if (require.main === module) {
-  seedAdminUser()
-    .then(() => {
+  (async () => {
+    try {
+      await seedAdminUser();
       console.log("✅ Script execution completed");
       process.exit(0);
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error("❌ Script execution failed:", error);
       process.exit(1);
-    });
+    }
+  })();
 }
 
 export { seedAdminUser, ADMIN_USER };

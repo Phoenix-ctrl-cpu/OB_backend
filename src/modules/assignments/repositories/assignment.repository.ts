@@ -10,6 +10,8 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { Assignment } from "@assignmentEntities/assignment.entity";
+import { AssignmentSearchPaginationDto } from "@common/dto/pagination.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class AssignmentRepository {
@@ -90,14 +92,13 @@ export class AssignmentRepository {
 
   async findByTutorIdPaginated(
     tutorId: string,
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    queryDto: AssignmentSearchPaginationDto,
   ): Promise<[Assignment[], number]> {
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+
     this.logger.debug(
       `Starting paginated query for tutor with params: ${JSON.stringify({
         tutorId,
@@ -105,9 +106,9 @@ export class AssignmentRepository {
         limit,
         sortBy,
         sortOrder,
-        searchParam: searchParam || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        searchParam: queryDto.searchParam || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
       })}`,
     );
 
@@ -140,22 +141,24 @@ export class AssignmentRepository {
     );
 
     // Add date range filters if provided
-    if (createdFrom && createdTo) {
+    if (queryDto.createdFrom && queryDto.createdTo) {
       baseConditions.createdAt = Between(
-        new Date(createdFrom),
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdFrom),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
       this.logger.debug(
-        `Added date range filter: ${createdFrom} to ${createdTo}`,
+        `Added date range filter: ${queryDto.createdFrom} to ${queryDto.createdTo}`,
       );
-    } else if (createdFrom) {
-      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
-      this.logger.debug(`Added date from filter: ${createdFrom}`);
-    } else if (createdTo) {
+    } else if (queryDto.createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(
+        new Date(queryDto.createdFrom),
+      );
+      this.logger.debug(`Added date from filter: ${queryDto.createdFrom}`);
+    } else if (queryDto.createdTo) {
       baseConditions.createdAt = LessThanOrEqual(
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
-      this.logger.debug(`Added date to filter: ${createdTo}`);
+      this.logger.debug(`Added date to filter: ${queryDto.createdTo}`);
     }
 
     this.logger.debug(
@@ -164,18 +167,18 @@ export class AssignmentRepository {
     let whereConditions: FindManyOptions<Assignment>["where"] = baseConditions;
 
     // Add search condition if provided - search in title and description fields
-    if (searchParam && searchParam.trim()) {
+    if (queryDto.searchParam?.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${queryDto.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          title: ILike(`%${searchParam.trim()}%`),
+          title: ILike(`%${queryDto.searchParam.trim()}%`),
         },
         {
           ...baseConditions,
-          description: ILike(`%${searchParam.trim()}%`),
+          description: ILike(`%${queryDto.searchParam.trim()}%`),
         },
       ];
       this.logger.debug(
@@ -234,23 +237,22 @@ export class AssignmentRepository {
   }
 
   async findAndCountPaginated(
-    page: number,
-    limit: number,
-    sortBy: string,
-    sortOrder: "ASC" | "DESC",
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    queryDto: AssignmentSearchPaginationDto,
   ): Promise<[Assignment[], number]> {
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+    const sortBy = queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY;
+    const sortOrder = queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER;
+
     this.logger.debug(
       `Starting paginated query with params: ${JSON.stringify({
         page,
         limit,
         sortBy,
         sortOrder,
-        searchParam: searchParam || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        searchParam: queryDto.searchParam || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
       })}`,
     );
 
@@ -273,22 +275,24 @@ export class AssignmentRepository {
     );
 
     // Add date range filters if provided
-    if (createdFrom && createdTo) {
+    if (queryDto.createdFrom && queryDto.createdTo) {
       baseConditions.createdAt = Between(
-        new Date(createdFrom),
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdFrom),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
       this.logger.debug(
-        `Added date range filter: ${createdFrom} to ${createdTo}`,
+        `Added date range filter: ${queryDto.createdFrom} to ${queryDto.createdTo}`,
       );
-    } else if (createdFrom) {
-      baseConditions.createdAt = MoreThanOrEqual(new Date(createdFrom));
-      this.logger.debug(`Added date from filter: ${createdFrom}`);
-    } else if (createdTo) {
+    } else if (queryDto.createdFrom) {
+      baseConditions.createdAt = MoreThanOrEqual(
+        new Date(queryDto.createdFrom),
+      );
+      this.logger.debug(`Added date from filter: ${queryDto.createdFrom}`);
+    } else if (queryDto.createdTo) {
       baseConditions.createdAt = LessThanOrEqual(
-        new Date(createdTo + "T23:59:59.999Z"),
+        new Date(queryDto.createdTo + "T23:59:59.999Z"),
       );
-      this.logger.debug(`Added date to filter: ${createdTo}`);
+      this.logger.debug(`Added date to filter: ${queryDto.createdTo}`);
     }
 
     this.logger.debug(
@@ -297,18 +301,18 @@ export class AssignmentRepository {
     let whereConditions: FindManyOptions<Assignment>["where"] = baseConditions;
 
     // Add search condition if provided - search in title and description fields
-    if (searchParam && searchParam.trim()) {
+    if (queryDto.searchParam?.trim()) {
       this.logger.debug(
-        `Adding search conditions for: "${searchParam.trim()}"`,
+        `Adding search conditions for: "${queryDto.searchParam.trim()}"`,
       );
       whereConditions = [
         {
           ...baseConditions,
-          title: ILike(`%${searchParam.trim()}%`),
+          title: ILike(`%${queryDto.searchParam.trim()}%`),
         },
         {
           ...baseConditions,
-          description: ILike(`%${searchParam.trim()}%`),
+          description: ILike(`%${queryDto.searchParam.trim()}%`),
         },
       ];
       this.logger.debug(

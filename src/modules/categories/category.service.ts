@@ -42,9 +42,8 @@ export class CategoryService {
     try {
       this.logger.debug("Calling repository to find category by ID");
       const category = await this.categoryRepository.findById(id);
-      this.logger.debug(
-        `Category lookup result: ${category ? `Found - ${category.name}` : "Not found"}`,
-      );
+      const resultMessage = category ? `Found - ${category.name}` : "Not found";
+      this.logger.debug(`Category lookup result: ${resultMessage}`);
       this.logger.exit("getCategoryById");
       return category;
     } catch (error: unknown) {

@@ -14,20 +14,21 @@ import { ErrorCodes } from "@exception/error-codes";
 import { UserRepository } from "@userRepositories/user.repository";
 import { SubjectRepository } from "@subjectRepositories/subject.repository";
 import { PaginationConfig } from "@common/config/pagination.config";
-import { PaginatedResponseDto } from "@common/dto/pagination.dto";
+import {
+  PaginatedResponseDto,
+  AssignmentSearchPaginationDto,
+} from "@common/dto/pagination.dto";
 import {
   AssignmentResponseDto,
   mapPaginatedAssignmentsToResponseDto,
   mapAssignmentToResponseDto,
   UpdateAssignmentStudentStatusDto,
-} from "./dto/assignment.dto";
-import { UserDetailsService } from "../user-details/user-details.service";
-import { StudentParentRepository } from "@userRepositories/student-parent.repository";
-import {
   AssignmentWithStudentsAndParentsResponseDto,
   StudentWithParentsResponseDto,
   mapAssignmentToStudentsAndParentsResponseDto,
 } from "./dto/assignment.dto";
+import { UserDetailsService } from "../user-details/user-details.service";
+import { StudentParentRepository } from "@userRepositories/student-parent.repository";
 import { StudentRepository } from "@userRepositories/student.repository";
 import { UserType } from "@common/enums/user.enums";
 import { Parent } from "@userEntities/parent.entity";
@@ -228,39 +229,29 @@ export class AssignmentService {
   }
 
   async getAllAssignmentsPaginated(
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    queryDto: AssignmentSearchPaginationDto,
   ): Promise<PaginatedResponseDto<AssignmentResponseDto>> {
     this.logger.enter("getAllAssignmentsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
     this.logger.debug(
       `Fetching paginated assignments with params: ${JSON.stringify({
         page,
         limit,
-        sortBy,
-        sortOrder,
-        searchParam: searchParam || "none",
-        createdFrom: createdFrom || "none",
-        createdTo: createdTo || "none",
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
       })}`,
     );
 
     try {
       this.logger.debug("Calling repository findAndCountPaginated method");
       const [assignments, total] =
-        await this.assignmentRepository.findAndCountPaginated(
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam,
-          createdFrom,
-          createdTo,
-        );
+        await this.assignmentRepository.findAndCountPaginated(queryDto);
 
       this.logger.debug(
         `Repository returned ${assignments.length} assignments out of ${total} total`,
@@ -309,7 +300,7 @@ export class AssignmentService {
     }
   }
 
-  async getAssignmentById(id: string): Promise<AssignmentResponseDto | null> {
+  async getAssignmentById(id: string): Promise<AssignmentResponseDto> {
     this.logger.enter("getAssignmentById");
     this.logger.debug(`Fetching assignment with ID: ${id}`);
 
@@ -318,10 +309,11 @@ export class AssignmentService {
       const assignment = await this.assignmentRepository.findById(id);
       if (!assignment) {
         this.logger.warn(`Assignment not found with ID: ${id}`);
-        this.logger.exit("getAssignmentById");
-        return null;
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "getAssignmentById"),
+        );
       }
-
       this.logger.debug(
         `Assignment found: ${assignment.title} (ID: ${assignment.id}) with ${assignment.students?.length || 0} students`,
       );
@@ -486,6 +478,162 @@ export class AssignmentService {
     }
   }
 
+  /**
+   * Validates student IDs and returns a set of validated student IDs
+   */
+  private async validateStudentIds(studentIds: string[]): Promise<Set<string>> {
+    const validatedStudents = new Set<string>();
+    if (studentIds.length === 0) {
+      return validatedStudents;
+    }
+
+    this.logger.debug(
+      `Validating ${studentIds.length} students before updating assignment`,
+    );
+    for (const studentId of studentIds) {
+      this.logger.debug(`Validating student with ID: ${studentId}`);
+      const student = await this.studentRepository.findById(studentId);
+      if (!student) {
+        this.logger.error(`Student with ID ${studentId} not found`);
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "updateAssignment"),
+        );
+      }
+      this.logger.debug(
+        `Student validated: ${student.firstName} ${student.lastName}`,
+      );
+      validatedStudents.add(studentId);
+    }
+    return validatedStudents;
+  }
+
+  /**
+   * Validates subject IDs and returns an array of validated subject IDs
+   */
+  private async validateSubjectIds(subjectIds: string[]): Promise<string[]> {
+    const validatedSubjects: string[] = [];
+    if (subjectIds.length === 0) {
+      return validatedSubjects;
+    }
+
+    this.logger.debug(
+      `Validating ${subjectIds.length} subjects before updating assignment`,
+    );
+    for (const subjectId of subjectIds) {
+      this.logger.debug(`Validating subject with ID: ${subjectId}`);
+      const subject = await this.subjectRepository.findById(subjectId);
+      if (!subject) {
+        this.logger.error(`Subject with ID ${subjectId} not found`);
+        throw new AppException(
+          ErrorCodes.SUBJECT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "updateAssignment"),
+        );
+      }
+      this.logger.debug(`Subject validated: ${subject.name}`);
+      validatedSubjects.push(subjectId);
+    }
+    return validatedSubjects;
+  }
+
+  /**
+   * Updates student assignments for an assignment
+   */
+  private async updateStudentAssignments(
+    assignmentId: string,
+    studentIds: string[],
+    validatedStudents: Set<string>,
+    currentUser: JwtUser,
+  ): Promise<void> {
+    this.logger.debug(`Processing ${studentIds.length} student assignments`);
+    // Remove existing student assignments
+    this.logger.debug("Removing existing student assignments");
+    const existingStudentAssignments =
+      await this.assignmentStudentRepository.findByAssignmentId(assignmentId);
+    this.logger.debug(
+      `Found ${existingStudentAssignments.length} existing student assignments to remove`,
+    );
+    for (const existingAssignment of existingStudentAssignments) {
+      await this.assignmentStudentRepository.deleteAssignmentStudent(
+        existingAssignment.id,
+      );
+      this.logger.debug(
+        `Removed existing student assignment: ${existingAssignment.id}`,
+      );
+    }
+
+    // Add new student assignments
+    if (validatedStudents.size > 0) {
+      this.logger.debug(
+        `Adding ${validatedStudents.size} new student assignments`,
+      );
+      for (const studentId of validatedStudents) {
+        this.logger.debug(
+          `Creating assignment-student relationship for student: ${studentId}`,
+        );
+        await this.assignmentStudentRepository.createAssignmentStudent({
+          assignmentId,
+          studentId,
+          createdBy: currentUser.sub,
+        });
+        this.logger.debug(
+          `Student ${studentId} assigned to assignment ${assignmentId}`,
+        );
+      }
+    } else {
+      this.logger.debug("No new student assignments to add");
+    }
+  }
+
+  /**
+   * Updates subject assignments for an assignment
+   */
+  private async updateSubjectAssignments(
+    assignmentId: string,
+    subjectIds: string[],
+    validatedSubjects: string[],
+    currentUser: JwtUser,
+  ): Promise<void> {
+    this.logger.debug(`Processing ${subjectIds.length} subject assignments`);
+    // Remove existing subject assignments
+    this.logger.debug("Removing existing subject assignments");
+    const existingSubjectAssignments =
+      await this.assignmentSubjectRepository.findByAssignmentId(assignmentId);
+    this.logger.debug(
+      `Found ${existingSubjectAssignments.length} existing subject assignments to remove`,
+    );
+    for (const existingAssignment of existingSubjectAssignments) {
+      await this.assignmentSubjectRepository.deleteAssignmentSubject(
+        existingAssignment.id,
+      );
+      this.logger.debug(
+        `Removed existing subject assignment: ${existingAssignment.id}`,
+      );
+    }
+
+    // Add new subject assignments
+    if (validatedSubjects.length > 0) {
+      this.logger.debug(
+        `Adding ${validatedSubjects.length} new subject assignments`,
+      );
+      for (const subjectId of validatedSubjects) {
+        this.logger.debug(
+          `Creating assignment-subject relationship for subject: ${subjectId}`,
+        );
+        await this.assignmentSubjectRepository.createAssignmentSubject({
+          assignmentId,
+          subjectId,
+          createdBy: currentUser.sub,
+        });
+        this.logger.debug(
+          `Subject ${subjectId} assigned to assignment ${assignmentId}`,
+        );
+      }
+    } else {
+      this.logger.debug("No new subject assignments to add");
+    }
+  }
+
   async updateAssignment(
     id: string,
     data: Partial<Assignment> & {
@@ -525,58 +673,19 @@ export class AssignmentService {
         `Assignment found: ${existingAssignment.title} (created by: ${existingAssignment.createdBy})`,
       );
 
-      // Step 2: Validate ALL students BEFORE making any changes
+      // Step 2: Validate students and subjects
       const { studentIds, subjectIds, ...assignmentData } = data;
-      const validatedStudents = new Set<string>();
-      if (studentIds !== undefined && studentIds.length > 0) {
-        this.logger.debug(
-          `Validating ${studentIds.length} students before updating assignment`,
-        );
-        for (const studentId of studentIds) {
-          this.logger.debug(`Validating student with ID: ${studentId}`);
-          const student = await this.studentRepository.findById(studentId);
-          if (!student) {
-            this.logger.error(`Student with ID ${studentId} not found`);
-            throw new AppException(
-              ErrorCodes.STUDENT_NOT_FOUND,
-              new CustomExceptionSource(
-                this.constructor.name,
-                "updateAssignment",
-              ),
-            );
-          }
-          this.logger.debug(
-            `Student validated: ${student.firstName} ${student.lastName}`,
-          );
-          validatedStudents.add(studentId);
-        }
-      }
+      const validatedStudents =
+        studentIds && studentIds.length > 0
+          ? await this.validateStudentIds(studentIds)
+          : new Set<string>();
 
-      // Step 3: Validate ALL subjects BEFORE making any changes
-      const validatedSubjects: string[] = [];
-      if (subjectIds !== undefined && subjectIds.length > 0) {
-        this.logger.debug(
-          `Validating ${subjectIds.length} subjects before updating assignment`,
-        );
-        for (const subjectId of subjectIds) {
-          this.logger.debug(`Validating subject with ID: ${subjectId}`);
-          const subject = await this.subjectRepository.findById(subjectId);
-          if (!subject) {
-            this.logger.error(`Subject with ID ${subjectId} not found`);
-            throw new AppException(
-              ErrorCodes.SUBJECT_NOT_FOUND,
-              new CustomExceptionSource(
-                this.constructor.name,
-                "updateAssignment",
-              ),
-            );
-          }
-          this.logger.debug(`Subject validated: ${subject.name}`);
-          validatedSubjects.push(subjectId);
-        }
-      }
+      const validatedSubjects =
+        subjectIds && subjectIds.length > 0
+          ? await this.validateSubjectIds(subjectIds)
+          : [];
 
-      // Step 4: All validations passed - NOW update assignment basic fields
+      // Step 3: Update assignment basic fields
       this.logger.debug(
         "All validations passed, updating assignment basic fields",
       );
@@ -590,92 +699,24 @@ export class AssignmentService {
         });
       this.logger.debug(`Assignment basic fields updated successfully`);
 
-      // Step 5: Handle student assignments if provided
+      // Step 4: Handle student assignments if provided
       if (studentIds !== undefined) {
-        this.logger.debug(
-          `Processing ${studentIds.length} student assignments`,
+        await this.updateStudentAssignments(
+          id,
+          studentIds,
+          validatedStudents,
+          currentUser,
         );
-        // Remove existing student assignments
-        this.logger.debug("Removing existing student assignments");
-        const existingStudentAssignments =
-          await this.assignmentStudentRepository.findByAssignmentId(id);
-        this.logger.debug(
-          `Found ${existingStudentAssignments.length} existing student assignments to remove`,
-        );
-        for (const existingAssignment of existingStudentAssignments) {
-          await this.assignmentStudentRepository.deleteAssignmentStudent(
-            existingAssignment.id,
-          );
-          this.logger.debug(
-            `Removed existing student assignment: ${existingAssignment.id}`,
-          );
-        }
-
-        // Add new student assignments
-        if (validatedStudents.size > 0) {
-          this.logger.debug(
-            `Adding ${validatedStudents.size} new student assignments`,
-          );
-          for (const studentId of validatedStudents) {
-            this.logger.debug(
-              `Creating assignment-student relationship for student: ${studentId}`,
-            );
-            await this.assignmentStudentRepository.createAssignmentStudent({
-              assignmentId: id,
-              studentId: studentId,
-              createdBy: currentUser.sub,
-            });
-            this.logger.debug(
-              `Student ${studentId} assigned to assignment ${id}`,
-            );
-          }
-        } else {
-          this.logger.debug("No new student assignments to add");
-        }
       }
 
-      // Step 6: Handle subject assignments if provided
+      // Step 5: Handle subject assignments if provided
       if (subjectIds !== undefined) {
-        this.logger.debug(
-          `Processing ${subjectIds.length} subject assignments`,
+        await this.updateSubjectAssignments(
+          id,
+          subjectIds,
+          validatedSubjects,
+          currentUser,
         );
-        // Remove existing subject assignments
-        this.logger.debug("Removing existing subject assignments");
-        const existingSubjectAssignments =
-          await this.assignmentSubjectRepository.findByAssignmentId(id);
-        this.logger.debug(
-          `Found ${existingSubjectAssignments.length} existing subject assignments to remove`,
-        );
-        for (const existingAssignment of existingSubjectAssignments) {
-          await this.assignmentSubjectRepository.deleteAssignmentSubject(
-            existingAssignment.id,
-          );
-          this.logger.debug(
-            `Removed existing subject assignment: ${existingAssignment.id}`,
-          );
-        }
-
-        // Add new subject assignments
-        if (validatedSubjects.length > 0) {
-          this.logger.debug(
-            `Adding ${validatedSubjects.length} new subject assignments`,
-          );
-          for (const subjectId of validatedSubjects) {
-            this.logger.debug(
-              `Creating assignment-subject relationship for subject: ${subjectId}`,
-            );
-            await this.assignmentSubjectRepository.createAssignmentSubject({
-              assignmentId: id,
-              subjectId: subjectId,
-              createdBy: currentUser.sub,
-            });
-            this.logger.debug(
-              `Subject ${subjectId} assigned to assignment ${id}`,
-            );
-          }
-        } else {
-          this.logger.debug("No new subject assignments to add");
-        }
       }
 
       this.logger.exit("updateAssignment");
@@ -736,31 +777,28 @@ export class AssignmentService {
 
   async getAssignmentsByTutorIdPaginated(
     tutorId: string,
-    page: number = PaginationConfig.DEFAULT_PAGE,
-    limit: number = PaginationConfig.DEFAULT_LIMIT,
-    sortBy: string = PaginationConfig.DEFAULT_SORT_BY,
-    sortOrder: "ASC" | "DESC" = PaginationConfig.DEFAULT_SORT_ORDER,
-    searchParam?: string,
-    createdFrom?: string,
-    createdTo?: string,
+    queryDto: AssignmentSearchPaginationDto,
   ): Promise<PaginatedResponseDto<AssignmentResponseDto>> {
     this.logger.enter("getAssignmentsByTutorIdPaginated");
     this.logger.debug(
       `Fetching paginated assignments by tutor ID with params: ${JSON.stringify(
         {
           tutorId,
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam: searchParam || "none",
-          createdFrom: createdFrom || "none",
-          createdTo: createdTo || "none",
+          page: queryDto.page || PaginationConfig.DEFAULT_PAGE,
+          limit: queryDto.limit || PaginationConfig.DEFAULT_LIMIT,
+          sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+          sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+          searchParam: queryDto.searchParam || "none",
+          createdFrom: queryDto.createdFrom || "none",
+          createdTo: queryDto.createdTo || "none",
         },
       )}`,
     );
 
     try {
+      const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+      const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
       this.logger.debug("Calling repository findByTutorIdPaginated method");
       const tutor = await this.userRepository.findById(tutorId);
       if (!tutor || tutor.type !== UserType.TUTOR) {
@@ -776,13 +814,7 @@ export class AssignmentService {
       const [assignments, total] =
         await this.assignmentRepository.findByTutorIdPaginated(
           tutorId,
-          page,
-          limit,
-          sortBy,
-          sortOrder,
-          searchParam,
-          createdFrom,
-          createdTo,
+          queryDto,
         );
 
       this.logger.debug(

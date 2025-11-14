@@ -13,10 +13,10 @@ import { BaseController } from "@common/controller/base.controller";
 @Controller("health")
 export class HealthController extends BaseController {
   constructor(
-    private health: HealthCheckService,
-    private db: TypeOrmHealthIndicator,
-    private memory: MemoryHealthIndicator,
-    private disk: DiskHealthIndicator,
+    private readonly health: HealthCheckService,
+    private readonly db: TypeOrmHealthIndicator,
+    private readonly memory: MemoryHealthIndicator,
+    private readonly disk: DiskHealthIndicator,
   ) {
     super(HealthController.name);
   }
