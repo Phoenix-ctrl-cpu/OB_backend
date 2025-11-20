@@ -5,6 +5,7 @@ on:
     branches:
       - deploy-prod-be
       - main
+  workflow_dispatch:
 env:
   AWS_REGION: us-west-1
   ECR_REPOSITORY: cardinal-backend-prod
@@ -17,8 +18,8 @@ jobs:
   build-and-deploy:
     name: Build, Push to ECR, and Deploy to ECS
     runs-on: ubuntu-latest
-    # Only deploy on push to develop/main, not on PRs
-    if: github.event_name == 'push'
+    # Deploy on push or manual workflow dispatch
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     
     steps:
       - name: Checkout code
@@ -42,6 +43,8 @@ jobs:
             echo "image_tag=pr-${{ github.event.pull_request.number }}-${{ github.sha }}" >> $GITHUB_OUTPUT
           elif [ "${{ github.ref_name }}" == "main" ]; then
             echo "image_tag=main-${{ github.sha }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" == "deploy-prod-be" ]; then
+            echo "image_tag=deploy-prod-be-${{ github.sha }}" >> $GITHUB_OUTPUT
           else
             echo "image_tag=develop-${{ github.sha }}" >> $GITHUB_OUTPUT
           fi
@@ -63,7 +66,7 @@ jobs:
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
 
       - name: Download current task definition
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           aws ecs describe-task-definition \
             --task-definition ${{ env.ECS_TASK_DEFINITION }} \
@@ -83,7 +86,7 @@ jobs:
           )' > task-def-clean.json
 
       - name: Fill in the new image ID in the Amazon ECS task definition
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         id: task-def
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
@@ -92,7 +95,7 @@ jobs:
           image: ${{ steps.build-image.outputs.image }}
 
       - name: Deploy Amazon ECS task definition
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: aws-actions/amazon-ecs-deploy-task-definition@v1
         with:
           task-definition: ${{ steps.task-def.outputs.task-definition }}
@@ -114,7 +117,7 @@ jobs:
           echo "✅ Build and deployment completed successfully!" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify on failure
-        if: failure() && github.event_name == 'push'
+        if: failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: |
           echo "## Deployment Failed :x:" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
