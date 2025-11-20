@@ -67,11 +67,36 @@ jobs:
 
       - name: Download current task definition
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        id: task-def-download
         run: |
           aws ecs describe-task-definition \
             --task-definition ${{ env.ECS_TASK_DEFINITION }} \
             --region ${{ env.AWS_REGION }} \
             --query taskDefinition > task-definition.json
+          
+          # Display container names for debugging
+          echo "Available container names in task definition:"
+          cat task-definition.json | jq -r '.containerDefinitions[].name' || true
+          
+          # Try to find the container name (first try exact match, then first container)
+          CONTAINER_COUNT=$(cat task-definition.json | jq '.containerDefinitions | length')
+          if [ "$CONTAINER_COUNT" -eq "1" ]; then
+            # If only one container, use its name
+            DETECTED_NAME=$(cat task-definition.json | jq -r '.containerDefinitions[0].name')
+            echo "container_name=$DETECTED_NAME" >> $GITHUB_OUTPUT
+            echo "Using detected container name: $DETECTED_NAME"
+          else
+            # Try to match the configured name
+            if cat task-definition.json | jq -r '.containerDefinitions[].name' | grep -q "^${{ env.CONTAINER_NAME }}$"; then
+              echo "container_name=${{ env.CONTAINER_NAME }}" >> $GITHUB_OUTPUT
+              echo "Using configured container name: ${{ env.CONTAINER_NAME }}"
+            else
+              # Fall back to first container
+              DETECTED_NAME=$(cat task-definition.json | jq -r '.containerDefinitions[0].name')
+              echo "container_name=$DETECTED_NAME" >> $GITHUB_OUTPUT
+              echo "Using first container name: $DETECTED_NAME"
+            fi
+          fi
           
           # Remove fields that cannot be used in RegisterTaskDefinition
           cat task-definition.json | jq 'del(
@@ -91,7 +116,7 @@ jobs:
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-def-clean.json
-          container-name: ${{ env.CONTAINER_NAME }}
+          container-name: ${{ steps.task-def-download.outputs.container_name }}
           image: ${{ steps.build-image.outputs.image }}
 
       - name: Deploy Amazon ECS task definition
