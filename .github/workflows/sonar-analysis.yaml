@@ -2,7 +2,7 @@ name: SonarAnalysis
 on:
   push:
     branches:
-      - develop
+      - deploy-prod-be
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
