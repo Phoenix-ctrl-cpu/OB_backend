@@ -3,7 +3,7 @@ name: Build, Push to ECR, and Deploy to ECS
 on:
   push:
     branches:
-      - deploy
+      - deploy-prod-be
       - main
 env:
   AWS_REGION: us-west-1
