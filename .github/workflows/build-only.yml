@@ -1,0 +1,142 @@
+name: Build, Push to ECR, and Deploy to ECS
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+env:
+  AWS_REGION: us-west-1
+  ECR_REPOSITORY: cardinal-app
+  ECS_CLUSTER: cardinal-dev-cluster
+  ECS_SERVICE: cardinal-dev-task-service  
+  ECS_TASK_DEFINITION: cardinal-dev-task
+  CONTAINER_NAME: cardinal-app
+
+jobs:
+  build-and-deploy:
+    name: Build, Push to ECR, and Deploy to ECS
+    runs-on: cardinal-runner
+    # Only deploy on push to develop/main, not on PRs
+    if: github.event_name == 'push'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Determine image tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            echo "image_tag=pr-${{ github.event.pull_request.number }}-${{ github.sha }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_name }}" == "main" ]; then
+            echo "image_tag=main-${{ github.sha }}" >> $GITHUB_OUTPUT
+          else
+            echo "image_tag=develop-${{ github.sha }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.tag.outputs.image_tag }}
+        run: |
+          # Build Docker image
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}-latest
+          
+          # Push all tags
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.ref_name }}-latest
+          
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Download current task definition
+        if: github.event_name == 'push'
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition ${{ env.ECS_TASK_DEFINITION }} \
+            --region ${{ env.AWS_REGION }} \
+            --query taskDefinition > task-definition.json
+          
+          # Debug: List container names in task definition
+          echo "Container names in task definition:"
+          cat task-definition.json | jq -r '.containerDefinitions[].name' || true
+          
+          # Remove fields that cannot be used in RegisterTaskDefinition
+          cat task-definition.json | jq 'del(
+            .taskDefinitionArn,
+            .revision,
+            .status,
+            .requiresAttributes,
+            .compatibilities,
+            .registeredAt,
+            .registeredBy,
+            .enableFaultInjection
+          )' > task-def-clean.json
+
+      - name: Determine container name
+        if: github.event_name == 'push'
+        id: container-name
+        run: |
+          # Try to get the first container name from task definition
+          CONTAINER_NAME=$(cat task-def-clean.json | jq -r '.containerDefinitions[0].name' 2>/dev/null || echo "")
+          
+          if [ -z "$CONTAINER_NAME" ] || [ "$CONTAINER_NAME" == "null" ]; then
+            # Fallback to the configured container name
+            CONTAINER_NAME="${{ env.CONTAINER_NAME }}"
+            echo "Using configured container name: $CONTAINER_NAME"
+          else
+            echo "Using container name from task definition: $CONTAINER_NAME"
+          fi
+          
+          echo "container_name=$CONTAINER_NAME" >> $GITHUB_OUTPUT
+
+      - name: Fill in the new image ID in the Amazon ECS task definition
+        if: github.event_name == 'push'
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def-clean.json
+          container-name: ${{ steps.container-name.outputs.container_name }}
+          image: ${{ steps.build-image.outputs.image }}
+
+      - name: Deploy Amazon ECS task definition
+        if: github.event_name == 'push'
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Build Summary
+        run: |
+          echo "## Build and Deployment Summary :rocket:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image**: ${{ steps.build-image.outputs.image }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **ECS Cluster**: ${{ env.ECS_CLUSTER }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **ECS Service**: ${{ env.ECS_SERVICE }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Task Definition**: ${{ env.ECS_TASK_DEFINITION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit SHA**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Build and deployment completed successfully!" >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify on failure
+        if: failure() && github.event_name == 'push'
+        run: |
+          echo "## Deployment Failed :x:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The build or deployment to ECS failed. Please check the logs for more details." >> $GITHUB_STEP_SUMMARY

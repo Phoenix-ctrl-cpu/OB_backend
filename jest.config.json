@@ -1,0 +1,44 @@
+{
+  "moduleFileExtensions": [
+    "js",
+    "json",
+    "ts"
+  ],
+  "rootDir": "./",
+  
+  "testEnvironment": "node",
+  "testMatch": [
+    "**/test/**/*.spec.ts",
+    "**/test/**/*.e2e-spec.ts"
+  ],
+  "coverageDirectory": "./coverage",
+  "collectCoverage": true,
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "collectCoverageFrom": [
+    "src/**/*.(t|j)s"
+  ],
+  "testPathIgnorePatterns": [
+    "/node_modules/"
+  ],
+  "coveragePathIgnorePatterns": [
+    "\\main\\.ts$",
+    "\\application\\.ts$",
+    "\\.module\\.ts$",
+    "\\publisher\\.ts$",
+    "\\consumer\\.ts$",
+    "\\.interceptor\\.ts$",
+    "\\.controller\\.ts$"
+  ],
+  "moduleNameMapper":{
+    "^@exception/(.*)$": "<rootDir>/src/common/exception/$1",
+    "^@factories/(.*)$": "<rootDir>/src/common/factories/$1",
+    "^@services/(.*)$": "<rootDir>/src/common/services/$1",
+    "^@constants/(.*)$": "<rootDir>/src/common/constants/$1",
+    "^@utility/(.*)$": "<rootDir>/src/common/utility/$1",
+    "^@data-source/(.*)$": "<rootDir>/src/common/data-source/$1",
+    "^@message/(.*)$": "<rootDir>/src/../message/$1",
+    "^@enums/(.*)$": "<rootDir>/src/enums/$1"
+ }
+}

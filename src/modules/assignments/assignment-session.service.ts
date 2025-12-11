@@ -1,0 +1,811 @@
+import { Injectable, forwardRef, Inject } from "@nestjs/common";
+import { CustomLogger } from "@logger/custom-logger";
+import { AssignmentSessionRepository } from "./repositories/assignment-session.repository";
+import { VersionRepository } from "@common/repositories/version.repository";
+import { AssignmentRepository } from "./repositories/assignment.repository";
+import { AssignmentSession } from "./entities/assignment-session.entity";
+import { ItemType, VersionEvent } from "@common/entities/version.entity";
+import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
+import { JwtUser } from "@common/types/jwt-user.type";
+import { AppException } from "@exception/app.exception";
+import { CustomExceptionSource } from "@exception/custom-exception.types";
+import { ErrorCodes } from "@exception/error-codes";
+import { UserRepository } from "@userRepositories/user.repository";
+import { PaginationConfig } from "@common/config/pagination.config";
+import {
+  PaginatedResponseDto,
+  AssignmentSessionSearchPaginationDto,
+} from "@common/dto/pagination.dto";
+import {
+  CreateAssignmentSessionDto,
+  UpdateAssignmentSessionDto,
+  AssignmentSessionResponseDto,
+  mapAssignmentSessionToResponseDto,
+  mapPaginatedAssignmentSessionsToResponseDto,
+} from "./dto/assignment-session.dto";
+import {
+  SessionVersionHistoryResponseDto,
+  mapSessionVersionToResponseDto,
+} from "./dto/assignment-session-version.dto";
+import { getEndDateString } from "@utility/common.utility";
+import { UserType } from "@common/enums/user.enums";
+import { filterAssignmentSessionsListByRole } from "./utils/assignment-session-fields.util";
+import { AssignmentService } from "./assignment.service";
+
+@Injectable()
+export class AssignmentSessionService {
+  private readonly logger = CustomLogger.create(AssignmentSessionService.name);
+
+  constructor(
+    private readonly assignmentSessionRepository: AssignmentSessionRepository,
+    private readonly versionRepository: VersionRepository,
+    private readonly assignmentRepository: AssignmentRepository,
+    private readonly userRepository: UserRepository,
+    private readonly databaseErrorHandler: DatabaseErrorHandlerService,
+    @Inject(forwardRef(() => AssignmentService))
+    private readonly assignmentService: AssignmentService,
+  ) {}
+
+  /**
+   * Helper method to validate tutor existence and type
+   */
+  private async validateTutor(
+    tutorId: string,
+    methodName: string,
+  ): Promise<void> {
+    this.logger.debug("Validating tutor existence");
+    const tutor = await this.userRepository.findById(tutorId);
+
+    if (!tutor) {
+      this.logger.warn(`Tutor not found with ID: ${tutorId}`);
+      throw new AppException(
+        ErrorCodes.USER_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, methodName),
+      );
+    }
+
+    if (tutor.type !== UserType.TUTOR) {
+      this.logger.warn(
+        `User ${tutorId} is not a tutor in database. User type: ${tutor.type}`,
+      );
+      throw new AppException(
+        {
+          ...ErrorCodes.INSUFFICIENT_PERMISSIONS,
+          errorMessage: "Only tutors can create assignment sessions",
+        },
+        new CustomExceptionSource(this.constructor.name, methodName),
+      );
+    }
+
+    this.logger.debug(
+      `Tutor validated: ${tutor.firstName} ${tutor.lastName} (ID: ${tutor.id})`,
+    );
+  }
+
+  /**
+   * Helper method to extract unique assignment IDs from sessions and generate titles
+   */
+  private async generateTitlesForSessions(
+    sessions: AssignmentSession[],
+  ): Promise<Record<string, string>> {
+    const assignmentIds = [
+      ...new Set(sessions.map((session) => session.assignmentId)),
+    ];
+    this.logger.debug(
+      `Extracted ${assignmentIds.length} unique assignment IDs for title generation`,
+    );
+
+    const titles =
+      await this.assignmentService.generateAssignmentTitles(assignmentIds);
+    this.logger.debug(
+      `Generated titles for ${Object.keys(titles).length} assignments`,
+    );
+
+    return titles;
+  }
+
+  /**
+   * Helper method to enrich session DTOs with generated assignment titles
+   */
+  private enrichSessionsWithTitles(
+    sessionDtos: AssignmentSessionResponseDto[],
+    titles: Record<string, string>,
+  ): AssignmentSessionResponseDto[] {
+    return sessionDtos.map((sessionDto) => {
+      if (sessionDto.assignment && titles[sessionDto.assignmentId]) {
+        sessionDto.assignment.title = titles[sessionDto.assignmentId];
+      }
+      return sessionDto;
+    });
+  }
+
+  async createAssignmentSession(
+    createAssignmentSessionDto: CreateAssignmentSessionDto,
+    currentUser: JwtUser,
+  ): Promise<AssignmentSessionResponseDto> {
+    this.logger.enter("createAssignmentSession");
+    this.logger.debug(
+      `Creating assignment session with data: ${JSON.stringify(createAssignmentSessionDto)} by user: ${currentUser.sub}`,
+    );
+
+    try {
+      // Validate that the tutor exists and get tutor details
+      await this.validateTutor(currentUser.sub, "createAssignmentSession");
+
+      // Validate that the assignment exists
+      this.logger.debug("Validating assignment existence");
+      const assignment = await this.assignmentRepository.findById(
+        createAssignmentSessionDto.assignmentId,
+      );
+      if (!assignment) {
+        this.logger.warn(
+          `Assignment not found with ID: ${createAssignmentSessionDto.assignmentId}`,
+        );
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "createAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment validated: ${assignment.title} (ID: ${assignment.id})`,
+      );
+
+      //   // Calculate end time based on start time and duration
+      const endTimeString = getEndDateString(
+        createAssignmentSessionDto.startTime,
+        createAssignmentSessionDto.duration,
+      );
+
+      this.logger.debug(
+        `Calculated end time: ${endTimeString} (start: ${createAssignmentSessionDto.startTime}, duration: ${createAssignmentSessionDto.duration} minutes)`,
+      );
+
+      // Note: clientPayment and tutorPayment are now calculated dynamically in the response mapping
+      // based on duration and assignment rates
+
+      // Create assignment session data
+      const sessionData = {
+        assignmentId: createAssignmentSessionDto.assignmentId,
+        tutorId: currentUser.sub, // Use current logged-in user ID as tutor ID
+        date: new Date(createAssignmentSessionDto.date),
+        startTime: createAssignmentSessionDto.startTime,
+        endTime: endTimeString,
+        duration: createAssignmentSessionDto.duration,
+        clientPayment: assignment.clientRate,
+        tutorPayment: assignment.tutorRate,
+        notes: createAssignmentSessionDto.notes,
+        createdBy: currentUser.sub,
+      };
+
+      this.logger.debug(
+        `Assignment session data prepared: ${JSON.stringify(sessionData)}`,
+      );
+
+      // Create the assignment session
+      this.logger.debug("Calling repository to create assignment session");
+      const newSession =
+        await this.assignmentSessionRepository.createAssignmentSession(
+          sessionData,
+        );
+
+      this.logger.debug(
+        `Assignment session created successfully: ${newSession.id} (status: ${newSession.status})`,
+      );
+
+      // Map to response DTO
+      const responseDto = mapAssignmentSessionToResponseDto(newSession);
+      this.logger.debug(
+        `Mapped assignment session to response DTO: ${JSON.stringify(responseDto)}`,
+      );
+
+      this.logger.exit("createAssignmentSession");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(`Error creating assignment session`, error);
+      this.logger.exit("createAssignmentSession");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "createAssignmentSession",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAllAssignmentSessionsPaginated(
+    queryDto: AssignmentSessionSearchPaginationDto,
+    currentUser: JwtUser,
+  ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
+    this.logger.enter("getAllAssignmentSessionsPaginated");
+    this.logger.debug(
+      `Fetching paginated assignment sessions with params: ${JSON.stringify({
+        page: queryDto.page || PaginationConfig.DEFAULT_PAGE,
+        limit: queryDto.limit || PaginationConfig.DEFAULT_LIMIT,
+        sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+        sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+        searchParam: queryDto.searchParam || "none",
+        assignmentId: queryDto.assignmentId || "none",
+        createdFrom: queryDto.createdFrom || "none",
+        createdTo: queryDto.createdTo || "none",
+        month: queryDto.month || "none",
+        sessionMonth: queryDto.sessionMonth || "none",
+        userType: currentUser.type,
+      })}`,
+    );
+
+    try {
+      const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+      const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
+      let sessions: AssignmentSession[];
+      let total: number;
+
+      // If user is a tutor, only return sessions for that tutor
+      // If user is Admin, Reader, or Connect, return all sessions
+      if (currentUser.type === UserType.TUTOR) {
+        this.logger.debug(
+          `User is a tutor, calling repository findByTutorIdPaginated method for tutor ID: ${currentUser.sub}`,
+        );
+        [sessions, total] =
+          await this.assignmentSessionRepository.findByTutorIdPaginated(
+            currentUser.sub,
+            queryDto,
+          );
+      } else {
+        this.logger.debug(
+          `User is ${currentUser.type}, calling repository findAndCountPaginated method to get all sessions`,
+        );
+        [sessions, total] =
+          await this.assignmentSessionRepository.findAndCountPaginated(
+            queryDto,
+          );
+      }
+
+      this.logger.debug(
+        `Repository returned ${sessions.length} assignment sessions out of ${total} total`,
+      );
+
+      // Generate assignment titles
+      const titles = await this.generateTitlesForSessions(sessions);
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
+      );
+
+      // Map to response DTO
+      const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
+        data: filterAssignmentSessionsListByRole(
+          sessions,
+          currentUser.type as UserType,
+        ) as AssignmentSession[],
+        total,
+        page,
+        limit,
+      });
+
+      // Add generated titles to the response
+      responseDto.data = this.enrichSessionsWithTitles(
+        responseDto.data,
+        titles,
+      );
+
+      this.logger.debug(
+        `Mapped paginated assignment sessions to response DTO with generated titles`,
+      );
+      this.logger.exit("getAllAssignmentSessionsPaginated");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(`Error fetching paginated assignment sessions`, error);
+      this.logger.exit("getAllAssignmentSessionsPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAllAssignmentSessionsPaginated",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getAssignmentSessionById(
+    id: string,
+    currentUser: JwtUser,
+  ): Promise<AssignmentSessionResponseDto> {
+    this.logger.enter("getAssignmentSessionById");
+    this.logger.debug(
+      `Fetching assignment session with ID: ${id} for user type: ${currentUser.type}`,
+    );
+
+    try {
+      this.logger.debug("Calling repository findById method");
+      const session = await this.assignmentSessionRepository.findById(id);
+
+      if (!session) {
+        this.logger.warn(`Assignment session not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.SESSION_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "getAssignmentSessionById",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment session found: ${session.id} (status: ${session.status})`,
+      );
+
+      // Map to response DTO
+      let responseDto = mapAssignmentSessionToResponseDto(session);
+
+      // Generate and assign title to the assignment if present
+      if (responseDto.assignment && session.assignmentId) {
+        this.logger.debug("Generating title for assignment");
+        const titles = await this.generateTitlesForSessions([session]);
+        const enrichedDtos = this.enrichSessionsWithTitles(
+          [responseDto],
+          titles,
+        );
+        responseDto = enrichedDtos[0];
+        this.logger.debug("Successfully assigned generated title");
+      }
+
+      // Filter response based on user role
+      this.logger.debug(
+        `Applying role-based filtering for user type: ${currentUser.type}`,
+      );
+      const filteredSession = filterAssignmentSessionsListByRole(
+        [session],
+        currentUser.type as UserType,
+      )[0];
+
+      // Map the filtered session to response DTO
+      responseDto = mapAssignmentSessionToResponseDto(
+        filteredSession as AssignmentSession,
+      );
+
+      // Re-apply title if needed (filtering might have removed some fields)
+      if (responseDto.assignment && session.assignmentId) {
+        const titles = await this.generateTitlesForSessions([session]);
+        const enrichedDtos = this.enrichSessionsWithTitles(
+          [responseDto],
+          titles,
+        );
+        responseDto = enrichedDtos[0];
+      }
+
+      this.logger.debug(
+        `Mapped and filtered assignment session to response DTO`,
+      );
+
+      this.logger.exit("getAssignmentSessionById");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(`Error fetching assignment session`, error);
+      this.logger.exit("getAssignmentSessionById");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getAssignmentSessionById",
+        this.constructor.name,
+      );
+    }
+  }
+
+  /**
+   * Helper method to create a version record from an existing session
+   */
+  private async createSessionVersion(
+    existingSession: AssignmentSession,
+    updatedBy: string,
+    event: string,
+  ): Promise<void> {
+    this.logger.enter("createSessionVersion");
+    this.logger.debug(
+      `Creating version record for session: ${existingSession.id} with event: ${event}`,
+    );
+
+    try {
+      // Helper function to format date to YYYY-MM-DD
+      const formatDate = (date: string | Date | null): string | null => {
+        if (!date) return null;
+        if (typeof date === "string") {
+          // If it's already a string, check if it's in correct format
+          if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            return date;
+          }
+          // Try to parse it as a date
+          const parsed = new Date(date);
+          if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toISOString().split("T")[0];
+          }
+          return date;
+        }
+        // If it's a Date object, format it
+        return date.toISOString().split("T")[0];
+      };
+
+      // Create the version record with session data stored as JSON object
+      const sessionObject = {
+        sessionId: existingSession.id,
+        assignmentId: existingSession.assignmentId,
+        tutorId: existingSession.tutorId,
+        date: formatDate(existingSession.date),
+        startTime: existingSession.startTime
+          ? String(existingSession.startTime).substring(0, 8)
+          : null,
+        endTime: existingSession.endTime
+          ? String(existingSession.endTime).substring(0, 8)
+          : null,
+        duration: existingSession.duration || null,
+        clientPayment: existingSession.clientPayment || null,
+        tutorPayment: existingSession.tutorPayment || null,
+        status: existingSession.status,
+        notes: existingSession.notes || null,
+        isDeleted: existingSession.isDeleted,
+        createdAt: existingSession.createdAt,
+        updatedAt: existingSession.updatedAt,
+        createdBy: existingSession.createdBy,
+        updatedBy: existingSession.updatedBy,
+      };
+
+      await this.versionRepository.createVersion({
+        itemType: ItemType.ASSIGNMENT_SESSION,
+        itemId: existingSession.id,
+        event,
+        object: sessionObject,
+        createdBy: updatedBy,
+      });
+
+      this.logger.debug(
+        `Version created successfully for session ${existingSession.id} with event ${event}`,
+      );
+      this.logger.exit("createSessionVersion");
+    } catch (error) {
+      this.logger.error(
+        `Error creating session version for session ${existingSession.id}`,
+        error,
+      );
+      this.logger.exit("createSessionVersion");
+      throw error;
+    }
+  }
+
+  async updateAssignmentSession(
+    id: string,
+    updateAssignmentSessionDto: UpdateAssignmentSessionDto,
+    currentUser: JwtUser,
+  ): Promise<AssignmentSessionResponseDto> {
+    this.logger.enter("updateAssignmentSession");
+    this.logger.debug(
+      `Updating assignment session with ID: ${id} by user: ${currentUser.sub}`,
+    );
+    this.logger.debug(
+      `Update data: ${JSON.stringify(updateAssignmentSessionDto)}`,
+    );
+
+    try {
+      // Check if assignment session exists
+      this.logger.debug("Checking if assignment session exists");
+      const existingSession =
+        await this.assignmentSessionRepository.findById(id);
+      if (!existingSession) {
+        this.logger.warn(`Assignment session not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND, // We can reuse this error code or create a new one
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment session found: ${existingSession.id} (status: ${existingSession.status})`,
+      );
+
+      // Create a version record of the current state before updating
+      this.logger.debug("Creating version record before updating");
+      await this.createSessionVersion(
+        existingSession,
+        currentUser.sub,
+        VersionEvent.UPDATE,
+      );
+      this.logger.debug("Version record created successfully");
+
+      // Prepare update data
+      // Exclude date from spread since it needs to be converted from string to Date
+      const { date, ...restUpdateData } = updateAssignmentSessionDto;
+      const updateData: Partial<AssignmentSession> = {
+        ...restUpdateData,
+        updatedBy: currentUser.sub,
+      };
+
+      // Handle date field - convert string to Date
+      if (date) {
+        updateData.date = new Date(date);
+      }
+
+      // Recalculate end time if startTime or duration is updated
+      const dateToUse = updateData.date || existingSession.date;
+      const startTimeToUse = updateData.startTime || existingSession.startTime;
+      const durationToUse = updateData.duration || existingSession.duration;
+
+      if (dateToUse && startTimeToUse && durationToUse) {
+        const endTimeString = getEndDateString(startTimeToUse, durationToUse);
+        updateData.endTime = endTimeString;
+        this.logger.debug(
+          `Recalculated end time: ${endTimeString} (start: ${startTimeToUse}, duration: ${durationToUse} minutes)`,
+        );
+      }
+
+      // Note: clientPayment and tutorPayment are now calculated dynamically in the response mapping
+      // No need to calculate and store them here
+
+      this.logger.debug(`Update data prepared: ${JSON.stringify(updateData)}`);
+
+      // Update the assignment session
+      this.logger.debug("Calling repository to update assignment session");
+      const updatedSession =
+        await this.assignmentSessionRepository.updateAssignmentSession(
+          id,
+          updateData,
+        );
+
+      if (!updatedSession) {
+        this.logger.error(`Failed to update assignment session with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_UPDATE_FAILED, // We can reuse this error code or create a new one
+          new CustomExceptionSource(
+            this.constructor.name,
+            "updateAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment session updated successfully: ${updatedSession.id} (status: ${updatedSession.status})`,
+      );
+
+      // Map to response DTO
+      const responseDto = mapAssignmentSessionToResponseDto(updatedSession);
+      this.logger.debug(
+        `Mapped assignment session to response DTO: ${JSON.stringify(responseDto)}`,
+      );
+
+      this.logger.exit("updateAssignmentSession");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(`Error updating assignment session`, error);
+      this.logger.exit("updateAssignmentSession");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "updateAssignmentSession",
+        this.constructor.name,
+      );
+    }
+  }
+
+  /**
+   * Get version history for a specific session
+   */
+  async getSessionVersionHistory(
+    sessionId: string,
+  ): Promise<SessionVersionHistoryResponseDto> {
+    this.logger.enter("getSessionVersionHistory");
+    this.logger.debug(`Getting version history for session ID: ${sessionId}`);
+
+    try {
+      // Check if the session exists
+      const session =
+        await this.assignmentSessionRepository.findById(sessionId);
+      if (!session) {
+        this.logger.warn(`Session not found with ID: ${sessionId}`);
+        throw new AppException(
+          ErrorCodes.SESSION_NOT_FOUND,
+          new CustomExceptionSource(
+            this.constructor.name,
+            "getSessionVersionHistory",
+          ),
+        );
+      }
+
+      // Get all versions for this session
+      const versions =
+        await this.versionRepository.findVersionsBySessionId(sessionId);
+
+      this.logger.debug(
+        `Found ${versions.length} versions for session ${sessionId}`,
+      );
+
+      // Map versions to response DTOs
+      const versionDtos = versions.map(mapSessionVersionToResponseDto);
+
+      const response: SessionVersionHistoryResponseDto = {
+        sessionId,
+        totalVersions: versions.length,
+        versions: versionDtos,
+      };
+
+      this.logger.exit("getSessionVersionHistory");
+      return response;
+    } catch (error) {
+      this.logger.error(
+        `Error getting version history for session ${sessionId}`,
+        error,
+      );
+      this.logger.exit("getSessionVersionHistory");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getSessionVersionHistory",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async deleteAssignmentSession(
+    id: string,
+    currentUser: JwtUser,
+  ): Promise<{ success: boolean }> {
+    this.logger.enter("deleteAssignmentSession");
+    this.logger.debug(
+      `Deleting assignment session with ID: ${id} by user: ${currentUser.sub}`,
+    );
+
+    try {
+      // Check if assignment session exists
+      this.logger.debug("Checking if assignment session exists");
+      const existingSession =
+        await this.assignmentSessionRepository.findById(id);
+      if (!existingSession) {
+        this.logger.warn(`Assignment session not found with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_NOT_FOUND, // We can reuse this error code or create a new one
+          new CustomExceptionSource(
+            this.constructor.name,
+            "deleteAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment session found: ${existingSession.id} (status: ${existingSession.status})`,
+      );
+
+      // Create a version record of the current state before deleting
+      this.logger.debug("Creating version record before deleting");
+      await this.createSessionVersion(
+        existingSession,
+        currentUser.sub,
+        VersionEvent.DESTROY,
+      );
+      this.logger.debug("Version record created successfully");
+
+      // Delete the assignment session
+      this.logger.debug("Calling repository to delete assignment session");
+      const deleted =
+        await this.assignmentSessionRepository.deleteAssignmentSession(
+          id,
+          currentUser.sub,
+        );
+
+      if (!deleted) {
+        this.logger.error(`Failed to delete assignment session with ID: ${id}`);
+        throw new AppException(
+          ErrorCodes.ASSIGNMENT_UPDATE_FAILED, // We can reuse this error code or create a new one
+          new CustomExceptionSource(
+            this.constructor.name,
+            "deleteAssignmentSession",
+          ),
+        );
+      }
+
+      this.logger.debug(
+        `Assignment session deleted successfully with ID: ${id}`,
+      );
+      this.logger.exit("deleteAssignmentSession");
+      return { success: true };
+    } catch (error) {
+      this.logger.error(`Error deleting assignment session`, error);
+      this.logger.exit("deleteAssignmentSession");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "deleteAssignmentSession",
+        this.constructor.name,
+      );
+    }
+  }
+
+  async getMySessionsPaginated(
+    tutorId: string,
+    queryDto: AssignmentSessionSearchPaginationDto,
+  ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
+    this.logger.enter("getMySessionsPaginated");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
+    this.logger.debug(
+      `Fetching paginated assignment sessions for tutor ${tutorId} with params: ${JSON.stringify(
+        {
+          page,
+          limit,
+          sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+          sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+          searchParam: queryDto.searchParam || "none",
+          sessionMonth: queryDto.sessionMonth || "none",
+        },
+      )}`,
+    );
+
+    try {
+      // Validate that the tutor exists
+      await this.validateTutor(tutorId, "getMySessionsPaginated");
+
+      this.logger.debug("Calling repository findByTutorIdPaginated method");
+      const [sessions, total] =
+        await this.assignmentSessionRepository.findByTutorIdPaginated(
+          tutorId,
+          queryDto,
+        );
+
+      this.logger.debug(
+        `Repository returned ${sessions.length} assignment sessions out of ${total} total for tutor ${tutorId}`,
+      );
+
+      // Generate assignment titles
+      const titles = await this.generateTitlesForSessions(sessions);
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
+      );
+
+      // Filter sessions by role first (before mapping to DTO)
+      const filteredSessions = filterAssignmentSessionsListByRole(
+        sessions,
+        UserType.TUTOR,
+      ) as AssignmentSession[];
+
+      // Then map to response DTO
+      const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
+        data: filteredSessions,
+        total,
+        page,
+        limit,
+      });
+
+      // Add generated titles to the response
+      responseDto.data = this.enrichSessionsWithTitles(
+        responseDto.data,
+        titles,
+      );
+
+      this.logger.debug(
+        `Mapped paginated assignment sessions to response DTO with generated titles`,
+      );
+      this.logger.exit("getMySessionsPaginated");
+      return responseDto;
+    } catch (error) {
+      this.logger.error(
+        `Error fetching paginated assignment sessions for tutor`,
+        error,
+      );
+      this.logger.exit("getMySessionsPaginated");
+      this.databaseErrorHandler.handleDatabaseError(
+        error,
+        "getMySessionsPaginated",
+        this.constructor.name,
+      );
+    }
+  }
+}
