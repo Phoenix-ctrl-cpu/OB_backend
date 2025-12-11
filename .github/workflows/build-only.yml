@@ -3,15 +3,14 @@ name: Build, Push to ECR, and Deploy to ECS
 on:
   push:
     branches:
-      - develop
       - main
 env:
   AWS_REGION: us-west-1
-  ECR_REPOSITORY: cardinal-app
-  ECS_CLUSTER: cardinal-dev-cluster
-  ECS_SERVICE: cardinal-dev-task-service  
-  ECS_TASK_DEFINITION: cardinal-dev-task
-  CONTAINER_NAME: cardinal-app
+  ECR_REPOSITORY: cardinal-backend-prod
+  ECS_CLUSTER: cardinal-prod-cluster
+  ECS_SERVICE: cardinal-prod-backend-service
+  ECS_TASK_DEFINITION: cardinal-prod-backend-task
+  CONTAINER_NAME: cardinal-backend-prod
 
 jobs:
   build-and-deploy:
