@@ -360,17 +360,22 @@ export class SubjectService extends BaseService {
   async getTutorsBySubject(
     subjectId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<TutorSubjectListResponseDto> {
     return this.executeWithErrorHandling("getTutorsBySubject", async () => {
       // Validate that the subject exists
       await this.findSubjectOrThrow(subjectId, "getTutorsBySubject");
 
-      const tutorSubjects =
-        await this.tutorSubjectRepository.getTutorsBySubject(subjectId);
+      const [tutorSubjects, total] =
+        await this.tutorSubjectRepository.getTutorsBySubjectPaginated(
+          subjectId,
+          page,
+          limit,
+        );
 
       const response = this.buildTutorSubjectPaginatedResponse(
         tutorSubjects,
+        total,
         page,
         limit,
       );
@@ -389,17 +394,22 @@ export class SubjectService extends BaseService {
   async getSubjectsByTutor(
     tutorId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<TutorSubjectListResponseDto> {
     return this.executeWithErrorHandling("getSubjectsByTutor", async () => {
       // Validate that the tutor exists and is a tutor
       await this.validateTutor(tutorId, "getSubjectsByTutor");
 
-      const tutorSubjects =
-        await this.tutorSubjectRepository.getSubjectsByTutor(tutorId);
+      const [tutorSubjects, total] =
+        await this.tutorSubjectRepository.getSubjectsByTutorPaginated(
+          tutorId,
+          page,
+          limit,
+        );
 
       const response = this.buildTutorSubjectPaginatedResponse(
         tutorSubjects,
+        total,
         page,
         limit,
       );
@@ -417,15 +427,17 @@ export class SubjectService extends BaseService {
    */
   async getAllTutorSubjectAssignments(
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<TutorSubjectListResponseDto> {
     return this.executeWithErrorHandling(
       "getAllTutorSubjectAssignments",
       async () => {
-        const tutorSubjects = await this.tutorSubjectRepository.findAll();
+        const [tutorSubjects, total] =
+          await this.tutorSubjectRepository.findAllPaginated(page, limit);
 
         const response = this.buildTutorSubjectPaginatedResponse(
           tutorSubjects,
+          total,
           page,
           limit,
         );
@@ -595,7 +607,7 @@ export class SubjectService extends BaseService {
   async getStudentsBySubject(
     subjectId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<StudentSubjectListResponseDto> {
     return this.executeWithErrorHandling("getStudentsBySubject", async () => {
       this.logger.debug(`Getting students for subject ${subjectId}`);
@@ -622,7 +634,7 @@ export class SubjectService extends BaseService {
   async getSubjectsByStudent(
     studentId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<StudentSubjectListResponseDto> {
     return this.executeWithErrorHandling("getSubjectsByStudent", async () => {
       this.logger.debug(`Getting subjects for student ${studentId}`);
@@ -648,7 +660,7 @@ export class SubjectService extends BaseService {
 
   async getAllStudentSubjectAssignments(
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<StudentSubjectListResponseDto> {
     return this.executeWithErrorHandling(
       "getAllStudentSubjectAssignments",
@@ -756,17 +768,14 @@ export class SubjectService extends BaseService {
    */
   private buildTutorSubjectPaginatedResponse(
     tutorSubjects: unknown[],
+    total: number,
     page: number,
     limit: number,
   ): TutorSubjectListResponseDto {
-    const total = tutorSubjects.length;
     const totalPages = Math.ceil(total / limit);
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedData = tutorSubjects.slice(startIndex, endIndex);
 
     return {
-      data: paginatedData.map(mapTutorSubjectToResponseDto),
+      data: tutorSubjects.map(mapTutorSubjectToResponseDto),
       page,
       limit,
       total,

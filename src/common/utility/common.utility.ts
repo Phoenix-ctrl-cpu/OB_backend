@@ -5,10 +5,24 @@
  * @returns end date in HH:MM format
  */
 export const getEndDateString = (
-  startDate: string,
+  startDate: string | null | undefined,
   duration: number,
 ): string => {
-  const [startHours, startMinutes] = startDate.split(":").map(Number);
+  if (!startDate) {
+    return "00:00"; // Default fallback
+  }
+
+  const timeParts = startDate.split(":");
+  if (timeParts.length !== 2) {
+    return "00:00"; // Default fallback for invalid format
+  }
+
+  const [startHours, startMinutes] = timeParts.map(Number);
+
+  if (Number.isNaN(startHours) || Number.isNaN(startMinutes)) {
+    return "00:00"; // Default fallback for invalid numbers
+  }
+
   const totalStartMinutes = startHours * 60 + startMinutes;
   const totalEndMinutes = totalStartMinutes + duration;
   const endHours = Math.floor(totalEndMinutes / 60) % 24;
@@ -121,9 +135,25 @@ export const isNotFutureInPST = (
   dateString: string,
   timeString: string = "00:00",
 ): boolean => {
+  // Validate inputs
+  if (!dateString || !timeString) {
+    return false; // If invalid inputs, consider it as future (safer default)
+  }
+
   // Parse input date and time
   const [inputYear, inputMonth, inputDay] = dateString.split("-").map(Number);
   const [inputHour, inputMinute] = timeString.split(":").map(Number);
+
+  // Validate parsed values
+  if (
+    Number.isNaN(inputYear) ||
+    Number.isNaN(inputMonth) ||
+    Number.isNaN(inputDay) ||
+    Number.isNaN(inputHour) ||
+    Number.isNaN(inputMinute)
+  ) {
+    return false; // If parsing fails, consider it as future (safer default)
+  }
 
   // Get current PST components
   const currentPST = getCurrentPSTComponents();

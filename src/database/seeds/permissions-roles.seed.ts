@@ -246,6 +246,8 @@ const ROLE_PERMISSIONS = {
     "assignment:grade",
     "assignment:read-student-parent",
 
+    "sessionVersion:read",
+
     "session:read",
     "session:update",
     "session:delete",
@@ -450,6 +452,36 @@ function validateRolePermissions(): void {
 }
 
 /**
+ * Generic helper to insert/update records with conflict handling
+ */
+async function upsertRecord(
+  queryRunner: QueryRunner,
+  tableName: string,
+  conflictColumn: string,
+  name: string,
+  itemType: "permission" | "role",
+): Promise<{ id: string; was_inserted: boolean } | null> {
+  try {
+    const result: { id: string; was_inserted: boolean }[] =
+      (await queryRunner.query(
+        `INSERT INTO ${tableName} (id, name, created_at, updated_at, is_deleted) 
+         VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
+         ON CONFLICT (${conflictColumn}) 
+         DO UPDATE SET 
+           updated_at = CURRENT_TIMESTAMP,
+           is_deleted = false
+         RETURNING id, (xmax = 0) AS was_inserted`,
+        [name],
+      )) as { id: string; was_inserted: boolean }[];
+
+    return result[0];
+  } catch (error) {
+    console.error(`  ❌ Error processing ${itemType} ${name}:`, error);
+    return null;
+  }
+}
+
+/**
  * Seeds permissions into the database
  * @returns Map of permission name to permission ID, and insertion/update counts
  */
@@ -464,33 +496,24 @@ async function seedPermissions(queryRunner: QueryRunner): Promise<{
   let updated = 0;
 
   for (const permission of PERMISSIONS) {
-    try {
-      const result: { id: string; was_inserted: boolean }[] =
-        (await queryRunner.query(
-          `INSERT INTO permissions (id, name, created_at, updated_at, is_deleted) 
-           VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-           ON CONFLICT (name) 
-           DO UPDATE SET 
-             updated_at = CURRENT_TIMESTAMP,
-             is_deleted = false
-           RETURNING id, (xmax = 0) AS was_inserted`,
-          [permission.name],
-        )) as { id: string; was_inserted: boolean }[];
+    const result = await upsertRecord(
+      queryRunner,
+      "permissions",
+      "name",
+      permission.name,
+      "permission",
+    );
 
-      permissionMap.set(permission.name, result[0].id);
+    if (result) {
+      permissionMap.set(permission.name, result.id);
 
-      if (result[0].was_inserted) {
+      if (result.was_inserted) {
         inserted++;
         console.log(`  ➕ Inserted permission: ${permission.name}`);
       } else {
         updated++;
         console.log(`  🔄 Updated permission: ${permission.name}`);
       }
-    } catch (error) {
-      console.error(
-        `  ❌ Error processing permission ${permission.name}:`,
-        error,
-      );
     }
   }
 
@@ -512,30 +535,24 @@ async function seedRoles(queryRunner: QueryRunner): Promise<{
   let updated = 0;
 
   for (const role of ROLES) {
-    try {
-      const result: { id: string; was_inserted: boolean }[] =
-        (await queryRunner.query(
-          `INSERT INTO roles (id, name, created_at, updated_at, is_deleted) 
-           VALUES (uuid_generate_v4(), $1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-           ON CONFLICT (name) 
-           DO UPDATE SET 
-             updated_at = CURRENT_TIMESTAMP,
-             is_deleted = false
-           RETURNING id, (xmax = 0) AS was_inserted`,
-          [role.name],
-        )) as { id: string; was_inserted: boolean }[];
+    const result = await upsertRecord(
+      queryRunner,
+      "roles",
+      "name",
+      role.name,
+      "role",
+    );
 
-      roleMap.set(role.name, result[0].id);
+    if (result) {
+      roleMap.set(role.name, result.id);
 
-      if (result[0].was_inserted) {
+      if (result.was_inserted) {
         inserted++;
         console.log(`  ➕ Inserted role: ${role.name}`);
       } else {
         updated++;
         console.log(`  🔄 Updated role: ${role.name}`);
       }
-    } catch (error) {
-      console.error(`  ❌ Error processing role ${role.name}:`, error);
     }
   }
 
@@ -598,18 +615,39 @@ function findRelationshipsToRemove(
     permission_name: string;
   }[],
   seedPermissionIds: Set<string>,
-  roleName: string,
+  roleName?: string,
 ): string[] {
   const toRemove: string[] = [];
   for (const relationship of currentRelationships) {
     if (!seedPermissionIds.has(relationship.permission_id)) {
       toRemove.push(relationship.id);
-      console.log(
-        `  🗑️  Removing ${relationship.permission_name} from ${roleName}`,
-      );
+      if (roleName) {
+        console.log(
+          `  🗑️  Removing ${relationship.permission_name} from ${roleName}`,
+        );
+      } else {
+        console.log(
+          `  🗑️  Removing relationship for deleted permission: ${relationship.permission_name}`,
+        );
+      }
     }
   }
   return toRemove;
+}
+
+/**
+ * Helper function to delete role-permission relationships by IDs
+ */
+async function deleteRolePermissionRelationships(
+  queryRunner: QueryRunner,
+  relationshipIds: string[],
+): Promise<void> {
+  if (relationshipIds.length > 0) {
+    await queryRunner.query(
+      `DELETE FROM role_permissions WHERE id = ANY($1::uuid[])`,
+      [relationshipIds],
+    );
+  }
 }
 
 /**
@@ -851,28 +889,21 @@ async function cleanupRemovedRolePermissions(
     }[];
 
     // Find relationships for permissions not in seed
-    const toRemove: string[] = [];
-    for (const rp of allRolePermissions) {
-      if (!seedPermissionIds.has(rp.permission_id)) {
-        toRemove.push(rp.id);
-        console.log(
-          `  🗑️  Removing relationship for deleted permission: ${rp.permission_name}`,
-        );
-      }
-    }
+    const toRemove = findRelationshipsToRemove(
+      allRolePermissions,
+      seedPermissionIds,
+    );
 
     // Remove the role-permission relationships
-    if (toRemove.length > 0) {
-      await queryRunner.query(
-        `DELETE FROM role_permissions WHERE id = ANY($1::uuid[])`,
-        [toRemove],
-      );
-      removedCount = toRemove.length;
+    await deleteRolePermissionRelationships(queryRunner, toRemove);
+    removedCount = toRemove.length;
+
+    if (removedCount === 0) {
+      console.log("  ✅ No role-permission relationships to clean up");
+    } else {
       console.log(
         `  ✅ Removed ${removedCount} role-permission relationship(s)`,
       );
-    } else {
-      console.log("  ✅ No role-permission relationships to clean up");
     }
   } catch (error) {
     console.error("  ❌ Error during role-permission cleanup:", error);

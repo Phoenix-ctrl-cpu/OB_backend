@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Repository, Between } from "typeorm";
+import { Repository, Between, FindOptionsWhere } from "typeorm";
 import { InjectRepository } from "@nestjs/typeorm";
 import { CustomLogger } from "@logger/custom-logger";
 import { AssignmentSession } from "@assignmentEntities/assignment-session.entity";
@@ -228,50 +228,10 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     );
 
     // Build order object - handle date field specially for proper sorting
-    const order: Record<string, "ASC" | "DESC"> = {};
-    if (validatedSortBy === "date") {
-      // For date field, use raw SQL ordering to handle string dates properly
-      // TypeORM will use the field name directly, which works for YYYY-MM-DD format
-      order.date = sortOrder;
-      // Also add a secondary sort by createdAt for consistent ordering when dates are equal
-      order.createdAt = "DESC";
-    } else {
-      order[validatedSortBy] = sortOrder;
-    }
+    const order = this.buildOrderObject(validatedSortBy, sortOrder);
 
     // Build where clause with search parameter and filters
-    const baseConditions: Record<string, unknown> = {
-      isDeleted: false,
-    };
-    this.logger.debug(
-      `Initial base conditions: ${JSON.stringify(baseConditions)}`,
-    );
-
-    // Add assignment filter if provided
-    if (queryDto.assignmentId) {
-      baseConditions.assignmentId = queryDto.assignmentId;
-      this.logger.debug(`Added assignment filter: ${queryDto.assignmentId}`);
-    }
-
-    // Apply date filters in priority order:
-    // 1. createdFrom/createdTo (highest priority) - filters by createdAt
-    // 2. month (only if createdFrom/createdTo not provided) - filters by session date field
-    // 3. sessionMonth (filters by session date field, independent)
-    if (queryDto.createdFrom || queryDto.createdTo) {
-      // If createdFrom/createdTo are provided, use them (highest priority)
-      this.applyDateFilters(baseConditions, queryDto);
-      this.logger.debug(
-        `Applied date filters (createdFrom/createdTo) - month filter will be ignored`,
-      );
-    } else if (queryDto.month) {
-      // Apply month filter to session date field (not createdAt)
-      this.applyMonthFilterToDate(baseConditions, queryDto);
-      this.logger.debug(`Applied month filter to session date field`);
-    }
-
-    // sessionMonth filters by the 'date' field, so it's independent and always applied if provided
-    this.applySessionMonthFilter(baseConditions, queryDto, true);
-
+    const baseConditions = this.buildBaseConditionsAndFilters(queryDto);
     this.logger.debug(
       `All filters applied. Final base conditions: ${JSON.stringify(baseConditions)}`,
     );
@@ -285,79 +245,13 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     // Use QueryBuilder for date sorting to ensure proper DESC ordering
     // This handles string dates (YYYY-MM-DD format) correctly
     if (validatedSortBy === "date") {
-      const queryBuilder = this.repository
-        .createQueryBuilder("session")
-        .leftJoinAndSelect("session.assignment", "assignment")
-        .leftJoinAndSelect("session.tutor", "tutor")
-        .leftJoinAndSelect("session.createdByUser", "createdByUser")
-        .leftJoinAndSelect("session.updatedByUser", "updatedByUser");
-
-      // Apply where conditions - QueryBuilder accepts FindOptionsWhere format
-      if (Array.isArray(whereConditions)) {
-        queryBuilder.where(whereConditions[0]);
-        for (let i = 1; i < whereConditions.length; i++) {
-          queryBuilder.orWhere(whereConditions[i]);
-        }
-      } else {
-        queryBuilder.where(whereConditions);
-      }
-
-      // Fetch ALL matching results first (without pagination) so we can sort properly
-      const allResults = await queryBuilder.getManyAndCount();
-      const [allSessions, total] = allResults;
-
-      const sortedSessions = [...allSessions].sort((a, b) => {
-        // Handle NULL dates - put them at the end
-        if (!a.date && !b.date) return 0;
-        if (!a.date) return 1; // NULL dates go to the end
-        if (!b.date) return -1; // NULL dates go to the end
-
-        // Convert to comparable strings (YYYY-MM-DD format) for reliable comparison
-        const getDateString = (
-          date: Date | string | null | undefined,
-        ): string => {
-          if (!date) return "";
-          if (date instanceof Date) {
-            // Convert Date to YYYY-MM-DD string using UTC to avoid timezone issues
-            const year = date.getUTCFullYear();
-            const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-            const day = String(date.getUTCDate()).padStart(2, "0");
-            return `${year}-${month}-${day}`;
-          }
-          if (typeof date === "string") {
-            // Extract YYYY-MM-DD part (remove time if present)
-            const datePart = date.includes("T") ? date.split("T")[0] : date;
-            return datePart || "";
-          }
-          return String(date);
-        };
-
-        const dateAStr = getDateString(a.date);
-        const dateBStr = getDateString(b.date);
-
-        // DESC order: newer dates first (Dec 8 "2025-12-08" before Dec 7 "2025-12-07")
-        // JavaScript sort: if compare(a, b) returns positive, b comes before a
-        // For DESC: we want "2025-12-08" (b) before "2025-12-07" (a)
-        // Direct string comparison: "2025-12-08" > "2025-12-07" is true
-        // So we return positive when b > a to put b before a
-        if (dateBStr > dateAStr) {
-          return 1; // b is newer, return positive so b comes before a
-        }
-        if (dateBStr < dateAStr) {
-          return -1; // a is newer, return negative so a comes before b
-        }
-        return 0; // Equal dates
-      });
-
-      // Apply pagination AFTER sorting
-      const startIndex = (page - 1) * limit;
-      const endIndex = startIndex + limit;
-      const paginatedSessions = sortedSessions.slice(startIndex, endIndex);
-
-      this.logger.debug(
-        `Query completed. Found ${total} total sessions, sorted by date DESC, returning page ${page} (${paginatedSessions.length} sessions from index ${startIndex} to ${endIndex})`,
+      return this.executeDateSortedQuery(
+        whereConditions,
+        validatedSortBy,
+        sortOrder,
+        page,
+        limit,
       );
-      return [paginatedSessions, total];
     }
 
     const findOptions = this.buildFindOptions(
@@ -404,51 +298,13 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
       )}`,
     );
     // Build order object - handle date field specially for proper sorting
-    const order: Record<string, "ASC" | "DESC"> = {};
-    if (safeSortBy === "date") {
-      // For date field, use raw SQL ordering to handle string dates properly
-      // TypeORM will use the field name directly, which works for YYYY-MM-DD format
-      order.date = sortOrder;
-      // Also add a secondary sort by createdAt for consistent ordering when dates are equal
-      order.createdAt = "DESC";
-    } else {
-      order[safeSortBy] = sortOrder;
-    }
+    const order = this.buildOrderObject(safeSortBy, sortOrder);
 
     // Build where clause with tutor filter and date filters
-    const baseConditions: Record<string, unknown> = {
-      isDeleted: false,
-      tutorId: tutorId,
-    };
-    this.logger.debug(
-      `Initial base conditions: ${JSON.stringify(baseConditions)}`,
+    const baseConditions = this.buildBaseConditionsAndFilters(
+      queryDto,
+      tutorId,
     );
-
-    // Add assignment filter if provided
-    if (queryDto.assignmentId) {
-      baseConditions.assignmentId = queryDto.assignmentId;
-      this.logger.debug(`Added assignment filter: ${queryDto.assignmentId}`);
-    }
-
-    // Apply date filters in priority order:
-    // 1. createdFrom/createdTo (highest priority) - filters by createdAt
-    // 2. month (only if createdFrom/createdTo not provided) - filters by session date field
-    // 3. sessionMonth (filters by session date field, independent)
-    if (queryDto.createdFrom || queryDto.createdTo) {
-      // If createdFrom/createdTo are provided, use them (highest priority)
-      this.applyDateFilters(baseConditions, queryDto);
-      this.logger.debug(
-        `Applied date filters (createdFrom/createdTo) - month filter will be ignored`,
-      );
-    } else if (queryDto.month) {
-      // Apply month filter to session date field (not createdAt)
-      this.applyMonthFilterToDate(baseConditions, queryDto);
-      this.logger.debug(`Applied month filter to session date field`);
-    }
-
-    // sessionMonth filters by the 'date' field, so it's independent and always applied if provided
-    this.applySessionMonthFilter(baseConditions, queryDto, false);
-
     this.logger.debug(
       `All filters applied. Final base conditions: ${JSON.stringify(baseConditions)}`,
     );
@@ -462,82 +318,15 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     // Use QueryBuilder for date sorting to ensure proper DESC ordering
     // This handles string dates (YYYY-MM-DD format) correctly
     if (safeSortBy === "date") {
-      const queryBuilder = this.repository
-        .createQueryBuilder("session")
-        .leftJoinAndSelect("session.assignment", "assignment")
-        .leftJoinAndSelect("session.tutor", "tutor")
-        .leftJoinAndSelect("session.createdByUser", "createdByUser")
-        .leftJoinAndSelect("session.updatedByUser", "updatedByUser");
-
-      // Apply where conditions - QueryBuilder accepts FindOptionsWhere format
-      if (Array.isArray(whereConditions)) {
-        queryBuilder.where(whereConditions[0]);
-        for (let i = 1; i < whereConditions.length; i++) {
-          queryBuilder.orWhere(whereConditions[i]);
-        }
-      } else {
-        queryBuilder.where(whereConditions);
-      }
-
-      // Fetch ALL matching results first (without pagination) so we can sort properly
-      const allResults = await queryBuilder.getManyAndCount();
-      const [allSessions, total] = allResults;
-
-      // Sort ALL results by date DESC (newest dates first: Dec 8, Dec 7, Dec 6, etc.)
-      // Dates come as strings in YYYY-MM-DD format, so we can compare them directly
-      // this.logger.debug(
-      //   `Before sorting: First 3 dates are: ${allSessions.slice(0, 3).map((s) => s.date).join(", ")}`,
-      // );
-      const sortedSessions = [...allSessions].sort((a, b) => {
-        // Handle NULL dates - put them at the end
-        if (!a.date && !b.date) return 0;
-        if (!a.date) return 1; // NULL dates go to the end
-        if (!b.date) return -1; // NULL dates go to the end
-
-        // Convert to comparable strings (YYYY-MM-DD format) for reliable comparison
-        const getDateString = (
-          date: Date | string | null | undefined,
-        ): string => {
-          if (!date) return "";
-          if (date instanceof Date) {
-            // Convert Date to YYYY-MM-DD string using toISOString() and extracting date part
-            return date.toISOString().split("T")[0];
-          }
-          if (typeof date === "string") {
-            // Extract YYYY-MM-DD part (remove time if present)
-            const datePart = date.includes("T") ? date.split("T")[0] : date;
-            return datePart || "";
-          }
-          return String(date);
-        };
-
-        const dateAStr = getDateString(a.date);
-        const dateBStr = getDateString(b.date);
-
-        // DESC order: newer dates first (Dec 8 "2025-12-08" before Dec 7 "2025-12-07")
-        // JavaScript sort: if compare(a, b) returns positive, b comes before a
-        // For DESC: we want "2025-12-08" (b) before "2025-12-07" (a)
-        // Direct string comparison: "2025-12-08" > "2025-12-07" is true
-        // So we return positive when b > a to put b before a
-        if (dateBStr > dateAStr) {
-          return 1; // b is newer, return positive so b comes before a
-        }
-        if (dateBStr < dateAStr) {
-          return -1; // a is newer, return negative so a comes before b
-        }
-        return 0; // Equal dates
-      });
-
-      // Apply pagination AFTER sorting
-      const startIndex = (page - 1) * limit;
-      const endIndex = startIndex + limit;
-      const paginatedSessions = sortedSessions.slice(startIndex, endIndex);
-
-      this.logger.debug(
-        `Query completed. Found ${total} total sessions for tutor ${tutorId}, sorted by date DESC, returning page ${page} (${paginatedSessions.length} sessions from index ${startIndex} to ${endIndex})`,
+      const result = await this.executeDateSortedQuery(
+        whereConditions,
+        safeSortBy,
+        sortOrder,
+        page,
+        limit,
       );
       this.logger.exit("findByTutorIdPaginated");
-      return [paginatedSessions, total];
+      return result;
     }
 
     const findOptions = this.buildFindOptions(
@@ -677,5 +466,133 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     this.logger.debug(
       `Added session month filter: ${queryDto.sessionMonth} (${startDate} to ${endDate})`,
     );
+  }
+
+  /**
+   * Builds a QueryBuilder with common joins for assignment sessions
+   */
+  private buildQueryBuilderWithJoins() {
+    return this.repository
+      .createQueryBuilder("session")
+      .leftJoinAndSelect("session.assignment", "assignment")
+      .leftJoinAndSelect("session.tutor", "tutor")
+      .leftJoinAndSelect("session.createdByUser", "createdByUser")
+      .leftJoinAndSelect("session.updatedByUser", "updatedByUser");
+  }
+
+  /**
+   * Applies where conditions to a QueryBuilder
+   */
+  private applyWhereConditions(
+    queryBuilder: ReturnType<typeof this.buildQueryBuilderWithJoins>,
+    whereConditions:
+      | FindOptionsWhere<AssignmentSession>
+      | FindOptionsWhere<AssignmentSession>[],
+  ): void {
+    if (Array.isArray(whereConditions)) {
+      queryBuilder.where(whereConditions[0]);
+      for (let i = 1; i < whereConditions.length; i++) {
+        queryBuilder.orWhere(whereConditions[i]);
+      }
+    } else {
+      queryBuilder.where(whereConditions);
+    }
+  }
+
+  /**
+   * Builds base conditions and applies filters (common logic for both paginated methods)
+   */
+  private buildBaseConditionsAndFilters(
+    queryDto: AssignmentSessionSearchPaginationDto,
+    tutorId?: string,
+  ): Record<string, unknown> {
+    const baseConditions: Record<string, unknown> = {
+      isDeleted: false,
+    };
+
+    // Add tutor filter if provided
+    if (tutorId) {
+      baseConditions.tutorId = tutorId;
+    }
+
+    // Add assignment filter if provided
+    if (queryDto.assignmentId) {
+      baseConditions.assignmentId = queryDto.assignmentId;
+      this.logger.debug(`Added assignment filter: ${queryDto.assignmentId}`);
+    }
+
+    // Apply date filters in priority order:
+    // 1. createdFrom/createdTo (highest priority) - filters by createdAt
+    // 2. month (only if createdFrom/createdTo not provided) - filters by session date field
+    // 3. sessionMonth (filters by session date field, independent)
+    if (queryDto.createdFrom || queryDto.createdTo) {
+      // If createdFrom/createdTo are provided, use them (highest priority)
+      this.applyDateFilters(baseConditions, queryDto);
+      this.logger.debug(
+        `Applied date filters (createdFrom/createdTo) - month filter will be ignored`,
+      );
+    } else if (queryDto.month) {
+      // Apply month filter to session date field (not createdAt)
+      this.applyMonthFilterToDate(baseConditions, queryDto);
+      this.logger.debug(`Applied month filter to session date field`);
+    }
+
+    // sessionMonth filters by the 'date' field, so it's independent and always applied if provided
+    this.applySessionMonthFilter(baseConditions, queryDto, !!tutorId);
+
+    return baseConditions;
+  }
+
+  /**
+   * Builds order object for non-date sorting
+   */
+  private buildOrderObject(
+    validatedSortBy: string,
+    sortOrder: "ASC" | "DESC",
+  ): Record<string, "ASC" | "DESC"> {
+    const order: Record<string, "ASC" | "DESC"> = {};
+    if (validatedSortBy === "date") {
+      // For date field, use raw SQL ordering to handle string dates properly
+      // TypeORM will use the field name directly, which works for YYYY-MM-DD format
+      order.date = sortOrder;
+      // Also add a secondary sort by createdAt for consistent ordering when dates are equal
+      order.createdAt = "DESC";
+    } else {
+      order[validatedSortBy] = sortOrder;
+    }
+    return order;
+  }
+
+  /**
+   * Executes a date-sorted query with database-level pagination
+   */
+  private async executeDateSortedQuery(
+    whereConditions:
+      | FindOptionsWhere<AssignmentSession>
+      | FindOptionsWhere<AssignmentSession>[],
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    page: number,
+    limit: number,
+  ): Promise<[AssignmentSession[], number]> {
+    const queryBuilder = this.buildQueryBuilderWithJoins();
+
+    // Apply where conditions
+    this.applyWhereConditions(queryBuilder, whereConditions);
+
+    // Apply database-level sorting and pagination
+    queryBuilder
+      .orderBy(`session.${sortBy}`, sortOrder, "NULLS LAST")
+      .addOrderBy("session.createdAt", "DESC") // Secondary sort for consistent ordering
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [paginatedSessions, total] = await queryBuilder.getManyAndCount();
+
+    this.logger.debug(
+      `Query completed. Found ${total} total sessions, sorted by date ${sortOrder}, returning page ${page} (${paginatedSessions.length} sessions)`,
+    );
+
+    return [paginatedSessions, total];
   }
 }

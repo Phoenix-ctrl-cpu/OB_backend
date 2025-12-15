@@ -301,6 +301,16 @@ export class CreateUserWithDetailsDto extends BaseUserWithDetailsFieldsDto {
 }
 
 export class UpdateUserWithDetailsDto extends BaseUserWithDetailsFieldsDto {
+  @ApiProperty({ example: "user@example.com", required: false })
+  @IsOptional()
+  @MaxLength(255, { message: "Email must not exceed 255 characters" })
+  @IsEmail({}, { message: "Email must be a valid email address" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Email must be in a valid format",
+  })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
+  email?: string;
+
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "First name must be a string" })

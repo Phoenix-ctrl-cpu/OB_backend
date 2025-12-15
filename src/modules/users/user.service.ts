@@ -631,28 +631,16 @@ export class UserService {
     try {
       // Find user by email
       const user = await this.userRepository.findByEmail(email);
-      if (!user) {
-        // Don't reveal if user exists or not for security
+      // Don't reveal if user exists or not for security
+      if (!user || user.status !== UserStatus.ACTIVE || user.isDeleted) {
+        this.logger.warn(
+          `Password reset attempted for non-existent, inactive, or deleted user.`,
+        );
         this.logger.exit("forgotPassword");
         return {
           success: true,
           message: PASSWORD_RESET_EMAIL_SENT,
         };
-      }
-
-      // Check if user is active
-      if (user.status !== UserStatus.ACTIVE) {
-        throw new AppException(
-          ErrorCodes.ACCOUNT_DEACTIVATED,
-          new CustomExceptionSource(this.constructor.name, "forgotPassword"),
-        );
-      }
-
-      if (user.isDeleted) {
-        throw new AppException(
-          ErrorCodes.USER_DELETED,
-          new CustomExceptionSource(this.constructor.name, "forgotPassword"),
-        );
       }
 
       // Generate reset token
@@ -1112,6 +1100,7 @@ export class UserService {
       updatedBy: currentUser.sub,
     };
 
+    if (data.email !== undefined) userData.email = data.email;
     if (data.firstName !== undefined) userData.firstName = data.firstName;
     if (data.lastName !== undefined) userData.lastName = data.lastName;
     if (data.type !== undefined) userData.type = data.type;
@@ -1322,12 +1311,36 @@ export class UserService {
     }
   }
 
+  /**
+   * Validates that the email is unique (not already taken by another user)
+   */
+  private async validateEmailUniqueness(
+    email: string,
+    currentUserId: string,
+  ): Promise<void> {
+    const existingUser = await this.userRepository.findByEmail(email);
+    if (existingUser && existingUser.id !== currentUserId) {
+      throw new AppException(
+        ErrorCodes.DUPLICATE_ENTRY_EMAIL,
+        new CustomExceptionSource(
+          this.constructor.name,
+          "validateEmailUniqueness",
+        ),
+      );
+    }
+  }
+
   async updateUserWithDetails(
     userId: string,
     data: UpdateUserWithDetailsDto,
     currentUser: JwtUser,
   ): Promise<{ user: User | null; userDetails?: UserDetails | null }> {
     this.logger.enter("updateUserWithDetails");
+
+    // Validate email uniqueness if email is being updated
+    if (data.email) {
+      await this.validateEmailUniqueness(data.email, userId);
+    }
 
     // Create a query runner for transaction management
     const queryRunner = this.dataSource.createQueryRunner();

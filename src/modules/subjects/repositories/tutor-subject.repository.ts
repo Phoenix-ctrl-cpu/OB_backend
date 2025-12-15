@@ -89,4 +89,59 @@ export class TutorSubjectRepository {
       .orderBy("ts.createdAt", "DESC")
       .getMany();
   }
+
+  /**
+   * Get tutors by subject with pagination
+   */
+  async getTutorsBySubjectPaginated(
+    subjectId: string,
+    page: number,
+    limit: number,
+  ): Promise<[TutorSubject[], number]> {
+    return await this.tutorSubjectRepository
+      .createQueryBuilder("ts")
+      .leftJoinAndSelect("ts.tutor", "tutor")
+      .leftJoinAndSelect("ts.subject", "subject")
+      .where("ts.subjectId = :subjectId", { subjectId })
+      .orderBy("ts.createdAt", "DESC")
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+  }
+
+  /**
+   * Get subjects by tutor with pagination
+   */
+  async getSubjectsByTutorPaginated(
+    tutorId: string,
+    page: number,
+    limit: number,
+  ): Promise<[TutorSubject[], number]> {
+    return await this.tutorSubjectRepository
+      .createQueryBuilder("ts")
+      .leftJoinAndSelect("ts.tutor", "tutor")
+      .leftJoinAndSelect("ts.subject", "subject")
+      .where("ts.tutorId = :tutorId", { tutorId })
+      .orderBy("ts.createdAt", "DESC")
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+  }
+
+  /**
+   * Get all tutor-subject assignments with pagination
+   */
+  async findAllPaginated(
+    page: number,
+    limit: number,
+  ): Promise<[TutorSubject[], number]> {
+    return await this.tutorSubjectRepository
+      .createQueryBuilder("ts")
+      .leftJoinAndSelect("ts.tutor", "tutor")
+      .leftJoinAndSelect("ts.subject", "subject")
+      .orderBy("ts.createdAt", "DESC")
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+  }
 }

@@ -75,8 +75,14 @@ function isTodayInPST(dateString: string): boolean {
   );
 }
 
-// Helper function to convert Date object or string to YYYY-MM-DD format
-function normalizeDateToString(date: Date | string): string {
+/**
+ * Helper function to convert Date object or string to YYYY-MM-DD format
+ * Returns undefined if the input is null/undefined, otherwise returns a string
+ */
+function normalizeDateToString(
+  date: Date | string | null | undefined,
+): string | undefined {
+  if (!date) return undefined;
   if (typeof date === "string") {
     // If it's already a string, extract YYYY-MM-DD part
     return date.includes("T") ? date.split("T")[0] : date;
@@ -88,7 +94,7 @@ function normalizeDateToString(date: Date | string): string {
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   }
-  return "";
+  return undefined;
 }
 
 // Helper function to calculate end date and time from start date, start time, and duration
@@ -243,6 +249,47 @@ export const IsNotFutureEndTime = createValidatorDecorator(
   IsNotFutureEndTimeConstraint,
 );
 
+// Common validation patterns to reduce duplication
+const DATE_VALIDATION = {
+  dateString: {
+    message: "Date must be a valid date in YYYY-MM-DD format",
+  },
+  notFuture: {
+    message: VALIDATION_MESSAGES.DATE_NOT_FUTURE,
+  },
+} as const;
+
+const START_TIME_VALIDATION = {
+  format: {
+    message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
+  },
+  notFuture: {
+    message: VALIDATION_MESSAGES.START_TIME_NOT_FUTURE,
+  },
+  regex: /^([0-1]?\d|2[0-3]):[0-5]\d$/,
+} as const;
+
+const DURATION_VALIDATION = {
+  min: {
+    message: "Duration must be at least 1 minute",
+  },
+  max: {
+    message: "Duration cannot exceed 480 minutes (8 hours)",
+  },
+  notFuture: {
+    message: VALIDATION_MESSAGES.END_TIME_NOT_FUTURE,
+  },
+} as const;
+
+const NOTES_VALIDATION = {
+  minLength: {
+    message: "Notes must be at least 0 character when provided",
+  },
+  maxLength: {
+    message: "Notes must not exceed 100,000 characters",
+  },
+} as const;
+
 export class CreateAssignmentSessionDto {
   @ApiProperty({
     example: "550e8400-e29b-41d4-a716-446655440001",
@@ -260,11 +307,8 @@ export class CreateAssignmentSessionDto {
   })
   @IsDefined({ message: "Date is required" })
   @IsNotEmpty({ message: "Date is required" })
-  @IsDateString(
-    {},
-    { message: "Date must be a valid date in YYYY-MM-DD format" },
-  )
-  @IsNotFutureDate({ message: VALIDATION_MESSAGES.DATE_NOT_FUTURE })
+  @IsDateString({}, DATE_VALIDATION.dateString)
+  @IsNotFutureDate(DATE_VALIDATION.notFuture)
   date: string;
 
   @ApiProperty({
@@ -275,10 +319,8 @@ export class CreateAssignmentSessionDto {
   @IsDefined({ message: "Start time is required" })
   @IsNotEmpty({ message: "Start time is required" })
   @IsString({ message: "Start time must be a string" })
-  @Matches(/^([0-1]?\d|2[0-3]):[0-5]\d$/, {
-    message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
-  })
-  @IsNotFutureDateTime({ message: VALIDATION_MESSAGES.START_TIME_NOT_FUTURE })
+  @Matches(START_TIME_VALIDATION.regex, START_TIME_VALIDATION.format)
+  @IsNotFutureDateTime(START_TIME_VALIDATION.notFuture)
   startTime: string;
 
   @ApiProperty({
@@ -289,9 +331,9 @@ export class CreateAssignmentSessionDto {
   @IsDefined({ message: "Duration is required" })
   @IsNotEmpty({ message: "Duration is required" })
   @IsNumber({}, { message: "Duration must be a valid number" })
-  @Min(1, { message: "Duration must be at least 1 minute" })
-  @Max(480, { message: "Duration cannot exceed 480 minutes (8 hours)" })
-  @IsNotFutureEndTime({ message: VALIDATION_MESSAGES.END_TIME_NOT_FUTURE })
+  @Min(1, DURATION_VALIDATION.min)
+  @Max(480, DURATION_VALIDATION.max)
+  @IsNotFutureEndTime(DURATION_VALIDATION.notFuture)
   duration: number;
 
   @ApiProperty({
@@ -301,8 +343,8 @@ export class CreateAssignmentSessionDto {
   })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
-  @MinLength(0, { message: "Notes must be at least 0 character when provided" })
-  @MaxLength(100000, { message: "Notes must not exceed 100,000 characters" })
+  @MinLength(0, NOTES_VALIDATION.minLength)
+  @MaxLength(100000, NOTES_VALIDATION.maxLength)
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
@@ -315,25 +357,20 @@ export class UpdateAssignmentSessionDto {
     required: false,
   })
   @IsOptional()
-  @IsDateString(
-    {},
-    { message: "Date must be a valid date in YYYY-MM-DD format" },
-  )
-  @IsNotFutureDate({ message: VALIDATION_MESSAGES.DATE_NOT_FUTURE })
+  @IsDateString({}, DATE_VALIDATION.dateString)
+  @IsNotFutureDate(DATE_VALIDATION.notFuture)
   date?: string;
 
   @ApiProperty({
-    example: "OPTIONAL",
+    example: "10:00",
     description:
       "Start time of the session (HH:MM format). Cannot be in the future if the session date is today (PST timezone). Past dates don't require time validation.",
     required: false,
   })
   @IsOptional()
   @IsString({ message: "Start time must be a string" })
-  @Matches(/^([0-1]?\d|2[0-3]):[0-5]\d$/, {
-    message: "Start time must be in HH:MM format (e.g., 9:30, 10:00, or 14:30)",
-  })
-  @IsNotFutureDateTime({ message: VALIDATION_MESSAGES.START_TIME_NOT_FUTURE })
+  @Matches(START_TIME_VALIDATION.regex, START_TIME_VALIDATION.format)
+  @IsNotFutureDateTime(START_TIME_VALIDATION.notFuture)
   startTime?: string;
 
   @ApiProperty({
@@ -344,8 +381,8 @@ export class UpdateAssignmentSessionDto {
   })
   @IsOptional()
   @IsNumber({}, { message: "Duration must be a valid number" })
-  @Min(1, { message: "Duration must be at least 1 minute" })
-  @IsNotFutureEndTime({ message: VALIDATION_MESSAGES.END_TIME_NOT_FUTURE })
+  @Min(1, DURATION_VALIDATION.min)
+  @IsNotFutureEndTime(DURATION_VALIDATION.notFuture)
   duration?: number;
 
   @ApiProperty({
@@ -355,8 +392,8 @@ export class UpdateAssignmentSessionDto {
   })
   @IsOptional()
   @IsString({ message: "Notes must be a string" })
-  @MinLength(0, { message: "Notes must be at least 0 character when provided" })
-  @MaxLength(100000, { message: "Notes must not exceed 100,000 characters" })
+  @MinLength(0, NOTES_VALIDATION.minLength)
+  @MaxLength(100000, NOTES_VALIDATION.maxLength)
   @Transform(({ value }) => (value as string)?.trim())
   notes?: string;
 }
@@ -482,27 +519,12 @@ export const mapAssignmentSessionToResponseDto = (
     );
   }
 
-  // Convert Date to YYYY-MM-DD string format for response
-  const formatDateToString = (
-    date: Date | string | null | undefined,
-  ): string | undefined => {
-    if (!date) return undefined;
-    if (typeof date === "string") return date;
-    if (date instanceof Date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    }
-    return undefined;
-  };
-
   return {
     id: session.id,
     pId: session.pId,
     assignmentId: session.assignmentId,
     tutorId: session.tutorId,
-    date: formatDateToString(session.date),
+    date: normalizeDateToString(session.date),
     startTime: session.startTime,
     endTime: session.endTime,
     duration: session.duration,

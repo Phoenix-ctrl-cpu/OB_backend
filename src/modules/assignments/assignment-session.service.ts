@@ -119,6 +119,61 @@ export class AssignmentSessionService {
     });
   }
 
+  /**
+   * Helper method to generate titles and enrich a single session DTO
+   */
+  private async enrichSingleSessionWithTitle(
+    session: AssignmentSession,
+    sessionDto: AssignmentSessionResponseDto,
+  ): Promise<AssignmentSessionResponseDto> {
+    if (sessionDto.assignment && session.assignmentId) {
+      this.logger.debug("Generating title for assignment");
+      const titles = await this.generateTitlesForSessions([session]);
+      const enrichedDtos = this.enrichSessionsWithTitles([sessionDto], titles);
+      this.logger.debug("Successfully assigned generated title");
+      return enrichedDtos[0];
+    }
+    return sessionDto;
+  }
+
+  /**
+   * Helper method to check if a session exists and return it, or throw an error
+   */
+  private async findSessionOrThrow(
+    id: string,
+    methodName: string,
+  ): Promise<AssignmentSession> {
+    this.logger.debug(`Calling repository findById method for session: ${id}`);
+    const session = await this.assignmentSessionRepository.findById(id);
+
+    if (!session) {
+      this.logger.warn(`Assignment session not found with ID: ${id}`);
+      throw new AppException(
+        ErrorCodes.SESSION_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, methodName),
+      );
+    }
+
+    this.logger.debug(
+      `Assignment session found: ${session.id} (status: ${session.status})`,
+    );
+    return session;
+  }
+
+  /**
+   * Helper method to calculate pagination metadata
+   */
+  private calculatePaginationMetadata(
+    total: number,
+    page: number,
+    limit: number,
+  ): { totalPages: number; hasNext: boolean; hasPrev: boolean } {
+    const totalPages = Math.ceil(total / limit);
+    const hasNext = page < totalPages;
+    const hasPrev = page > 1;
+    return { totalPages, hasNext, hasPrev };
+  }
+
   async createAssignmentSession(
     createAssignmentSessionDto: CreateAssignmentSessionDto,
     currentUser: JwtUser,
@@ -272,9 +327,11 @@ export class AssignmentSessionService {
       const titles = await this.generateTitlesForSessions(sessions);
 
       // Calculate pagination metadata
-      const totalPages = Math.ceil(total / limit);
-      const hasNext = page < totalPages;
-      const hasPrev = page > 1;
+      const { totalPages, hasNext, hasPrev } = this.calculatePaginationMetadata(
+        total,
+        page,
+        limit,
+      );
 
       this.logger.debug(
         `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
@@ -323,38 +380,19 @@ export class AssignmentSessionService {
     );
 
     try {
-      this.logger.debug("Calling repository findById method");
-      const session = await this.assignmentSessionRepository.findById(id);
-
-      if (!session) {
-        this.logger.warn(`Assignment session not found with ID: ${id}`);
-        throw new AppException(
-          ErrorCodes.SESSION_NOT_FOUND,
-          new CustomExceptionSource(
-            this.constructor.name,
-            "getAssignmentSessionById",
-          ),
-        );
-      }
-
-      this.logger.debug(
-        `Assignment session found: ${session.id} (status: ${session.status})`,
+      const session = await this.findSessionOrThrow(
+        id,
+        "getAssignmentSessionById",
       );
 
       // Map to response DTO
       let responseDto = mapAssignmentSessionToResponseDto(session);
 
       // Generate and assign title to the assignment if present
-      if (responseDto.assignment && session.assignmentId) {
-        this.logger.debug("Generating title for assignment");
-        const titles = await this.generateTitlesForSessions([session]);
-        const enrichedDtos = this.enrichSessionsWithTitles(
-          [responseDto],
-          titles,
-        );
-        responseDto = enrichedDtos[0];
-        this.logger.debug("Successfully assigned generated title");
-      }
+      responseDto = await this.enrichSingleSessionWithTitle(
+        session,
+        responseDto,
+      );
 
       // Filter response based on user role
       this.logger.debug(
@@ -371,14 +409,10 @@ export class AssignmentSessionService {
       );
 
       // Re-apply title if needed (filtering might have removed some fields)
-      if (responseDto.assignment && session.assignmentId) {
-        const titles = await this.generateTitlesForSessions([session]);
-        const enrichedDtos = this.enrichSessionsWithTitles(
-          [responseDto],
-          titles,
-        );
-        responseDto = enrichedDtos[0];
-      }
+      responseDto = await this.enrichSingleSessionWithTitle(
+        session,
+        responseDto,
+      );
 
       this.logger.debug(
         `Mapped and filtered assignment session to response DTO`,
@@ -602,18 +636,7 @@ export class AssignmentSessionService {
 
     try {
       // Check if the session exists
-      const session =
-        await this.assignmentSessionRepository.findById(sessionId);
-      if (!session) {
-        this.logger.warn(`Session not found with ID: ${sessionId}`);
-        throw new AppException(
-          ErrorCodes.SESSION_NOT_FOUND,
-          new CustomExceptionSource(
-            this.constructor.name,
-            "getSessionVersionHistory",
-          ),
-        );
-      }
+      await this.findSessionOrThrow(sessionId, "getSessionVersionHistory");
 
       // Get all versions for this session
       const versions =
@@ -762,9 +785,11 @@ export class AssignmentSessionService {
       const titles = await this.generateTitlesForSessions(sessions);
 
       // Calculate pagination metadata
-      const totalPages = Math.ceil(total / limit);
-      const hasNext = page < totalPages;
-      const hasPrev = page > 1;
+      const { totalPages, hasNext, hasPrev } = this.calculatePaginationMetadata(
+        total,
+        page,
+        limit,
+      );
 
       this.logger.debug(
         `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,

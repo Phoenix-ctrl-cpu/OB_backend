@@ -2,7 +2,10 @@ import { ApiProperty } from "@nestjs/swagger";
 import * as yaml from "yaml";
 import { SessionStatus } from "@assignmentEntities/assignment-session.entity";
 import { Version } from "@common/entities/version.entity";
-import { calculateDurationFromTimes } from "@utility/time.utility";
+import {
+  calculateDurationFromTimes,
+  normalizeTimeString,
+} from "@utility/time.utility";
 import {
   SESSION_API_PROPERTIES,
   TutorInfo,
@@ -102,68 +105,205 @@ export class AssignmentSessionVersionResponseDto {
   versionCreatedByUser?: TutorInfo;
 }
 
-// Interface for the session data stored in the version object
-interface SessionVersionData {
-  sessionId: string;
-  assignmentId: string;
-  tutorId: string;
-  date?: string | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  duration?: number | null;
-  clientPayment?: number | null;
-  tutorPayment?: number | null;
-  status: SessionStatus;
-  notes?: string | null;
-  isDeleted: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy?: string | null;
-  updatedBy?: string | null;
+/**
+ * Helper function to extract field with multiple fallback keys
+ * Tries keys in order until one is found
+ */
+function extractFieldWithFallbacks<T>(
+  data: Record<string, unknown>,
+  ...keys: string[]
+): T | undefined {
+  for (const key of keys) {
+    const value = data[key] as T | undefined;
+    if (value !== undefined && value !== null) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Helper function to safely convert Ruby time objects or any value to string
+ * Handles Ruby ActiveRecord::Type::Time::Value objects from YAML
+ */
+function safelyExtractTimeString(
+  data: Record<string, unknown>,
+  ...keys: string[]
+): string | undefined {
+  for (const key of keys) {
+    const value = data[key];
+    if (value !== undefined && value !== null) {
+      // If it's already a string, return it
+      if (typeof value === "string") {
+        return value;
+      }
+
+      // If it's an object (like Ruby time object), try to convert it to string
+      if (typeof value === "object") {
+        // Try to extract time from common Ruby time object properties
+        const timeObj = value as Record<string, unknown>;
+
+        // Check for delegate_dc_obj property (Ruby time objects)
+        if (timeObj.delegate_dc_obj !== undefined) {
+          return String(timeObj.delegate_dc_obj);
+        }
+
+        // Check for common time object properties
+        if (timeObj.value !== undefined) {
+          return String(timeObj.value);
+        }
+
+        // If the object has toString method and it's meaningful
+        const stringValue = String(value);
+        if (
+          stringValue !== "[object Object]" &&
+          stringValue !== "null" &&
+          stringValue !== "undefined"
+        ) {
+          return stringValue;
+        }
+      }
+
+      // Last resort: convert to string
+      return String(value);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Helper function to safely convert Ruby BigDecimal objects or any value to number
+ * Handles Ruby BigDecimal objects from YAML (e.g., !ruby/object:BigDecimal 18:0.45e2)
+ */
+function safelyExtractNumber(
+  data: Record<string, unknown>,
+  ...keys: string[]
+): number | undefined {
+  for (const key of keys) {
+    const value = data[key];
+    if (value !== undefined && value !== null) {
+      // If it's already a number, return it
+      if (typeof value === "number") {
+        return value;
+      }
+
+      // If it's a string that can be parsed as number
+      if (typeof value === "string") {
+        const parsed = parseFloat(value);
+        return isNaN(parsed) ? undefined : parsed;
+      }
+
+      // If it's an object (like Ruby BigDecimal), try to extract numeric value
+      if (typeof value === "object") {
+        const numObj = value as Record<string, unknown>;
+
+        // For Ruby BigDecimal objects, the value might be in various properties
+        if (numObj.value !== undefined) {
+          const parsed = parseFloat(String(numObj.value));
+          return isNaN(parsed) ? undefined : parsed;
+        }
+
+        // Try to convert the whole object to string then parse
+        const stringValue = String(value);
+        if (stringValue !== "[object Object]") {
+          // For BigDecimal format like "18:0.45e2" or "18:0.0", extract the part after colon
+          const match = stringValue.match(/\d+:([\d.e+-]+)/i);
+          if (match) {
+            const parsed = parseFloat(match[1]);
+            return isNaN(parsed) ? undefined : parsed;
+          }
+
+          // Try direct parsing
+          const parsed = parseFloat(stringValue);
+          return isNaN(parsed) ? undefined : parsed;
+        }
+      }
+    }
+  }
+  return undefined;
 }
 
 // Mapping function to convert Version entity to ResponseDto
 export const mapSessionVersionToResponseDto = (
   version: Version,
 ): AssignmentSessionVersionResponseDto => {
-  let sessionData: SessionVersionData | Record<string, unknown> = {};
+  let sessionData: Record<string, unknown> = {};
   // Parse raw YAML document if it exists
   const rawData = (version.object as { raw?: string }).raw;
   if (rawData) {
     const sessionDataRow: unknown = yaml.parse(rawData);
-    sessionData = sessionDataRow as SessionVersionData;
+    sessionData = sessionDataRow as Record<string, unknown>;
   } else {
-    sessionData = version.object as SessionVersionData;
+    sessionData = version.object as Record<string, unknown>;
   }
 
-  // Extract time values, handling both camelCase and snake_case field names
-  const startTimeValue =
-    sessionData.startTime || (sessionData["start_time"] as string);
-  const endTimeValue =
-    sessionData.endTime || (sessionData["end_time"] as string);
+  // Extract time values safely, handling Ruby time objects from YAML
+  const startTimeValue = safelyExtractTimeString(
+    sessionData,
+    "startTime",
+    "start_time",
+  );
+  const endTimeValue = safelyExtractTimeString(
+    sessionData,
+    "endTime",
+    "end_time",
+  );
+
+  // Normalize time values to HH:MM:SS format
+  const normalizedStartTime = normalizeTimeString(startTimeValue);
+  const normalizedEndTime = normalizeTimeString(endTimeValue);
 
   // Calculate duration from startTime and endTime if not already present
   const calculatedDuration =
-    sessionData.duration ??
+    (sessionData.duration as number | null | undefined) ??
     calculateDurationFromTimes(startTimeValue, endTimeValue);
+
+  // Extract payment values safely, handling Ruby BigDecimal objects from YAML
+  const clientPayment = safelyExtractNumber(
+    sessionData,
+    "clientPayment",
+    "client_payment",
+    "clientHourlyRate",
+    "client_hourly_rate",
+  );
+  const tutorPayment = safelyExtractNumber(
+    sessionData,
+    "tutorPayment",
+    "tutor_payment",
+    "tutorHourlyRate",
+    "tutor_hourly_rate",
+  );
 
   return {
     id: version.id,
-    sessionId: sessionData.sessionId || (sessionData["id"] as string),
+    sessionId: extractFieldWithFallbacks<string>(
+      sessionData,
+      "sessionId",
+      "id",
+    ),
     event: version.event as SessionVersionEvent,
-    assignmentId:
-      sessionData.assignmentId || (sessionData["assignment_id"] as string),
-    tutorId: sessionData.tutorId || (sessionData["tutor_id"] as string),
-    date: sessionData.date,
-    startTime: startTimeValue,
-    endTime: endTimeValue,
+    assignmentId: extractFieldWithFallbacks<string>(
+      sessionData,
+      "assignmentId",
+      "assignment_id",
+    ),
+    tutorId: extractFieldWithFallbacks<string>(
+      sessionData,
+      "tutorId",
+      "tutor_id",
+    ),
+    date: sessionData.date as string | undefined,
+    startTime: normalizedStartTime,
+    endTime: normalizedEndTime,
     duration: calculatedDuration,
-    clientPayment: toNumberOrUndefined(sessionData.clientPayment),
-    tutorPayment: toNumberOrUndefined(sessionData.tutorPayment),
-    status: sessionData.status,
-    notes: sessionData.notes,
-    isDeleted: sessionData.isDeleted,
-    versionCreatedAt: version.createdAt,
+    clientPayment: toNumberOrUndefined(clientPayment),
+    tutorPayment: toNumberOrUndefined(tutorPayment),
+    status: sessionData.status as SessionStatus,
+    notes: sessionData.notes as string | undefined,
+    isDeleted: sessionData.isDeleted as boolean,
+    versionCreatedAt:
+      extractFieldWithFallbacks<Date>(sessionData, "createdAt", "created_at") ||
+      version.createdAt,
     versionCreatedBy: version.createdBy,
   };
 };

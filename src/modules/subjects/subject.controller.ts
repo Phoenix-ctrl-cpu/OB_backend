@@ -19,6 +19,7 @@ import {
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import { SubjectService } from "./subject.service";
+import { PaginationConfig } from "@common/config/pagination.config";
 import {
   CreateSubjectDto,
   UpdateSubjectDto,
@@ -216,7 +217,7 @@ export class SubjectController extends BaseController {
     @Res() res: Response,
     @Param("subjectId") subjectId: string,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,
@@ -237,7 +238,7 @@ export class SubjectController extends BaseController {
     @Res() res: Response,
     @Param("tutorId") tutorId: string,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,
@@ -257,7 +258,7 @@ export class SubjectController extends BaseController {
   async getAllTutorSubjectAssignments(
     @Res() res: Response,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,
@@ -306,7 +307,7 @@ export class SubjectController extends BaseController {
     @Res() res: Response,
     @Param("subjectId") subjectId: string,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,
@@ -327,7 +328,7 @@ export class SubjectController extends BaseController {
     @Res() res: Response,
     @Param("studentId") studentId: string,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,
@@ -347,7 +348,7 @@ export class SubjectController extends BaseController {
   async getAllStudentSubjectAssignments(
     @Res() res: Response,
     @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
+    @Query("limit") limit: number = PaginationConfig.DEFAULT_LIMIT,
   ) {
     return this.handleRequest(
       res,

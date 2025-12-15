@@ -3,6 +3,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { StudentSubject } from "@subjectEntities/student-subject.entity";
 import { DatabaseErrorHandlerService } from "@common/services/database-error-handler.service";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class StudentSubjectRepository {
@@ -69,7 +70,7 @@ export class StudentSubjectRepository {
   async findByStudentId(
     studentId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<{ data: StudentSubject[]; total: number }> {
     try {
       const [data, total] = await this.studentSubjectRepository.findAndCount({
@@ -92,7 +93,7 @@ export class StudentSubjectRepository {
   async findBySubjectId(
     subjectId: string,
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<{ data: StudentSubject[]; total: number }> {
     try {
       const [data, total] = await this.studentSubjectRepository.findAndCount({
@@ -114,7 +115,7 @@ export class StudentSubjectRepository {
 
   async findAll(
     page: number = 1,
-    limit: number = 10,
+    limit: number = PaginationConfig.DEFAULT_LIMIT,
   ): Promise<{ data: StudentSubject[]; total: number }> {
     try {
       const [data, total] = await this.studentSubjectRepository.findAndCount({

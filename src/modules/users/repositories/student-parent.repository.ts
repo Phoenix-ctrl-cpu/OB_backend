@@ -7,6 +7,7 @@ import {
   ParentsByStudentQueryDto,
   StudentsByParentQueryDto,
 } from "../dto/student-parent.dto";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 @Injectable()
 export class StudentParentRepository {
@@ -156,7 +157,7 @@ export class StudentParentRepository {
   ): Promise<{ data: StudentParent[]; total: number }> {
     const {
       page = 1,
-      limit = 10,
+      limit = PaginationConfig.DEFAULT_LIMIT,
       sortBy = "createdAt",
       sortOrder = "DESC",
       searchParam,
@@ -210,7 +211,7 @@ export class StudentParentRepository {
   ): Promise<{ data: StudentParent[]; total: number }> {
     const {
       page = 1,
-      limit = 10,
+      limit = PaginationConfig.DEFAULT_LIMIT,
       sortBy = "createdAt",
       sortOrder = "DESC",
       searchParam,
@@ -248,7 +249,7 @@ export class StudentParentRepository {
   ): Promise<{ data: StudentParent[]; total: number }> {
     const {
       page = 1,
-      limit = 10,
+      limit = PaginationConfig.DEFAULT_LIMIT,
       sortBy = "createdAt",
       sortOrder = "DESC",
       searchParam,

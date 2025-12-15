@@ -10,6 +10,7 @@ import {
   PaginatedResult,
   BasePersonQueryOptions,
 } from "./base-person.repository";
+import { PaginationConfig } from "@common/config/pagination.config";
 
 export interface StudentQueryOptions extends BasePersonQueryOptions {
   status?: StudentStatus;
@@ -109,7 +110,7 @@ export class StudentRepository extends BasePersonRepository<Student> {
   ): Promise<{ data: Student[]; total: number }> {
     const {
       page = 1,
-      limit = 10,
+      limit = PaginationConfig.DEFAULT_LIMIT,
       sortBy = "createdAt",
       sortOrder = "DESC",
       searchParam,
@@ -147,5 +148,4 @@ export class StudentRepository extends BasePersonRepository<Student> {
     const [data, total] = await queryBuilder.getManyAndCount();
     return { data, total };
   }
-
 }
