@@ -301,9 +301,7 @@ export const mapSessionVersionToResponseDto = (
     status: sessionData.status as SessionStatus,
     notes: sessionData.notes as string | undefined,
     isDeleted: sessionData.isDeleted as boolean,
-    versionCreatedAt:
-      extractFieldWithFallbacks<Date>(sessionData, "createdAt", "created_at") ||
-      version.createdAt,
+    versionCreatedAt: version.createdAt,
     versionCreatedBy: version.createdBy,
   };
 };

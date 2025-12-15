@@ -227,8 +227,8 @@ CREATE TABLE issues (
 );
 
 -- Create sequences for p_id fields
-CREATE SEQUENCE IF NOT EXISTS assignments_p_id_seq START WITH 28500;
-CREATE SEQUENCE IF NOT EXISTS assignment_sessions_p_id_seq START WITH 180000;
+CREATE SEQUENCE IF NOT EXISTS assignments_p_id_seq START WITH 27500;
+CREATE SEQUENCE IF NOT EXISTS assignment_sessions_p_id_seq START WITH 27500;
 
 -- Create assignments table (without duration, title nullable, with p_id)
 CREATE TABLE assignments (

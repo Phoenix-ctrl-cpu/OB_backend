@@ -10,6 +10,7 @@ export interface TutorInfo {
 
 export interface AssignmentInfo {
   id: string;
+  pId?: number;
   title: string;
   description: string;
   status: string;

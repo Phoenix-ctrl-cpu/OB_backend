@@ -9,12 +9,14 @@ import { PermissionModule } from "../permissions/permission.module";
 import { PermissionGuard } from "@common/guards/permission.guard";
 import { RoleGuard } from "@common/guards/role.guard";
 import { UserModule } from "../users/user.module";
+import { EmailModule as EmailSendingModule } from "../email/email.module";
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Email]),
     PermissionModule,
     forwardRef(() => UserModule),
+    forwardRef(() => EmailSendingModule),
   ],
   controllers: [EmailController, PublicEmailController],
   providers: [

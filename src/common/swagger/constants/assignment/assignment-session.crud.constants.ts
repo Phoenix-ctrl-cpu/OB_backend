@@ -6,6 +6,7 @@ const BASE_USER_ID = "550e8400-e29b-41d4-a716-446655440001";
 
 const EXAMPLE_ASSIGNMENT = {
   id: BASE_ASSIGNMENT_ID,
+  pId: 28505,
   title: "Calculus Assignment 1",
   description: "Complete calculus problems",
   duration: 3600,
@@ -29,6 +30,7 @@ function createSessionExample(overrides: {
 }) {
   return {
     id: BASE_SESSION_ID,
+    pId: 180001,
     assignmentId: BASE_ASSIGNMENT_ID,
     tutorId: BASE_TUTOR_ID,
     date: "2025-09-22",

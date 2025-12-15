@@ -3,6 +3,9 @@ export interface AssignmentNotificationEmailData {
   tutorName: string;
   tutorEmail: string;
   assignmentUrl?: string;
+  studentNames: string[];
+  subjectNames: string[];
+  tutorRate: number;
 }
 
 /**
@@ -12,6 +15,14 @@ export function generateAssignmentNotificationEmailTemplate(
   data: AssignmentNotificationEmailData,
 ): string {
   const assignmentLink = data.assignmentUrl || `#`;
+  const studentNamesText =
+    data.studentNames.length > 0
+      ? data.studentNames.join(", ")
+      : "No students assigned";
+  const subjectNamesText =
+    data.subjectNames.length > 0
+      ? data.subjectNames.join(", ")
+      : "No subjects assigned";
 
   return `
     <!DOCTYPE html>
@@ -30,21 +41,14 @@ export function generateAssignmentNotificationEmailTemplate(
         <p style="font-size: 16px; color: #555;">Hello <strong>${data.tutorName}</strong>,</p>
         
         <p style="font-size: 16px; color: #555;">
-          You have been assigned a new <a href="${assignmentLink}" style="color: #667eea; text-decoration: none; font-weight: bold;">Tutoring assignment</a>. Please review the details below:
+          A new assignment was created on your account. Please review the details of your assignment below:
         </p>
 
-        <div style="margin-top: 20px; padding: 20px; background-color: #f8f9fa; border-left: 4px solid #667eea; border-radius: 5px;">
-          <h2 style="color: #2c5aa0; margin-top: 0;">New Assignment</h2>
-
-          <div style="margin-top: 20px;">
-            <p style="color: #555; font-size: 14px; margin: 10px 0;">
-              <strong>Assignment ID:</strong> ${data.assignmentId}
-            </p>
-          </div>
-
-          <div style="margin-top: 20px;">
-            <a href="${assignmentLink}" style="display: inline-block; padding: 12px 30px; background-color: #667eea; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">View Assignment Details</a>
-          </div>
+        <div style="margin: 20px 0; padding: 20px; background-color: #f8f9fa; border-left: 4px solid #667eea; border-radius: 5px;">
+          <p style="margin: 10px 0; font-size: 16px;"><strong>a. Student Name:</strong> ${studentNamesText}</p>
+          <p style="margin: 10px 0; font-size: 16px;"><strong>b. Subject:</strong> ${subjectNamesText}</p>
+          <p style="margin: 10px 0; font-size: 16px;"><strong>c. Coach Rate:</strong> $${data.tutorRate.toFixed(2)}</p>
+          <p style="margin: 10px 0; font-size: 16px;"><strong>d. Please click the link to log a session:</strong> <a href="${assignmentLink}" style="color: #667eea; text-decoration: none; font-weight: bold;">assignment</a></p>
         </div>
 
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">

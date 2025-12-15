@@ -23,6 +23,7 @@ import { Role } from "@permissionEntities/role.entity";
 import { Permission } from "@permissionEntities/permission.entity";
 import { RolePermission } from "@permissionEntities/role-permission.entity";
 import { UserRole } from "@permissionEntities/user-role.entity";
+import { Not } from "typeorm";
 
 /**
  * Service for managing permissions, roles, and user-role assignments
@@ -93,6 +94,9 @@ export class PermissionService {
     try {
       const roles = await this.roleRepository.findAll({
         order: { name: "ASC" },
+        where: {
+          name: Not("Billing"), // Exclude role 'Billing'
+        },
       });
       this.logger.debug(`Retrieved ${roles.length} roles`);
       this.logger.exit("getAllRoles");

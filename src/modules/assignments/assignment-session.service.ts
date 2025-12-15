@@ -11,6 +11,7 @@ import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
 import { ErrorCodes } from "@exception/error-codes";
 import { UserRepository } from "@userRepositories/user.repository";
+import { User } from "@userEntities/user.entity";
 import { PaginationConfig } from "@common/config/pagination.config";
 import {
   PaginatedResponseDto,
@@ -27,10 +28,20 @@ import {
   SessionVersionHistoryResponseDto,
   mapSessionVersionToResponseDto,
 } from "./dto/assignment-session-version.dto";
-import { getEndDateString } from "@utility/common.utility";
+import {
+  getEndDateString,
+  getCurrentPSTComponents,
+} from "@utility/common.utility";
 import { UserType } from "@common/enums/user.enums";
 import { filterAssignmentSessionsListByRole } from "./utils/assignment-session-fields.util";
 import { AssignmentService } from "./assignment.service";
+import { EmailService } from "../email/email.service";
+import { Assignment } from "./entities/assignment.entity";
+import {
+  LateSessionCoachNotificationEmailData,
+  LateSessionAdminNotificationEmailData,
+} from "../email/templates/lateSessionNotification.template";
+import { AppConfig } from "src/app.config";
 
 @Injectable()
 export class AssignmentSessionService {
@@ -44,6 +55,7 @@ export class AssignmentSessionService {
     private readonly databaseErrorHandler: DatabaseErrorHandlerService,
     @Inject(forwardRef(() => AssignmentService))
     private readonly assignmentService: AssignmentService,
+    private readonly emailService: EmailService,
   ) {}
 
   /**
@@ -80,6 +92,257 @@ export class AssignmentSessionService {
     this.logger.debug(
       `Tutor validated: ${tutor.firstName} ${tutor.lastName} (ID: ${tutor.id})`,
     );
+  }
+
+  /**
+   * Check if session was logged late and send notifications
+   */
+  private async checkAndNotifyLateSessionLogging(
+    session: AssignmentSession,
+    assignment: Assignment,
+  ): Promise<void> {
+    try {
+      this.logger.debug(
+        `Checking for late session logging - Session: ${session.id}`,
+      );
+
+      const timeDiffHours = this.calculateSessionLateness(session);
+      const lateSessionLoggingHours = Number(
+        AppConfig.get("LATE_SESSION_LOGGING_HOURS") || 24,
+      );
+
+      if (timeDiffHours >= lateSessionLoggingHours) {
+        await this.sendLateSessionNotifications(
+          session,
+          assignment,
+          timeDiffHours,
+          lateSessionLoggingHours,
+        );
+      } else {
+        this.logger.debug(
+          `Session logged within acceptable timeframe (${timeDiffHours.toFixed(2)} hours)`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Error checking late session logging for session ${session.id}`,
+        error,
+      );
+      // Don't throw - this shouldn't prevent session creation
+    }
+  }
+
+  /**
+   * Calculate how many hours late a session was logged
+   */
+  private calculateSessionLateness(session: AssignmentSession): number {
+    const sessionDate = new Date(session.date);
+    const [startHours, startMinutes] = session.startTime.split(":").map(Number);
+
+    // Get current time in PST timezone
+    const currentPST = getCurrentPSTComponents();
+
+    // Create session completion time in PST
+    // Extract session date components (assuming session.date is already in PST)
+    const sessionYear = sessionDate.getFullYear();
+    const sessionMonth = sessionDate.getMonth() + 1; // getMonth() returns 0-11, we need 1-12
+    const sessionDay = sessionDate.getDate();
+
+    // Calculate session end time
+    const endHours = Math.floor(
+      (startHours * 60 + startMinutes + session.duration) / 60,
+    );
+    const endMinutes = (startHours * 60 + startMinutes + session.duration) % 60;
+
+    // Create current time as minutes since midnight
+    const currentTotalMinutes = currentPST.hour * 60 + currentPST.minute;
+
+    // Create session end time as minutes since midnight
+    const sessionEndTotalMinutes = endHours * 60 + endMinutes;
+
+    // Calculate date difference in days
+    const currentDate = new Date(
+      currentPST.year,
+      currentPST.month - 1,
+      currentPST.day,
+    );
+    const sessionDateOnly = new Date(sessionYear, sessionMonth - 1, sessionDay);
+    const daysDifference = Math.floor(
+      (currentDate.getTime() - sessionDateOnly.getTime()) /
+        (1000 * 60 * 60 * 24),
+    );
+
+    // Calculate total time difference in hours
+    let timeDiffHours =
+      daysDifference * 24 + (currentTotalMinutes - sessionEndTotalMinutes) / 60;
+
+    // If session ends after midnight, adjust accordingly
+    if (endHours >= 24) {
+      timeDiffHours -= 24;
+    }
+
+    this.logger.debug(
+      `Session: ${sessionYear}-${String(sessionMonth).padStart(2, "0")}-${String(sessionDay).padStart(2, "0")} ${session.startTime} (${session.duration}min), Current PST: ${currentPST.year}-${String(currentPST.month).padStart(2, "0")}-${String(currentPST.day).padStart(2, "0")} ${String(currentPST.hour).padStart(2, "0")}:${String(currentPST.minute).padStart(2, "0")}, Diff: ${timeDiffHours.toFixed(2)} hours`,
+    );
+
+    return timeDiffHours;
+  }
+
+  /**
+   * Extract student names from assignment
+   */
+  private extractStudentNames(assignment: Assignment): string {
+    const studentNames: string[] = [];
+
+    if (assignment.students) {
+      for (const assignmentStudent of assignment.students) {
+        if (assignmentStudent.student) {
+          const studentName =
+            `${assignmentStudent.student.firstName} ${assignmentStudent.student.lastName}`.trim();
+          studentNames.push(studentName);
+        }
+      }
+    }
+
+    return studentNames.length > 0
+      ? studentNames.join(", ")
+      : "Unknown Student";
+  }
+
+  /**
+   * Extract subject names from assignment
+   */
+  private extractSubjectNames(assignment: Assignment): string {
+    const subjectNames: string[] = [];
+
+    if (assignment.subjects) {
+      for (const assignmentSubject of assignment.subjects) {
+        if (assignmentSubject.subject) {
+          subjectNames.push(assignmentSubject.subject.name);
+        }
+      }
+    }
+
+    return subjectNames.length > 0
+      ? subjectNames.join(", ")
+      : "Unknown Subject";
+  }
+
+  /**
+   * Validate that assignment has required data for notifications
+   */
+  private validateAssignmentData(
+    assignment: Assignment,
+    studentName: string,
+    subjectName: string,
+  ): boolean {
+    if (studentName === "Unknown Student") {
+      this.logger.warn(`No students found for assignment ${assignment.id}`);
+      return false;
+    }
+
+    if (subjectName === "Unknown Subject") {
+      this.logger.warn(`No subjects found for assignment ${assignment.id}`);
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Send late session notifications to coach and admin
+   */
+  private async sendLateSessionNotifications(
+    session: AssignmentSession,
+    assignment: Assignment,
+    timeDiffHours: number,
+    lateSessionLoggingHours: number,
+  ): Promise<void> {
+    this.logger.debug(
+      `Session logged late - sending notifications (${timeDiffHours.toFixed(2)} hours late)`,
+    );
+
+    const tutor = await this.userRepository.findById(session.tutorId);
+    if (!tutor) {
+      this.logger.warn(`Tutor not found for session ${session.id}`);
+      return;
+    }
+
+    const studentName = this.extractStudentNames(assignment);
+    const subjectName = this.extractSubjectNames(assignment);
+
+    if (!this.validateAssignmentData(assignment, studentName, subjectName)) {
+      return;
+    }
+
+    const { coachData, adminData } = this.prepareNotificationData(
+      session,
+      tutor,
+      studentName,
+      subjectName,
+      timeDiffHours,
+      lateSessionLoggingHours,
+    );
+
+    try {
+      await this.emailService.sendLateSessionNotificationEmails(
+        tutor.email,
+        coachData,
+        adminData,
+      );
+
+      this.logger.debug(
+        `Late session notification emails sent successfully for session ${session.id}`,
+      );
+    } catch (emailError) {
+      this.logger.error(
+        `Failed to send late session notification emails for session ${session.id}`,
+        emailError,
+      );
+      // Don't throw - email failure shouldn't prevent session creation
+    }
+  }
+
+  /**
+   * Prepare notification data for coach and admin emails
+   */
+  private prepareNotificationData(
+    session: AssignmentSession,
+    tutor: User,
+    studentName: string,
+    subjectName: string,
+    timeDiffHours: number,
+    lateSessionLoggingHours: number,
+  ): {
+    coachData: LateSessionCoachNotificationEmailData;
+    adminData: LateSessionAdminNotificationEmailData;
+  } {
+    const sessionDate = new Date(session.date);
+    const currentTime = new Date();
+    const daysLate = Math.floor(timeDiffHours / 24);
+    const hoursLate = Math.floor(timeDiffHours % 24);
+
+    const coachData: LateSessionCoachNotificationEmailData = {
+      coachName: `${tutor.firstName} ${tutor.lastName}`,
+      studentName: studentName,
+      sessionDate: sessionDate.toLocaleDateString(),
+      sessionTime: session.startTime,
+      daysLate,
+      hoursLate,
+      defaultValidationHours: lateSessionLoggingHours,
+    };
+
+    const adminData: LateSessionAdminNotificationEmailData = {
+      coachName: `${tutor.firstName} ${tutor.lastName}`,
+      studentName: studentName,
+      subjectName: subjectName,
+      sessionDate: sessionDate.toLocaleDateString(),
+      submissionDate: currentTime.toLocaleDateString(),
+      daysLate,
+      hoursLate,
+    };
+
+    return { coachData, adminData };
   }
 
   /**
@@ -250,6 +513,9 @@ export class AssignmentSessionService {
       this.logger.debug(
         `Assignment session created successfully: ${newSession.id} (status: ${newSession.status})`,
       );
+
+      // Check for late session logging (48+ hours after session completion)
+      await this.checkAndNotifyLateSessionLogging(newSession, assignment);
 
       // Map to response DTO
       const responseDto = mapAssignmentSessionToResponseDto(newSession);
@@ -681,52 +947,20 @@ export class AssignmentSessionService {
     );
 
     try {
-      // Check if assignment session exists
-      this.logger.debug("Checking if assignment session exists");
-      const existingSession =
-        await this.assignmentSessionRepository.findById(id);
-      if (!existingSession) {
-        this.logger.warn(`Assignment session not found with ID: ${id}`);
-        throw new AppException(
-          ErrorCodes.ASSIGNMENT_NOT_FOUND, // We can reuse this error code or create a new one
-          new CustomExceptionSource(
-            this.constructor.name,
-            "deleteAssignmentSession",
-          ),
-        );
-      }
+      // Check if assignment session exists and validate
+      const existingSession = await this.validateSessionForDeletion(id);
 
-      this.logger.debug(
-        `Assignment session found: ${existingSession.id} (status: ${existingSession.status})`,
-      );
-
-      // Create a version record of the current state before deleting
-      this.logger.debug("Creating version record before deleting");
-      await this.createSessionVersion(
+      // Create version record before deletion
+      await this.createSessionVersionForDeletion(
         existingSession,
         currentUser.sub,
-        VersionEvent.DESTROY,
       );
-      this.logger.debug("Version record created successfully");
 
-      // Delete the assignment session
-      this.logger.debug("Calling repository to delete assignment session");
-      const deleted =
-        await this.assignmentSessionRepository.deleteAssignmentSession(
-          id,
-          currentUser.sub,
-        );
+      // Perform the actual deletion
+      await this.performSessionDeletion(id, currentUser.sub);
 
-      if (!deleted) {
-        this.logger.error(`Failed to delete assignment session with ID: ${id}`);
-        throw new AppException(
-          ErrorCodes.ASSIGNMENT_UPDATE_FAILED, // We can reuse this error code or create a new one
-          new CustomExceptionSource(
-            this.constructor.name,
-            "deleteAssignmentSession",
-          ),
-        );
-      }
+      // Send notification email
+      await this.sendSessionDeletionNotification(existingSession);
 
       this.logger.debug(
         `Assignment session deleted successfully with ID: ${id}`,
@@ -740,6 +974,188 @@ export class AssignmentSessionService {
         error,
         "deleteAssignmentSession",
         this.constructor.name,
+      );
+    }
+  }
+
+  /**
+   * Validate session exists for deletion
+   */
+  private async validateSessionForDeletion(
+    id: string,
+  ): Promise<AssignmentSession> {
+    this.logger.debug("Checking if assignment session exists");
+    const existingSession =
+      await this.assignmentSessionRepository.findSessionWithAssignmentDetails(
+        id,
+      );
+
+    if (!existingSession) {
+      this.logger.warn(`Assignment session not found with ID: ${id}`);
+      throw new AppException(
+        ErrorCodes.ASSIGNMENT_NOT_FOUND,
+        new CustomExceptionSource(
+          this.constructor.name,
+          "deleteAssignmentSession",
+        ),
+      );
+    }
+
+    this.logger.debug(
+      `Assignment session found: ${existingSession.id} (status: ${existingSession.status})`,
+    );
+    return existingSession;
+  }
+
+  /**
+   * Create version record before deletion
+   */
+  private async createSessionVersionForDeletion(
+    existingSession: AssignmentSession,
+    userId: string,
+  ): Promise<void> {
+    this.logger.debug("Creating version record before deleting");
+    await this.createSessionVersion(
+      existingSession,
+      userId,
+      VersionEvent.DESTROY,
+    );
+    this.logger.debug("Version record created successfully");
+  }
+
+  /**
+   * Perform the actual session deletion
+   */
+  private async performSessionDeletion(
+    id: string,
+    userId: string,
+  ): Promise<void> {
+    this.logger.debug("Calling repository to delete assignment session");
+    const deleted =
+      await this.assignmentSessionRepository.deleteAssignmentSession(
+        id,
+        userId,
+      );
+
+    if (!deleted) {
+      this.logger.error(`Failed to delete assignment session with ID: ${id}`);
+      throw new AppException(
+        ErrorCodes.ASSIGNMENT_UPDATE_FAILED,
+        new CustomExceptionSource(
+          this.constructor.name,
+          "deleteAssignmentSession",
+        ),
+      );
+    }
+  }
+
+  /**
+   * Extract coach name from session
+   */
+  private extractCoachNameFromSession(
+    existingSession: AssignmentSession,
+  ): string {
+    return existingSession.tutor
+      ? `${existingSession.tutor.firstName} ${existingSession.tutor.lastName}`.trim()
+      : "Unknown Coach";
+  }
+
+  /**
+   * Extract student names from session assignment
+   */
+  private extractStudentNamesFromSession(
+    existingSession: AssignmentSession,
+  ): string {
+    const studentNames: string[] = [];
+
+    if (existingSession.assignment?.students) {
+      for (const assignmentStudent of existingSession.assignment.students) {
+        if (assignmentStudent.student) {
+          const studentName =
+            `${assignmentStudent.student.firstName} ${assignmentStudent.student.lastName}`.trim();
+          studentNames.push(studentName);
+        }
+      }
+    }
+
+    return studentNames.length > 0
+      ? studentNames.join(", ")
+      : "Unknown Student";
+  }
+
+  /**
+   * Extract subject names from session assignment
+   */
+  private extractSubjectNamesFromSession(
+    existingSession: AssignmentSession,
+  ): string {
+    if (
+      existingSession.assignment?.subjects &&
+      existingSession.assignment.subjects.length > 0
+    ) {
+      const subjectNames = existingSession.assignment.subjects
+        .filter((assignmentSubject) => assignmentSubject.subject)
+        .map((assignmentSubject) => assignmentSubject.subject.name);
+      return subjectNames.length > 0
+        ? subjectNames.join(", ")
+        : "Unknown Subject";
+    }
+    return "Unknown Subject";
+  }
+
+  /**
+   * Format session date for display
+   */
+  private formatSessionDate(date: Date | string | null): string {
+    return date
+      ? new Date(date).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        })
+      : "Unknown Date";
+  }
+
+  /**
+   * Send session deletion notification email
+   */
+  private async sendSessionDeletionNotification(
+    existingSession: AssignmentSession,
+  ): Promise<void> {
+    this.logger.debug(
+      "Preparing to send session deletion notification email to admin",
+    );
+
+    try {
+      const adminEmail = AppConfig.get("ADMIN_EMAIL");
+      if (!adminEmail) {
+        this.logger.warn(
+          "ADMIN_EMAIL is not configured; skipping session deletion notification email.",
+        );
+        return;
+      }
+
+      const coachName = this.extractCoachNameFromSession(existingSession);
+      const studentName = this.extractStudentNamesFromSession(existingSession);
+      const subjectName = this.extractSubjectNamesFromSession(existingSession);
+      const sessionDate = this.formatSessionDate(existingSession.date);
+      const deletionDate = this.formatSessionDate(new Date());
+
+      await this.emailService.sendSessionDeletionNotificationEmail({
+        coachName,
+        studentName,
+        subjectName,
+        sessionDate,
+        deletionDate,
+      });
+
+      this.logger.debug(
+        "Session deletion notification email sent successfully to admin",
+      );
+    } catch (emailError: unknown) {
+      this.logger.error(
+        `Failed to send session deletion notification email: ${(emailError as Error).message}`,
+        emailError,
       );
     }
   }

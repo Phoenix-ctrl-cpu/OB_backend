@@ -3,6 +3,20 @@
 -- Run this on DESTINATION database (cardinal-db)
 -- Compares row counts between source and destination
 -- ============================================
+--
+-- QUICK GUIDE - Which query to run?
+-- ============================================
+-- 
+-- To check if missing assignment_sessions are due to tutor lookup failures:
+--   → Run Query #4: "Assignment Sessions: Check if missing records are due to tutor lookup failures"
+--
+-- To check missing versions for TutoringSessions:
+--   → Run Query #5: "Versions: Check missing TutoringSession versions"
+--
+-- To see overall migration status:
+--   → Run Query #1: Row count comparisons (top of file)
+--
+-- ============================================
 
 -- Compare row counts
 SELECT 
@@ -248,14 +262,120 @@ WHERE NOT EXISTS (
 GROUP BY item_type
 ORDER BY missing_count DESC;
 
--- 4. Versions: Detailed analysis for TutoringSession (assignment_sessions)
+-- 4. Assignment Sessions: Check if missing records are due to tutor/user merge issue
+-- This specifically detects if tutor was merged with user (same email) causing lookup failure
 SELECT 
-    'Versions: TutoringSession missing details' as analysis,
+    sts.id as tutoring_session_id,
+    sts.tutor_id as source_tutor_id,
+    sts.assignment_id,
+    -- Check tutor/user merge scenario
+    (SELECT email FROM source_tutors WHERE id = sts.tutor_id) as tutor_email,
+    (SELECT email FROM source_users WHERE id = sts.tutor_id) as user_email,
+    CASE 
+        WHEN EXISTS (SELECT 1 FROM source_tutors WHERE id = sts.tutor_id) 
+         AND EXISTS (SELECT 1 FROM source_users su WHERE su.email = (SELECT email FROM source_tutors WHERE id = sts.tutor_id))
+        THEN '⚠️ MERGE SCENARIO: Tutor exists + User with same email exists'
+        WHEN EXISTS (SELECT 1 FROM source_tutors WHERE id = sts.tutor_id) THEN '✓ Tutor exists (no merge)'
+        WHEN EXISTS (SELECT 1 FROM source_users WHERE id = sts.tutor_id) THEN '✓ User exists'
+        ELSE '✗ Not in source'
+    END as merge_detection,
+    -- Check if we can find by source_id (will fail for merged tutors)
+    CASE 
+        WHEN EXISTS (SELECT 1 FROM users WHERE source_id = sts.tutor_id) 
+        THEN '✓ Found by source_id'
+        ELSE '✗ NOT found by source_id'
+    END as lookup_by_source_id,
+    -- Check if we can find by email (should work for merged tutors)
+    CASE 
+        WHEN EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+        ) THEN '✓ Found by email (from source_tutors)'
+        WHEN EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN source_users su ON su.id = sts.tutor_id AND su.email = u.email
+        ) THEN '✓ Found by email (from source_users)'
+        ELSE '✗ NOT found by email either'
+    END as lookup_by_email,
+    -- Final verdict: Is this a merge issue?
+    CASE 
+        WHEN EXISTS (SELECT 1 FROM source_tutors WHERE id = sts.tutor_id) 
+         AND EXISTS (SELECT 1 FROM source_users su WHERE su.email = (SELECT email FROM source_tutors WHERE id = sts.tutor_id))
+         AND NOT EXISTS (SELECT 1 FROM users WHERE source_id = sts.tutor_id)
+         AND EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+        )
+        THEN '🎯 YES - This is tutor/user merge issue! Tutor merged, can find by email but not by source_id'
+        WHEN NOT EXISTS (SELECT 1 FROM users WHERE source_id = sts.tutor_id)
+         AND NOT EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN source_users su ON su.id = sts.tutor_id AND su.email = u.email
+        )
+        THEN '✗ NO - Tutor truly not found (different issue)'
+        ELSE '❓ Unknown - Check manually'
+    END as is_merge_issue,
+    -- Check assignment (should be fine)
+    CASE 
+        WHEN EXISTS (SELECT 1 FROM assignments WHERE source_id = sts.assignment_id OR p_id = sts.assignment_id) 
+        THEN '✓ Assignment found'
+        ELSE '✗ Assignment NOT FOUND'
+    END as assignment_status
+FROM source_tutoring_sessions sts
+WHERE NOT EXISTS (
+    SELECT 1 FROM assignment_sessions 
+    WHERE source_id = sts.id OR p_id = sts.id
+)
+ORDER BY sts.id
+LIMIT 50;
+
+-- 4a. Summary: Count how many missing assignment_sessions are due to tutor/user merge
+SELECT 
+    'Summary: Missing Assignment Sessions Analysis' as analysis,
+    COUNT(*) as total_missing,
+    COUNT(*) FILTER (WHERE EXISTS (
+        SELECT 1 FROM source_tutors st 
+        WHERE st.id = sts.tutor_id 
+        AND EXISTS (SELECT 1 FROM source_users su WHERE su.email = st.email)
+    ) AND NOT EXISTS (SELECT 1 FROM users WHERE source_id = sts.tutor_id)
+    AND EXISTS (
+        SELECT 1 FROM users u
+        INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+    )) as count_due_to_merge_issue,
+    COUNT(*) FILTER (WHERE NOT EXISTS (
+        SELECT 1 FROM users u
+        INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+    ) AND NOT EXISTS (
+        SELECT 1 FROM users u
+        INNER JOIN source_users su ON su.id = sts.tutor_id AND su.email = u.email
+    )) as count_tutor_not_found_at_all,
+    ROUND(COUNT(*) FILTER (WHERE EXISTS (
+        SELECT 1 FROM source_tutors st 
+        WHERE st.id = sts.tutor_id 
+        AND EXISTS (SELECT 1 FROM source_users su WHERE su.email = st.email)
+    ) AND NOT EXISTS (SELECT 1 FROM users WHERE source_id = sts.tutor_id)
+    AND EXISTS (
+        SELECT 1 FROM users u
+        INNER JOIN source_tutors st ON st.id = sts.tutor_id AND st.email = u.email
+    )) * 100.0 / NULLIF(COUNT(*), 0), 2) as percentage_due_to_merge
+FROM source_tutoring_sessions sts
+WHERE NOT EXISTS (
+    SELECT 1 FROM assignment_sessions 
+    WHERE source_id = sts.id OR p_id = sts.id
+);
+
+-- 5. Versions: Check missing TutoringSession versions
+-- This shows versions that reference TutoringSessions that don't exist or weren't migrated
+SELECT 
     sv.item_id as tutoring_session_id,
     COUNT(*) as version_count,
     CASE 
         WHEN EXISTS (SELECT 1 FROM source_tutoring_sessions WHERE id = sv.item_id) THEN '✓ Exists in source'
-        ELSE '✗ Not in source (invalid)'
+        ELSE '✗ Not in source (orphaned audit record)'
     END as source_status,
     CASE 
         WHEN EXISTS (
@@ -273,7 +393,7 @@ GROUP BY sv.item_id
 ORDER BY version_count DESC
 LIMIT 20;
 
--- 5. Versions: Summary of skipped versions by reason
+-- 6. Versions: Summary of skipped versions by reason
 SELECT 
     'Versions: Summary of skipped TutoringSession versions' as analysis,
     CASE 

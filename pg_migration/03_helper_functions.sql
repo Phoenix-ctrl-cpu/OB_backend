@@ -59,12 +59,81 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Helper function to create temporary tutor lookup table
+-- This table maps tutor_id (from source_tutors.id) to user_uuid (from users.id)
+-- Should be called once before migrating tables that need tutor lookups
+CREATE OR REPLACE FUNCTION create_tutor_lookup_table()
+RETURNS VOID AS $$
+DECLARE
+    v_unmapped_count INTEGER;
+BEGIN
+    -- Drop if exists (in case of re-run)
+    DROP TABLE IF EXISTS temp_tutor_lookup;
+    
+    -- Create temporary table with tutor_id -> user_uuid mapping
+    CREATE TEMP TABLE temp_tutor_lookup (
+        tutor_id INTEGER PRIMARY KEY,
+        user_uuid UUID
+    );
+    
+    -- Populate with all tutors from source_tutors
+    -- CRITICAL: Only use direct source_id match to ensure correct mapping
+    -- Tutors MUST be migrated with source_id = tutor.id (as done in migrate_users())
+    INSERT INTO temp_tutor_lookup (tutor_id, user_uuid)
+    SELECT DISTINCT
+        st.id AS tutor_id,
+        -- ONLY use direct source_id match - this is the ONLY reliable method
+        -- If tutor was migrated correctly, source_id = tutor.id
+        (SELECT u.id FROM users u WHERE u.source_id = st.id AND u.type = 'Tutor' LIMIT 1) AS user_uuid
+    FROM source_tutors st;
+    
+    -- Report any tutors that couldn't be mapped (shouldn't happen if migration is correct)
+    SELECT COUNT(*) INTO v_unmapped_count
+    FROM temp_tutor_lookup
+    WHERE user_uuid IS NULL;
+    
+    IF v_unmapped_count > 0 THEN
+        RAISE WARNING 'WARNING: % tutors could not be mapped to users. These tutors may not have been migrated correctly.', v_unmapped_count;
+    END IF;
+    
+    -- Create index for fast lookups
+    CREATE INDEX IF NOT EXISTS idx_temp_tutor_lookup_user_uuid ON temp_tutor_lookup(user_uuid);
+    
+    RAISE NOTICE 'Created tutor lookup table with % tutors', (SELECT COUNT(*) FROM temp_tutor_lookup WHERE user_uuid IS NOT NULL);
+END;
+$$ LANGUAGE plpgsql;
+
+
+-- Helper function to safely convert TEXT to JSONB
+-- Returns {} if text is null/empty, or wraps invalid JSON in a 'raw' field
+CREATE OR REPLACE FUNCTION safe_text_to_jsonb(p_text TEXT)
+RETURNS JSONB AS $$
+BEGIN
+    -- Handle NULL or empty
+    IF p_text IS NULL OR TRIM(p_text) = '' THEN
+        RETURN '{}'::JSONB;
+    END IF;
+    
+    -- Try to parse as JSONB
+    BEGIN
+        RETURN p_text::JSONB;
+    EXCEPTION WHEN OTHERS THEN
+        -- If parsing fails, wrap in an object with 'raw' field
+        RETURN jsonb_build_object('raw', p_text);
+    END;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
 -- Grant execute permissions
 -- Uncomment and replace with your actual database role/username:
 -- GRANT EXECUTE ON FUNCTION lookup_uuid_by_source_id(TEXT, INTEGER) TO your_username;
 -- GRANT EXECUTE ON FUNCTION get_or_create_category(VARCHAR) TO your_username;
+-- GRANT EXECUTE ON FUNCTION create_tutor_lookup_table() TO your_username;
+-- GRANT EXECUTE ON FUNCTION safe_text_to_jsonb(TEXT) TO your_username;
 --
 -- Or grant to PUBLIC (all users - less secure):
 -- GRANT EXECUTE ON FUNCTION lookup_uuid_by_source_id(TEXT, INTEGER) TO PUBLIC;
 -- GRANT EXECUTE ON FUNCTION get_or_create_category(VARCHAR) TO PUBLIC;
+-- GRANT EXECUTE ON FUNCTION create_tutor_lookup_table() TO PUBLIC;
+-- GRANT EXECUTE ON FUNCTION safe_text_to_jsonb(TEXT) TO PUBLIC;
 

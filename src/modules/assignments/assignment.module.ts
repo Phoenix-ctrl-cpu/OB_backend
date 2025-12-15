@@ -24,6 +24,7 @@ import { UserModule } from "../users/user.module";
 import { SubjectModule } from "../subjects/subject.module";
 import { UserDetailsModule } from "../user-details/user-details.module";
 import { EmailModule } from "../emails/email.module";
+import { EmailModule as EmailSendingModule } from "../email/email.module";
 import { VersioningModule } from "../../common/modules/versioning.module";
 
 @Module({
@@ -42,6 +43,7 @@ import { VersioningModule } from "../../common/modules/versioning.module";
     SubjectModule,
     UserDetailsModule,
     forwardRef(() => EmailModule),
+    forwardRef(() => EmailSendingModule),
   ],
   controllers: [AssignmentController, AssignmentSessionController],
   providers: [

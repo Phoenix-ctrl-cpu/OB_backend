@@ -112,6 +112,54 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     }
   }
 
+  async findSessionWithAssignmentDetails(
+    id: string,
+  ): Promise<AssignmentSession | null> {
+    this.logger.enter("findSessionWithAssignmentDetails");
+    this.logger.debug(`Fetching assignment session with ID: ${id}`);
+
+    try {
+      const session = await this.repository
+        .createQueryBuilder("session")
+        .leftJoinAndSelect("session.assignment", "assignment")
+        .leftJoinAndSelect("session.tutor", "tutor")
+        .leftJoinAndSelect("session.createdByUser", "createdByUser")
+        .leftJoinAndSelect("session.updatedByUser", "updatedByUser")
+        .leftJoinAndSelect("assignment.students", "assignmentStudents")
+        .leftJoinAndSelect(
+          "assignmentStudents.student",
+          "student",
+          "student.isDeleted = :notDeleted",
+          { notDeleted: false },
+        )
+        .leftJoinAndSelect("assignment.subjects", "assignmentSubjects")
+        .leftJoinAndSelect(
+          "assignmentSubjects.subject",
+          "subject",
+          "subject.isDeleted = :notDeleted",
+          { notDeleted: false },
+        )
+        .where("session.id = :id", { id })
+        .andWhere("session.isDeleted = false")
+        .getOne();
+
+      if (session) {
+        this.logger.debug(
+          `Assignment session found: ${session.id} (status: ${session.status})`,
+        );
+      } else {
+        this.logger.warn(`Assignment session not found with ID: ${id}`);
+      }
+
+      this.logger.exit("findById");
+      return session;
+    } catch (error) {
+      this.logger.error(`Error fetching assignment session`, error);
+      this.logger.exit("findById");
+      throw error;
+    }
+  }
+
   async updateAssignmentSession(
     id: string,
     updateData: Partial<AssignmentSession>,

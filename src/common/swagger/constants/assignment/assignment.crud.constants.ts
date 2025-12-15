@@ -8,6 +8,7 @@ export const CREATE_ASSIGNMENT_SUCCESS_RESPONSE = {
   schema: {
     example: {
       id: "550e8400-e29b-41d4-a716-446655440000",
+      pId: 28501,
       title: "Math Assignment 1",
       description: "Complete calculus problems",
       duration: 3600,
@@ -34,6 +35,7 @@ export const UPDATE_ASSIGNMENT_SUCCESS_RESPONSE = {
   schema: {
     example: {
       id: "550e8400-e29b-41d4-a716-446655440000",
+      pId: 28502,
       title: "Advanced Math Assignment",
       description: "Complete advanced calculus problems",
       duration: 7200,
@@ -362,6 +364,7 @@ export const TOGGLE_ASSIGNMENT_STATUS_SUCCESS_RESPONSE = {
   schema: {
     example: {
       id: "550e8400-e29b-41d4-a716-446655440000",
+      pId: 28503,
       title: "Math Assignment 1",
       description: "Complete calculus problems",
       duration: 3600,
@@ -390,6 +393,7 @@ export const GET_ASSIGNMENT_WITH_STUDENTS_AND_PARENTS_SUCCESS_RESPONSE = {
   schema: {
     example: {
       id: "550e8400-e29b-41d4-a716-446655440000",
+      pId: 28504,
       title: "Math Assignment 1",
       description: "Complete calculus problems",
       duration: 3600,

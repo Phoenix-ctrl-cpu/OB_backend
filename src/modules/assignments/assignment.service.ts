@@ -28,6 +28,7 @@ import {
   mapAssignmentToStudentsAndParentsResponseDto,
 } from "./dto/assignment.dto";
 import { UserDetailsService } from "../user-details/user-details.service";
+import { UserDetails } from "@userDetailsEntities/user-details.entity";
 import { StudentParentRepository } from "@userRepositories/student-parent.repository";
 import { StudentRepository } from "@userRepositories/student.repository";
 import { UserType } from "@common/enums/user.enums";
@@ -74,157 +75,34 @@ export class AssignmentService {
     );
 
     try {
-      // Step 1: Validate tutor
-      this.logger.debug(`Validating tutor with ID: ${data.tutorId}`);
-      const tutor = await this.userRepository.findById(data.tutorId);
-      if (!tutor) {
-        this.logger.error(`Tutor not found with ID: ${data.tutorId}`);
-        throw new AppException(
-          ErrorCodes.TUTOR_NOT_FOUND,
-          new CustomExceptionSource(this.constructor.name, "createAssignment"),
-        );
-      }
-      const tutorDetails = await this.userDetailsService.getUserDetailsByUserId(
-        tutor.id,
+      const { tutor, tutorDetails } = await this.validateAndGetTutor(
+        data.tutorId,
       );
-      if (!tutorDetails) {
-        this.logger.error(`Tutor details not found with ID: ${tutor.id}`);
-        throw new AppException(
-          ErrorCodes.TUTOR_NOT_FOUND,
-          new CustomExceptionSource(this.constructor.name, "createAssignment"),
-        );
-      }
-      this.logger.debug(
-        `Tutor validated: ${tutor.firstName} ${tutor.lastName}`,
+      const validatedStudents = await this.validateStudents(data.studentIds);
+      const validatedSubjects = await this.validateSubjects(data.subjectIds);
+
+      const newAssignment = await this.createAssignmentRecord(
+        data,
+        tutorDetails,
+        currentUser,
       );
 
-      // Step 2: Validate ALL students BEFORE creating assignment
-      this.logger.debug(
-        `Validating ${data.studentIds.length} students before creating assignment`,
+      await this.createStudentAssignments(
+        newAssignment.id,
+        validatedStudents,
+        currentUser,
       );
-      const validatedStudents = new Set<string>();
-      for (const studentId of data.studentIds) {
-        this.logger.debug(`Validating student with ID: ${studentId}`);
-        const student = await this.studentRepository.findById(studentId);
-        if (!student) {
-          this.logger.error(`Student with ID ${studentId} not found`);
-          throw new AppException(
-            ErrorCodes.STUDENT_NOT_FOUND,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "createAssignment",
-            ),
-          );
-        }
-        this.logger.debug(
-          `Student validated: ${student.firstName} ${student.lastName}`,
-        );
-        validatedStudents.add(studentId);
-      }
-
-      // Step 3: Validate ALL subjects BEFORE creating assignment
-      this.logger.debug(
-        `Validating ${data.subjectIds.length} subjects before creating assignment`,
+      await this.createSubjectAssignments(
+        newAssignment.id,
+        validatedSubjects,
+        currentUser,
       );
-      const validatedSubjects: string[] = [];
-      for (const subjectId of data.subjectIds) {
-        this.logger.debug(`Validating subject with ID: ${subjectId}`);
-        const subject = await this.subjectRepository.findById(subjectId);
-        if (!subject) {
-          this.logger.error(`Subject with ID ${subjectId} not found`);
-          throw new AppException(
-            ErrorCodes.SUBJECT_NOT_FOUND,
-            new CustomExceptionSource(
-              this.constructor.name,
-              "createAssignment",
-            ),
-          );
-        }
-        this.logger.debug(`Subject validated: ${subject.name}`);
-        validatedSubjects.push(subjectId);
-      }
-
-      // Step 4: All validations passed - NOW create the assignment
-      this.logger.debug(
-        "All validations passed, creating assignment in database",
+      await this.sendAssignmentNotificationEmail(
+        newAssignment,
+        tutor,
+        validatedStudents,
+        validatedSubjects,
       );
-      const assignmentData: Partial<Assignment> = {
-        title: "", // Will be generated after relationships are created
-        description: data.description,
-        tutorId: data.tutorId,
-        clientRate: data.clientRate,
-        tutorRate:
-          typeof data.tutorRate === "number" && data.tutorRate > -1
-            ? data.tutorRate
-            : tutorDetails.hourlyRate,
-        createdBy: currentUser.sub,
-      };
-
-      const newAssignment =
-        await this.assignmentRepository.createAssignment(assignmentData);
-      this.logger.debug(`Assignment created with ID: ${newAssignment.id}`);
-
-      // Step 5: Create assignment-student relationships
-      this.logger.debug(
-        `Creating ${validatedStudents.size} student assignments`,
-      );
-      for (const studentId of validatedStudents) {
-        this.logger.debug(
-          `Creating assignment-student relationship for student: ${studentId}`,
-        );
-        await this.assignmentStudentRepository.createAssignmentStudent({
-          assignmentId: newAssignment.id,
-          studentId: studentId,
-          createdBy: currentUser.sub,
-        });
-        this.logger.debug(
-          `Student ${studentId} assigned to assignment ${newAssignment.id}`,
-        );
-      }
-
-      // Step 6: Create assignment-subject relationships
-      this.logger.debug(
-        `Creating ${validatedSubjects.length} subject assignments`,
-      );
-      for (const subjectId of validatedSubjects) {
-        this.logger.debug(
-          `Creating assignment-subject relationship for subject: ${subjectId}`,
-        );
-        await this.assignmentSubjectRepository.createAssignmentSubject({
-          assignmentId: newAssignment.id,
-          subjectId: subjectId,
-          createdBy: currentUser.sub,
-        });
-        this.logger.debug(
-          `Subject ${subjectId} assigned to assignment ${newAssignment.id}`,
-        );
-      }
-
-      // Step 7: Send email notification to tutor
-      this.logger.debug("Preparing to send email notification to tutor");
-      try {
-        const frontendUrl = AppConfig.get("FRONTEND_URL");
-        const assignmentUrl = frontendUrl
-          ? `${frontendUrl}/assignments/assignment-details/${newAssignment.id}`
-          : undefined;
-
-        await this.emailService.sendAssignmentNotificationEmail({
-          assignmentId: newAssignment.id,
-          tutorName: `${tutor.firstName} ${tutor.lastName}`,
-          tutorEmail: tutor.email,
-          assignmentUrl,
-        });
-
-        this.logger.debug(
-          `Assignment notification email sent successfully to tutor: ${tutor.email}`,
-        );
-      } catch (emailError: unknown) {
-        // Log error but don't fail the assignment creation
-        this.logger.error(
-          `Failed to send assignment notification email: ${(emailError as Error).message}`,
-          emailError,
-        );
-      }
 
       this.logger.exit("createAssignment");
       return newAssignment;
@@ -554,6 +432,250 @@ export class AssignmentService {
         this.constructor.name,
       );
     }
+  }
+
+  /**
+   * Validates tutor and returns tutor and tutor details
+   */
+  private async validateAndGetTutor(
+    tutorId: string,
+  ): Promise<{ tutor: User; tutorDetails: UserDetails }> {
+    this.logger.debug(`Validating tutor with ID: ${tutorId}`);
+    const tutor = await this.userRepository.findById(tutorId);
+    if (!tutor) {
+      this.logger.error(`Tutor not found with ID: ${tutorId}`);
+      throw new AppException(
+        ErrorCodes.TUTOR_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, "createAssignment"),
+      );
+    }
+
+    const tutorDetails = await this.userDetailsService.getUserDetailsByUserId(
+      tutor.id,
+    );
+    if (!tutorDetails) {
+      this.logger.error(`Tutor details not found with ID: ${tutor.id}`);
+      throw new AppException(
+        ErrorCodes.TUTOR_NOT_FOUND,
+        new CustomExceptionSource(this.constructor.name, "createAssignment"),
+      );
+    }
+
+    this.logger.debug(`Tutor validated: ${tutor.firstName} ${tutor.lastName}`);
+    return { tutor, tutorDetails };
+  }
+
+  /**
+   * Validates all students and returns a set of validated student IDs
+   */
+  private async validateStudents(studentIds: string[]): Promise<Set<string>> {
+    this.logger.debug(
+      `Validating ${studentIds.length} students before creating assignment`,
+    );
+    const validatedStudents = new Set<string>();
+
+    for (const studentId of studentIds) {
+      this.logger.debug(`Validating student with ID: ${studentId}`);
+      const student = await this.studentRepository.findById(studentId);
+      if (!student) {
+        this.logger.error(`Student with ID ${studentId} not found`);
+        throw new AppException(
+          ErrorCodes.STUDENT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "createAssignment"),
+        );
+      }
+      this.logger.debug(
+        `Student validated: ${student.firstName} ${student.lastName}`,
+      );
+      validatedStudents.add(studentId);
+    }
+
+    return validatedStudents;
+  }
+
+  /**
+   * Validates all subjects and returns an array of validated subject IDs
+   */
+  private async validateSubjects(subjectIds: string[]): Promise<string[]> {
+    this.logger.debug(
+      `Validating ${subjectIds.length} subjects before creating assignment`,
+    );
+    const validatedSubjects: string[] = [];
+
+    for (const subjectId of subjectIds) {
+      this.logger.debug(`Validating subject with ID: ${subjectId}`);
+      const subject = await this.subjectRepository.findById(subjectId);
+      if (!subject) {
+        this.logger.error(`Subject with ID ${subjectId} not found`);
+        throw new AppException(
+          ErrorCodes.SUBJECT_NOT_FOUND,
+          new CustomExceptionSource(this.constructor.name, "createAssignment"),
+        );
+      }
+      this.logger.debug(`Subject validated: ${subject.name}`);
+      validatedSubjects.push(subjectId);
+    }
+
+    return validatedSubjects;
+  }
+
+  /**
+   * Creates the assignment record in the database
+   */
+  private async createAssignmentRecord(
+    data: Partial<Assignment> & {
+      studentIds: string[];
+      subjectIds: string[];
+    },
+    tutorDetails: UserDetails,
+    currentUser: JwtUser,
+  ): Promise<Assignment> {
+    this.logger.debug(
+      "All validations passed, creating assignment in database",
+    );
+    const assignmentData: Partial<Assignment> = {
+      title: "", // Will be generated after relationships are created
+      description: data.description,
+      tutorId: data.tutorId,
+      clientRate: data.clientRate,
+      tutorRate:
+        typeof data.tutorRate === "number" && data.tutorRate > -1
+          ? data.tutorRate
+          : tutorDetails.hourlyRate,
+      createdBy: currentUser.sub,
+    };
+
+    const newAssignment =
+      await this.assignmentRepository.createAssignment(assignmentData);
+    this.logger.debug(`Assignment created with ID: ${newAssignment.id}`);
+    return newAssignment;
+  }
+
+  /**
+   * Creates assignment-student relationships
+   */
+  private async createStudentAssignments(
+    assignmentId: string,
+    validatedStudents: Set<string>,
+    currentUser: JwtUser,
+  ): Promise<void> {
+    this.logger.debug(`Creating ${validatedStudents.size} student assignments`);
+
+    for (const studentId of validatedStudents) {
+      this.logger.debug(
+        `Creating assignment-student relationship for student: ${studentId}`,
+      );
+      await this.assignmentStudentRepository.createAssignmentStudent({
+        assignmentId,
+        studentId,
+        createdBy: currentUser.sub,
+      });
+      this.logger.debug(
+        `Student ${studentId} assigned to assignment ${assignmentId}`,
+      );
+    }
+  }
+
+  /**
+   * Creates assignment-subject relationships
+   */
+  private async createSubjectAssignments(
+    assignmentId: string,
+    validatedSubjects: string[],
+    currentUser: JwtUser,
+  ): Promise<void> {
+    this.logger.debug(
+      `Creating ${validatedSubjects.length} subject assignments`,
+    );
+
+    for (const subjectId of validatedSubjects) {
+      this.logger.debug(
+        `Creating assignment-subject relationship for subject: ${subjectId}`,
+      );
+      await this.assignmentSubjectRepository.createAssignmentSubject({
+        assignmentId,
+        subjectId,
+        createdBy: currentUser.sub,
+      });
+      this.logger.debug(
+        `Subject ${subjectId} assigned to assignment ${assignmentId}`,
+      );
+    }
+  }
+
+  /**
+   * Sends email notification to tutor
+   */
+  private async sendAssignmentNotificationEmail(
+    assignment: Assignment,
+    tutor: User,
+    validatedStudents: Set<string>,
+    validatedSubjects: string[],
+  ): Promise<void> {
+    this.logger.debug("Preparing to send email notification to tutor");
+
+    try {
+      const frontendUrl = AppConfig.get("FRONTEND_URL");
+      const assignmentUrl = frontendUrl
+        ? `${frontendUrl}/assignments/assignment-details/${assignment.id}`
+        : undefined;
+
+      const studentNames = await this.collectStudentNames(validatedStudents);
+      const subjectNames = await this.collectSubjectNames(validatedSubjects);
+
+      await this.emailService.sendAssignmentNotificationEmail({
+        assignmentId: assignment.id,
+        tutorName: `${tutor.firstName} ${tutor.lastName}`,
+        tutorEmail: tutor.email,
+        assignmentUrl,
+        studentNames,
+        subjectNames,
+        tutorRate: assignment.tutorRate || 0,
+      });
+
+      this.logger.debug(
+        `Assignment notification email sent successfully to tutor: ${tutor.email}`,
+      );
+    } catch (emailError: unknown) {
+      // Log error but don't fail the assignment creation
+      this.logger.error(
+        `Failed to send assignment notification email: ${(emailError as Error).message}`,
+        emailError,
+      );
+    }
+  }
+
+  /**
+   * Collects student names for email notification
+   */
+  private async collectStudentNames(
+    validatedStudents: Set<string>,
+  ): Promise<string[]> {
+    const studentNames: string[] = [];
+    for (const studentId of validatedStudents) {
+      const student = await this.studentRepository.findById(studentId);
+      if (student) {
+        const fullName = `${student.firstName} ${student.lastName}`.trim();
+        studentNames.push(fullName);
+      }
+    }
+    return studentNames;
+  }
+
+  /**
+   * Collects subject names for email notification
+   */
+  private async collectSubjectNames(
+    validatedSubjects: string[],
+  ): Promise<string[]> {
+    const subjectNames: string[] = [];
+    for (const subjectId of validatedSubjects) {
+      const subject = await this.subjectRepository.findById(subjectId);
+      if (subject) {
+        subjectNames.push(subject.name);
+      }
+    }
+    return subjectNames;
   }
 
   /**

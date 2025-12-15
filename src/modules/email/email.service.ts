@@ -10,6 +10,9 @@ import {
   TUTOR_WELCOME_EMAIL_SUBJECT,
   ADMIN_TUTOR_JOINING_NOTIFICATION_SUBJECT,
   ASSIGNMENT_NOTIFICATION_EMAIL_SUBJECT,
+  SESSION_DELETION_NOTIFICATION_EMAIL_SUBJECT,
+  LATE_SESSION_COACH_NOTIFICATION_EMAIL_SUBJECT,
+  LATE_SESSION_ADMIN_NOTIFICATION_EMAIL_SUBJECT,
 } from "@message/error.messages";
 import { generatePasswordResetEmailTemplate } from "@templates/passwordReset.template";
 import {
@@ -30,6 +33,16 @@ import {
   generateAssignmentNotificationEmailTemplate,
   AssignmentNotificationEmailData,
 } from "./templates/assignmentNotification.template";
+import {
+  generateSessionDeletionNotificationEmailTemplate,
+  SessionDeletionNotificationEmailData,
+} from "./templates/sessionDeletionNotification.template";
+import {
+  generateLateSessionCoachNotificationEmailTemplate,
+  generateLateSessionAdminNotificationEmailTemplate,
+  LateSessionCoachNotificationEmailData,
+  LateSessionAdminNotificationEmailData,
+} from "./templates/lateSessionNotification.template";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
@@ -548,15 +561,33 @@ Source: ${source}
     );
 
     try {
+      const studentNamesText =
+        assignmentData.studentNames.length > 0
+          ? assignmentData.studentNames.join(", ")
+          : "No students assigned";
+      const subjectNamesText =
+        assignmentData.subjectNames.length > 0
+          ? assignmentData.subjectNames.join(", ")
+          : "No subjects assigned";
+
       const detailsText = assignmentData.assignmentUrl
-        ? `View details: ${assignmentData.assignmentUrl}`
+        ? `Please click the link to log a session: ${assignmentData.assignmentUrl}`
         : "Please log in to your account to view details.";
+
+      const textContent = `Hello ${assignmentData.tutorName},
+
+A new assignment was created on your account. Please review the details of your assignment below:
+
+a. Student Name: ${studentNamesText}
+b. Subject: ${subjectNamesText}
+c. Coach Rate: $${assignmentData.tutorRate.toFixed(2)}
+d. ${detailsText}`;
 
       const emailOptions: EmailOptions = {
         to: assignmentData.tutorEmail,
         subject: ASSIGNMENT_NOTIFICATION_EMAIL_SUBJECT,
         html: generateAssignmentNotificationEmailTemplate(assignmentData),
-        text: `Hello ${assignmentData.tutorName}, you have been assigned a new Tutoring assignment (ID: ${assignmentData.assignmentId}). ${detailsText}`,
+        text: textContent,
       };
 
       this.logger.debug(
@@ -579,6 +610,219 @@ Source: ${source}
       this.logger.exit("sendAssignmentNotificationEmail");
       // Don't throw error - we don't want to fail assignment creation if email fails
       return false;
+    }
+  }
+
+  /**
+   * Send session deletion notification email to admin
+   * @param sessionDeletionData - Session deletion data for the email
+   * @returns Promise<boolean> - Success status
+   */
+  async sendSessionDeletionNotificationEmail(
+    sessionDeletionData: SessionDeletionNotificationEmailData,
+  ): Promise<boolean> {
+    this.logger.enter("sendSessionDeletionNotificationEmail");
+    this.logger.debug(
+      `Sending session deletion notification email to admin for session deletion by coach: ${sessionDeletionData.coachName}`,
+    );
+
+    try {
+      const textContent = `Hi Connect,
+
+${sessionDeletionData.coachName} has deleted a session with ${sessionDeletionData.studentName}.
+
+Please see the details below:
+
+a. Student Name: ${sessionDeletionData.studentName}
+b. Subject: ${sessionDeletionData.subjectName}
+c. Date of Session: ${sessionDeletionData.sessionDate}
+d. Date of Deletion: ${sessionDeletionData.deletionDate}`;
+
+      const adminEmail = AppConfig.get("ADMIN_EMAIL");
+      const emailOptions: EmailOptions = {
+        to: adminEmail,
+        subject: SESSION_DELETION_NOTIFICATION_EMAIL_SUBJECT,
+        html: generateSessionDeletionNotificationEmailTemplate(
+          sessionDeletionData,
+        ),
+        text: textContent,
+      };
+
+      this.logger.debug(
+        `Session deletion notification email options prepared for admin: ${adminEmail}`,
+      );
+      const result = await this.sendEmail(
+        emailOptions,
+        "session-deletion-notification",
+      );
+      this.logger.debug(
+        `Session deletion notification email sent successfully to admin: ${adminEmail}`,
+      );
+      this.logger.exit("sendSessionDeletionNotificationEmail");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send session deletion notification email: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendSessionDeletionNotificationEmail");
+      // Don't throw error - we don't want to fail session deletion if email fails
+      return false;
+    }
+  }
+
+  /**
+   * Send late session logging notification email to admin
+   * @param lateSessionData - Late session data for the email
+   * @returns Promise<boolean> - Success status
+   */
+  async sendLateSessionAdminNotificationEmail(
+    lateSessionData: LateSessionAdminNotificationEmailData,
+  ): Promise<boolean> {
+    this.logger.enter("sendLateSessionAdminNotificationEmail");
+    this.logger.debug(
+      `Sending late session admin notification email to admin for session by coach: ${lateSessionData.coachName}`,
+    );
+
+    try {
+      const lateDuration = this.formatLateDuration(
+        lateSessionData.daysLate,
+        lateSessionData.hoursLate,
+      );
+
+      lateSessionData.lateDuration = lateDuration;
+
+      const textContent = `Hi Connect,
+
+${lateSessionData.coachName} has logged a session with ${lateSessionData.studentName} ${lateDuration} late.
+
+Please see the details below:
+
+a. Student Name: ${lateSessionData.studentName}
+b. Subject: ${lateSessionData.subjectName}
+c. Date of Session: ${lateSessionData.sessionDate}
+d. Date of Submission: ${lateSessionData.submissionDate}
+
+The coach has also been sent a notification about the late submission.`;
+
+      const adminEmail = AppConfig.get("ADMIN_EMAIL");
+      const emailOptions: EmailOptions = {
+        to: adminEmail,
+        subject: LATE_SESSION_ADMIN_NOTIFICATION_EMAIL_SUBJECT,
+        html: generateLateSessionAdminNotificationEmailTemplate(
+          lateSessionData,
+        ),
+        text: textContent,
+      };
+
+      this.logger.debug(
+        `Late session admin notification email options prepared for admin: ${adminEmail}`,
+      );
+      const result = await this.sendEmail(
+        emailOptions,
+        "late-session-admin-notification",
+      );
+      this.logger.debug(
+        `Late session admin notification email sent successfully to admin: ${adminEmail}`,
+      );
+      this.logger.exit("sendLateSessionAdminNotificationEmail");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send late session admin notification email: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendLateSessionAdminNotificationEmail");
+      // Don't throw error - we don't want to fail session creation if email fails
+      return false;
+    }
+  }
+
+  /**
+   * Send late session logging notification emails to both coach and admin
+   * @param coachEmail - Coach email address
+   * @param coachData - Coach notification data
+   * @param adminData - Admin notification data
+   * @returns Promise<boolean[]> - Array of success statuses [coach, admin]
+   */
+  async sendLateSessionNotificationEmails(
+    coachEmail: string,
+    coachData: LateSessionCoachNotificationEmailData,
+    adminData: LateSessionAdminNotificationEmailData,
+  ): Promise<boolean[]> {
+    this.logger.enter("sendLateSessionNotificationEmails");
+    this.logger.debug(
+      `Sending late session notification emails to coach: ${coachEmail} and admin`,
+    );
+
+    try {
+      if (!coachEmail) {
+        this.logger.warn(
+          "Coach email is missing; skipping coach late session notification.",
+        );
+      }
+
+      const lateDurationTxt = this.formatLateDuration(
+        coachData.daysLate,
+        coachData.hoursLate,
+      );
+
+      coachData.lateDurationTxt = lateDurationTxt;
+
+      const tasks: Promise<boolean>[] = [];
+
+      // Send coach notification
+      if (coachEmail) {
+        const coachTextContent = `Hi ${coachData.coachName},
+
+Your session for ${coachData.studentName} on ${coachData.sessionDate} at ${coachData.sessionTime} was logged ${lateDurationTxt} late.
+
+This is a reminder to please log your student sessions within ${coachData.defaultValidationHours} hours of completion. Late logs will affect your payroll and client invoices.`;
+
+        const coachEmailOptions: EmailOptions = {
+          to: coachEmail,
+          subject: LATE_SESSION_COACH_NOTIFICATION_EMAIL_SUBJECT,
+          html: generateLateSessionCoachNotificationEmailTemplate(coachData),
+          text: coachTextContent,
+        };
+        tasks.push(
+          this.sendEmail(coachEmailOptions, "late-session-coach-notification"),
+        );
+      }
+
+      // Admin email will be validated inside this method, but add explicit guard for clarity
+      tasks.push(this.sendLateSessionAdminNotificationEmail(adminData));
+
+      const results = await Promise.all(tasks);
+      const coachResult = coachEmail ? results[0] : false;
+      const adminResult = results.at(-1);
+
+      this.logger.debug(
+        `Late session notification emails sent - Coach: ${coachResult}, Admin: ${adminResult}`,
+      );
+      this.logger.exit("sendLateSessionNotificationEmails");
+      return [coachResult, adminResult];
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send late session notification emails: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendLateSessionNotificationEmails");
+      // Don't throw error - we don't want to fail session creation if email fails
+      return [false, false];
+    }
+  }
+
+  /**
+   * Formats the late duration text based on days and hours late
+   */
+  private formatLateDuration(daysLate: number, hoursLate: number): string {
+    if (daysLate > 0) {
+      const dayText = `${daysLate} day${daysLate > 1 ? "s" : ""}`;
+      const hourText = `${hoursLate} hour${hoursLate > 1 ? "s" : ""}`;
+      return `${dayText} ${hourText}`;
+    } else {
+      return `${hoursLate} hour${hoursLate > 1 ? "s" : ""}`;
     }
   }
 }

@@ -248,3 +248,59 @@ ALTER TABLE versions ADD COLUMN IF NOT EXISTS source_id INTEGER;
 -- SELECT COUNT(*) as source_subjects_count FROM source_subjects;
 -- SELECT COUNT(*) as source_students_count FROM source_students;
 
+-- ============================================
+-- Add unique constraints and indexes for faster migrations
+-- These constraints enable efficient ON CONFLICT handling and faster duplicate checks
+-- ============================================
+
+-- Unique indexes on source_id columns (one-to-one mapping)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_source_id_unique ON assignments(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_assignment_sessions_source_id_unique ON assignment_sessions(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_emails_source_id_unique ON emails(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_versions_source_id_unique ON versions(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_source_id_unique ON students(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_parents_source_id_unique ON parents(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_subjects_source_id_unique ON subjects(source_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_issues_source_id_unique ON issues(source_id) ;
+
+-- Non-unique indexes on source_id and p_id columns for faster JOINs
+CREATE INDEX IF NOT EXISTS idx_assignments_source_id ON assignments(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_assignments_p_id2 ON assignments(p_id) WHERE p_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_assignment_sessions_source_id ON assignment_sessions(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_assignment_sessions_p_id2 ON assignment_sessions(p_id) WHERE p_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_emails_source_id ON emails(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_versions_source_id ON versions(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_students_source_id ON students(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_parents_source_id ON parents(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_subjects_source_id ON subjects(source_id) ;
+CREATE INDEX IF NOT EXISTS idx_issues_source_id ON issues(source_id) ;
+
+-- ============================================
+-- DROP Scripts for Migration Indexes/Constraints
+-- Uncomment and run if you need to remove these indexes
+-- ============================================
+
+/*
+-- Drop unique indexes on source_id columns
+DROP INDEX IF EXISTS idx_assignments_source_id_unique;
+DROP INDEX IF EXISTS idx_assignment_sessions_source_id_unique;
+DROP INDEX IF EXISTS idx_emails_source_id_unique;
+DROP INDEX IF EXISTS idx_versions_source_id_unique;
+DROP INDEX IF EXISTS idx_students_source_id_unique;
+DROP INDEX IF EXISTS idx_parents_source_id_unique;
+DROP INDEX IF EXISTS idx_subjects_source_id_unique;
+DROP INDEX IF EXISTS idx_issues_source_id_unique;
+
+-- Drop non-unique indexes on source_id columns
+DROP INDEX IF EXISTS idx_assignments_source_id;
+DROP INDEX IF EXISTS idx_assignments_p_id2;
+DROP INDEX IF EXISTS idx_assignment_sessions_source_id;
+DROP INDEX IF EXISTS idx_assignment_sessions_p_id2;
+DROP INDEX IF EXISTS idx_emails_source_id;
+DROP INDEX IF EXISTS idx_versions_source_id;
+DROP INDEX IF EXISTS idx_students_source_id;
+DROP INDEX IF EXISTS idx_parents_source_id;
+DROP INDEX IF EXISTS idx_subjects_source_id;
+DROP INDEX IF EXISTS idx_issues_source_id;
+*/
+

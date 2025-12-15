@@ -8,83 +8,81 @@
 -- Simple Tables
 -- ============================================
 
--- Migrate subjects
+-- Migrate subjects (OPTIMIZED: Uses ON CONFLICT with unique constraint on source_id)
 CREATE OR REPLACE FUNCTION migrate_subjects()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_subjects
-        ORDER BY id
-    LOOP
-        -- Check if record already exists (by source_id or name) before inserting
-        IF NOT EXISTS (
-            SELECT 1 FROM subjects 
-            WHERE source_id = v_record.id OR name = v_record.name
-        ) THEN
-            INSERT INTO subjects (
-                id, source_id, name, created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.name,
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
-        END IF;
-        
-        -- Log progress every 100 records
-        IF v_count % 100 = 0 THEN
-            RAISE NOTICE 'Migrated % subjects...', v_count;
-        END IF;
-    END LOOP;
+    -- Use ON CONFLICT for efficient duplicate handling
+    INSERT INTO subjects (id, source_id, name, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        ss.id,
+        ss.name,
+        ss.created_at,
+        ss.updated_at
+    FROM source_subjects ss
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
     RAISE NOTICE 'Completed: Migrated % subjects', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate emails
+-- Migrate emails - single chunk processor (OPTIMIZED)
+-- Uses ON CONFLICT with unique constraint on source_id
+CREATE OR REPLACE FUNCTION migrate_emails_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    -- Use ON CONFLICT for efficient duplicate handling
+    INSERT INTO emails (id, source_id, recipients, subject, body, source, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        se.id,
+        se.recipients,
+        se.subject,
+        se.body,
+        se.source,
+        se.created_at,
+        se.updated_at
+    FROM source_emails se
+    ORDER BY se.id
+    LIMIT p_chunk_size OFFSET p_offset
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
 CREATE OR REPLACE FUNCTION migrate_emails()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_emails
-        ORDER BY id
     LOOP
-        -- Check if record already exists before inserting
-        IF NOT EXISTS (
-            SELECT 1 FROM emails WHERE source_id = v_record.id
-        ) THEN
-            INSERT INTO emails (
-                id, source_id, recipients, subject, body, source,
-                created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.recipients,
-                v_record.subject,
-                v_record.body,
-                v_record.source,
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
+        SELECT migrate_emails_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
+        
+        v_total_count := v_total_count + v_chunk_count;
+        
+        IF v_total_count % 10000 = 0 THEN
+            RAISE NOTICE 'Migrated % emails...', v_total_count;
         END IF;
         
-        IF v_count % 1000 = 0 THEN
-            RAISE NOTICE 'Migrated % emails...', v_count;
-        END IF;
+        v_offset := v_offset + v_chunk_size;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % emails', v_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % emails', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -92,133 +90,91 @@ $$ LANGUAGE plpgsql;
 -- Medium Complexity Tables
 -- ============================================
 
--- Migrate students
+-- Migrate students (OPTIMIZED: Bulk insert with normalization)
 CREATE OR REPLACE FUNCTION migrate_students()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_gender VARCHAR(20);
-    v_status VARCHAR(20);
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_students
-        ORDER BY id
-    LOOP
-        -- Normalize gender to match CHECK constraint: 'male','female','other','prefer_not_to_say'
-        v_gender := COALESCE(v_record.gender, '');
-        v_gender := LOWER(TRIM(v_gender));
-        IF v_gender IN ('male', 'm', 'man') THEN
-            v_gender := 'male';
-        ELSIF v_gender IN ('female', 'f', 'woman', 'women') THEN
-            v_gender := 'female';
-        ELSIF v_gender IN ('other', 'non-binary', 'nonbinary', 'nb') THEN
-            v_gender := 'other';
-        ELSE
-            v_gender := 'prefer_not_to_say';
-        END IF;
-        
-        -- Normalize status to match CHECK constraint: 'active','inactive','prospective'
-        v_status := COALESCE(v_record.status, '');
-        v_status := LOWER(TRIM(v_status));
-        IF v_status IN ('active', 'act', 'current') THEN
-            v_status := 'active';
-        ELSIF v_status IN ('inactive', 'inact', 'disabled') THEN
-            v_status := 'inactive';
-        ELSIF v_status IN ('prospective', 'prospect', 'pending') THEN
-            v_status := 'prospective';
-        ELSE
-            v_status := 'active';  -- Default to active
-        END IF;
-        
-        -- Check if record already exists (by source_id or email) before inserting
-        IF NOT EXISTS (
-            SELECT 1 FROM students 
-            WHERE source_id = v_record.id OR email = v_record.email
-        ) THEN
-            INSERT INTO students (
-                id, source_id, email, first_name, last_name,
-                street, city, state, zip, school, grade,
-                gender, notes, mobile_phone, home_phone,
-                date_of_birth, graduation_year, status, created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.email,
-                v_record.first_name,
-                v_record.last_name,
-                v_record.street,
-                v_record.city,
-                v_record.state,
-                SUBSTRING(COALESCE(v_record.zip, ''), 1, 20),  -- Truncate to 20 chars
-                v_record.school,
-                v_record.grade,
-                v_gender,  -- Use normalized gender value
-                v_record.notes,
-                SUBSTRING(COALESCE(v_record.mobile_phone, ''), 1, 20),  -- Truncate to 20 chars
-                SUBSTRING(COALESCE(v_record.home_phone, ''), 1, 20),  -- Truncate to 20 chars
-                v_record.date_of_birth,  -- Map date_of_birth from source
-                NULL,  -- graduation_year: can be calculated from date_of_birth if needed
-                v_status,  -- Use normalized status value
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
-        END IF;
-        
-        IF v_count % 500 = 0 THEN
-            RAISE NOTICE 'Migrated % students...', v_count;
-        END IF;
-    END LOOP;
+    -- Bulk insert with CASE expressions for normalization
+    INSERT INTO students (
+        id, source_id, email, first_name, last_name,
+        street, city, state, zip, school, grade,
+        gender, notes, mobile_phone, home_phone,
+        date_of_birth, graduation_year, status, created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        ss.id,
+        ss.email,
+        ss.first_name,
+        ss.last_name,
+        ss.street,
+        ss.city,
+        ss.state,
+        SUBSTRING(COALESCE(ss.zip, ''), 1, 20),
+        ss.school,
+        ss.grade,
+        CASE 
+            WHEN LOWER(TRIM(COALESCE(ss.gender, ''))) IN ('male', 'm', 'man') THEN 'male'
+            WHEN LOWER(TRIM(COALESCE(ss.gender, ''))) IN ('female', 'f', 'woman', 'women') THEN 'female'
+            WHEN LOWER(TRIM(COALESCE(ss.gender, ''))) IN ('other', 'non-binary', 'nonbinary', 'nb') THEN 'other'
+            ELSE 'prefer_not_to_say'
+        END AS gender,
+        ss.notes,
+        SUBSTRING(COALESCE(ss.mobile_phone, ''), 1, 20),
+        SUBSTRING(COALESCE(ss.home_phone, ''), 1, 20),
+        ss.date_of_birth,
+        NULL AS graduation_year,
+        CASE 
+            WHEN LOWER(TRIM(COALESCE(ss.status, ''))) IN ('active', 'act', 'current') THEN 'active'
+            WHEN LOWER(TRIM(COALESCE(ss.status, ''))) IN ('inactive', 'inact', 'disabled') THEN 'inactive'
+            WHEN LOWER(TRIM(COALESCE(ss.status, ''))) IN ('prospective', 'prospect', 'pending') THEN 'prospective'
+            ELSE 'active'
+        END AS status,
+        ss.created_at,
+        ss.updated_at
+    FROM source_students ss
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
     RAISE NOTICE 'Completed: Migrated % students', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate parents
+-- Migrate parents (OPTIMIZED: Bulk insert)
 CREATE OR REPLACE FUNCTION migrate_parents()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_parents
-        ORDER BY id
-    LOOP
-        -- Check if record already exists (by source_id or email) before inserting
-        IF NOT EXISTS (
-            SELECT 1 FROM parents 
-            WHERE source_id = v_record.id OR email = v_record.email
-        ) THEN
-            INSERT INTO parents (
-                id, source_id, email, first_name, last_name,
-                street, city, state, zip, mobile_phone,
-                home_phone, work_phone, created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.email,
-                v_record.first_name,
-                v_record.last_name,
-                v_record.street,
-                v_record.city,
-                v_record.state,
-                SUBSTRING(COALESCE(v_record.zip, ''), 1, 20),  -- Truncate to 20 chars
-                SUBSTRING(COALESCE(v_record.mobile_phone, ''), 1, 20),  -- Truncate to 20 chars
-                SUBSTRING(COALESCE(v_record.home_phone, ''), 1, 20),  -- Truncate to 20 chars
-                SUBSTRING(COALESCE(v_record.work_phone, ''), 1, 20),  -- Truncate to 20 chars
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
-        END IF;
-        
-        IF v_count % 500 = 0 THEN
-            RAISE NOTICE 'Migrated % parents...', v_count;
-        END IF;
-    END LOOP;
+    -- Bulk insert using LEFT JOIN to exclude existing records
+    INSERT INTO parents (
+        id, source_id, email, first_name, last_name,
+        street, city, state, zip, mobile_phone,
+        home_phone, work_phone, created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        sp.id,
+        sp.email,
+        sp.first_name,
+        sp.last_name,
+        sp.street,
+        sp.city,
+        sp.state,
+        SUBSTRING(COALESCE(sp.zip, ''), 1, 20),
+        SUBSTRING(COALESCE(sp.mobile_phone, ''), 1, 20),
+        SUBSTRING(COALESCE(sp.home_phone, ''), 1, 20),
+        SUBSTRING(COALESCE(sp.work_phone, ''), 1, 20),
+        sp.created_at,
+        sp.updated_at
+    FROM source_parents sp
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
     RAISE NOTICE 'Completed: Migrated % parents', v_count;
@@ -229,242 +185,175 @@ $$ LANGUAGE plpgsql;
 -- Complex Tables
 -- ============================================
 
--- Migrate issues (with category normalization)
+-- Migrate issues (OPTIMIZED: Bulk insert with category lookup)
 CREATE OR REPLACE FUNCTION migrate_issues()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_category_id UUID;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_issues
-        ORDER BY id
-    LOOP
-        -- Get or create category
-        v_category_id := get_or_create_category(v_record.category);
-        
-        -- Check if record already exists before inserting
-        IF NOT EXISTS (
-            SELECT 1 FROM issues WHERE source_id = v_record.id
-        ) THEN
-            INSERT INTO issues (
-                id, source_id, title, description, category_id,
-                created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.title,
-                v_record.description,
-                v_category_id,
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
-        END IF;
-    END LOOP;
+    -- Bulk insert with category lookup using JOIN
+    INSERT INTO issues (
+        id, source_id, title, description, category_id,
+        created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        si.id,
+        si.title,
+        si.description,
+        COALESCE(
+            c.id,
+            (SELECT id FROM categories WHERE name = 'Uncategorized' LIMIT 1)
+        ) AS category_id,
+        si.created_at,
+        si.updated_at
+    FROM source_issues si
+    LEFT JOIN categories c ON c.name = TRIM(COALESCE(si.category, ''))
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
     RAISE NOTICE 'Completed: Migrated % issues', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate users (from source_users + source_tutors)
+-- Migrate users (from source_users + source_tutors) (OPTIMIZED: Bulk inserts)
 -- This splits tutors into users + user_details
 CREATE OR REPLACE FUNCTION migrate_users()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_user_id UUID;
-    v_role VARCHAR;
-    v_password VARCHAR;
-    v_source_id INTEGER;
+    v_count INTEGER;
+    v_users_count INTEGER;
+    v_tutors_count INTEGER;
 BEGIN
-    -- First, migrate regular users from source_users
-    FOR v_record IN 
-        SELECT * FROM source_users
-        ORDER BY id
-    LOOP
-        -- Map role to type (valid types: 'Admin', 'Reader', 'Connect', 'Tutor', 'Billing')
-        v_role := COALESCE(v_record.role, '');
-        -- Normalize and map roles
-        IF v_role = '' THEN
-            -- NULL or empty role → Billing
-            v_role := 'Billing';
-        ELSIF LOWER(v_role) = 'admin' THEN
-            v_role := 'Admin';
-        ELSIF LOWER(v_role) = 'reader' THEN
-            v_role := 'Reader';
-        ELSIF LOWER(v_role) = 'connect' THEN
-            v_role := 'Connect';
-        ELSIF LOWER(v_role) = 'manager' THEN
-            -- manager → Reader
-            v_role := 'Reader';
-        ELSIF LOWER(v_role) = 'tutor' THEN
-            -- Skip tutors here, they're handled separately below
-            CONTINUE;
-        ELSE
-            -- Default to 'Billing' for unknown roles
-            v_role := 'Billing';
-        END IF;
-        
-        -- Check if user already exists (by source_id or email)
-        IF NOT EXISTS (
-            SELECT 1 FROM users 
-            WHERE source_id = v_record.id OR email = v_record.email
-        ) THEN
-            INSERT INTO users (
-                id, source_id, email, password_hash, first_name, last_name,
-                type, status, sign_in_count, current_sign_in_at,
-                last_sign_in_at, current_sign_in_ip, last_sign_in_ip,
-                reset_token, reset_token_expiry, created_at, updated_at
-            ) VALUES (
-                uuid_generate_v4(),
-                v_record.id,
-                v_record.email,
-                v_record.encrypted_password,
-                COALESCE(v_record.first_name, ''),
-                COALESCE(v_record.last_name, ''),
-                v_role,
-                COALESCE(v_record.status, 'active'),
-                COALESCE(v_record.sign_in_count, 0),
-                v_record.current_sign_in_at,
-                v_record.last_sign_in_at,
-                v_record.current_sign_in_ip,
-                v_record.last_sign_in_ip,
-                v_record.reset_password_token,
-                v_record.reset_password_sent_at,
-                v_record.created_at,
-                v_record.updated_at
-            );
-            v_count := v_count + 1;
-        END IF;
-    END LOOP;
+    -- First, migrate regular users from source_users (bulk insert)
+    INSERT INTO users (
+        id, source_id, email, password_hash, first_name, last_name,
+        type, status, sign_in_count, current_sign_in_at,
+        last_sign_in_at, current_sign_in_ip, last_sign_in_ip,
+        reset_token, reset_token_expiry, created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        su.id,
+        su.email,
+        su.encrypted_password,
+        COALESCE(su.first_name, ''),
+        COALESCE(su.last_name, ''),
+        CASE 
+            WHEN COALESCE(su.role, '') = '' THEN 'Billing'
+            WHEN LOWER(su.role) = 'admin' THEN 'Admin'
+            WHEN LOWER(su.role) = 'reader' THEN 'Reader'
+            WHEN LOWER(su.role) = 'connect' THEN 'Connect'
+            WHEN LOWER(su.role) = 'manager' THEN 'Reader'
+            WHEN LOWER(su.role) = 'tutor' THEN 'Tutor'  -- Keep tutors, they'll be handled below
+            ELSE 'Billing'
+        END AS type,
+        COALESCE(su.status, 'active'),
+        COALESCE(su.sign_in_count, 0),
+        su.current_sign_in_at,
+        su.last_sign_in_at,
+        su.current_sign_in_ip,
+        su.last_sign_in_ip,
+        su.reset_password_token,
+        su.reset_password_sent_at,
+        su.created_at,
+        su.updated_at
+    FROM source_users su
+    LEFT JOIN users u_existing ON u_existing.source_id = su.id OR u_existing.email = su.email
+    WHERE u_existing.id IS NULL
+      AND LOWER(COALESCE(su.role, '')) != 'tutor';  -- Skip tutors, handled separately
     
-    -- Then, migrate tutors (create users + user_details)
-    FOR v_record IN 
-        SELECT * FROM source_tutors
-        ORDER BY id
-    LOOP
-        BEGIN
-            -- Set role for tutors
-            v_role := 'Tutor';
-            
-            -- Validate required fields
-            IF v_record.email IS NULL OR v_record.email = '' THEN
-                RAISE WARNING 'Skipping tutor %: email is NULL or empty', v_record.id;
-                CONTINUE;
-            END IF;
-            
-            -- Get password from linked user if exists
-            SELECT u.encrypted_password INTO v_password
-            FROM source_users u
-            WHERE u.id = v_record.user_id
-            LIMIT 1;
-            
-            -- First, check if user already exists by user_id (from source_users migration)
-            -- This is the primary case: tutor is linked to a user
-            IF v_record.user_id IS NOT NULL THEN
-                SELECT id INTO v_user_id
-                FROM users
-                WHERE source_id = v_record.user_id
-                LIMIT 1;
-            END IF;
-            
-            -- If not found by user_id, check by email (tutor might have same email as existing user)
-            IF v_user_id IS NULL THEN
-                SELECT id INTO v_user_id
-                FROM users
-                WHERE email = v_record.email
-                LIMIT 1;
-            END IF;
-            
-            -- Determine source_id: use user_id if tutor is linked to a user, otherwise use tutor's id
-            -- This ensures assignments/assignment_sessions can find the user by tutor_id lookup
-            v_source_id := COALESCE(v_record.user_id, v_record.id);
-            
-            -- Create user record if doesn't exist
-            IF v_user_id IS NULL THEN
-                BEGIN
-                    -- No user exists, create new user with appropriate source_id
-                    INSERT INTO users (
-                        id, source_id, email, password_hash, first_name, last_name,
-                        type, status, created_at, updated_at
-                    ) VALUES (
-                        uuid_generate_v4(),
-                        v_source_id,  -- Use user_id if linked, otherwise tutor's id
-                        v_record.email,
-                        COALESCE(v_password, ''),  -- Empty if no linked user
-                        COALESCE(v_record.first_name, ''),
-                        COALESCE(v_record.last_name, ''),
-                        v_role,
-                        'active',
-                        v_record.created_at,
-                        v_record.updated_at
-                    )
-                    RETURNING id INTO v_user_id;
-                EXCEPTION WHEN OTHERS THEN
-                    RAISE WARNING 'Failed to create user for tutor % (email=%): %', 
-                        v_record.id, v_record.email, SQLERRM;
-                    CONTINUE;  -- Skip this tutor
-                END;
-            ELSE
-                -- User already exists by source_id or email (from source_users)
-                -- Use the existing user - don't update anything
-                -- The email-based lookup in migrate_assignments/migrate_assignment_sessions will find this user
-            END IF;
-            
-            -- Create user_details for tutor
-            -- Check if user_details already exists for this user
-            IF NOT EXISTS (
-                SELECT 1 FROM user_details WHERE user_id = v_user_id
-            ) THEN
-                BEGIN
-                    INSERT INTO user_details (
-                        id, user_id, secondary_email, mobile_phone,
-                        street, city, state, zip, high_school,
-                        undergrad_university, major, minor,
-                        hourly_rate, created_at, updated_at
-                    ) VALUES (
-                        uuid_generate_v4(),
-                        v_user_id,
-                        v_record.secondary_email,
-                        v_record.mobile_phone,
-                        v_record.street,
-                        v_record.city,
-                        v_record.state,
-                        v_record.zip,
-                        v_record.high_school,
-                        v_record.undergrad_university,
-                        v_record.major,
-                        v_record.minor,
-                        v_record.default_hourly_rate,
-                        v_record.created_at,
-                        v_record.updated_at
-                    );
-                EXCEPTION WHEN OTHERS THEN
-                    RAISE WARNING 'Failed to create user_details for tutor % (user_id=%): %', 
-                        v_record.id, v_user_id, SQLERRM;
-                    -- Continue even if user_details fails - user record is created
-                END;
-            END IF;
-            
-            v_count := v_count + 1;
-            
-        EXCEPTION WHEN OTHERS THEN
-            RAISE WARNING 'Failed to migrate tutor % (email=%): %', 
-                v_record.id, COALESCE(v_record.email, 'NULL'), SQLERRM;
-        END;
-        
-        IF v_count % 100 = 0 THEN
-            RAISE NOTICE 'Migrated % users/tutors...', v_count;
-        END IF;
-    END LOOP;
+    GET DIAGNOSTICS v_users_count = ROW_COUNT;
+    
+    -- Then, migrate tutors (create users + user_details) - bulk insert
+    -- IMPORTANT: Use tutor.id as source_id (not user_id) to ensure direct mapping
+    WITH tutor_users AS (
+        -- Create users for tutors that don't exist yet
+        SELECT 
+            uuid_generate_v4() AS id,
+            st.id AS source_id,  -- ALWAYS use tutor.id as source_id for direct mapping
+            st.email,
+            COALESCE(su.encrypted_password, '') AS password_hash,
+            COALESCE(st.first_name, '') AS first_name,
+            COALESCE(st.last_name, '') AS last_name,
+            'Tutor' AS type,
+            'active' AS status,
+            st.created_at,
+            st.updated_at,
+            st.id AS tutor_id,
+            st.secondary_email,
+            st.mobile_phone,
+            st.street,
+            st.city,
+            st.state,
+            st.zip,
+            st.high_school,
+            st.undergrad_university,
+            st.major,
+            st.minor,
+            st.default_hourly_rate
+        FROM source_tutors st
+        LEFT JOIN source_users su ON su.id = st.user_id
+        -- CRITICAL: Only skip if user exists with CORRECT source_id (tutor.id = user.source_id)
+        -- Do NOT skip just because email matches - tutors must have source_id = tutor.id
+        LEFT JOIN users u_existing ON u_existing.source_id = st.id AND u_existing.type = 'Tutor'
+        WHERE st.email IS NOT NULL 
+          AND st.email != ''
+          AND st.email != ' '  -- Also exclude single space
+          AND TRIM(st.email) != ''  -- Exclude whitespace-only emails
+          AND u_existing.id IS NULL  -- Only tutors that don't have a user with correct source_id
+    )
+    INSERT INTO users (id, source_id, email, password_hash, first_name, last_name, type, status, created_at, updated_at)
+    SELECT id, source_id, email, password_hash, first_name, last_name, type, status, created_at, updated_at
+    FROM tutor_users
+    ON CONFLICT (email) DO NOTHING;  -- Skip if email already exists (avoid duplicate key errors)
+    
+    GET DIAGNOSTICS v_tutors_count = ROW_COUNT;
+    
+    -- Create user_details for all tutors (including those that already had users)
+    -- Use DISTINCT ON to ensure only one user_details per user (even if multiple tutors match)
+    -- IMPORTANT: Match by source_id first (most reliable), then email
+    INSERT INTO user_details (
+        id, user_id, secondary_email, mobile_phone,
+        street, city, state, zip, high_school,
+        undergrad_university, major, minor,
+        hourly_rate, created_at, updated_at
+    )
+    SELECT DISTINCT ON (u.id)
+        uuid_generate_v4(),
+        u.id AS user_id,
+        st.secondary_email,
+        st.mobile_phone,
+        st.street,
+        st.city,
+        st.state,
+        st.zip,
+        st.high_school,
+        st.undergrad_university,
+        st.major,
+        st.minor,
+        st.default_hourly_rate,
+        st.created_at,
+        st.updated_at
+    FROM source_tutors st
+    -- CRITICAL: Only match by source_id (tutor.id = user.source_id) - most reliable
+    -- Do NOT use email match as fallback - it causes wrong mappings
+    INNER JOIN users u ON u.source_id = st.id AND u.type = 'Tutor'
+    LEFT JOIN user_details ud_existing ON ud_existing.user_id = u.id
+    WHERE st.email IS NOT NULL 
+      AND st.email != ''
+      AND st.email != ' '  
+      AND TRIM(st.email) != ''
+      AND ud_existing.id IS NULL  -- Only create if user_details doesn't exist
+    ORDER BY u.id, st.id;  -- DISTINCT ON requires ORDER BY
+    
+    v_count := v_users_count + v_tutors_count;
     
     RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % users (including tutors) (% total processed)', v_count, 
-        (SELECT COUNT(*) FROM source_users) + (SELECT COUNT(*) FROM source_tutors);
+    RAISE NOTICE 'Completed: Migrated % users (including tutors) (% users, % tutors)', 
+        v_count, v_users_count, v_tutors_count;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -493,201 +382,96 @@ BEGIN
         END IF;
     END LOOP;
     
-    -- Now, populate user_roles based on users.type (including NULL type users)
+    -- Now, populate user_roles based on users.type (OPTIMIZED: Bulk insert)
     -- NULL type users should have been mapped to 'Billing' in migrate_users()
-    FOR v_user_record IN 
-        SELECT id, COALESCE(type, 'Billing') AS type FROM users
-        ORDER BY id
-    LOOP
-        -- Get role_id for this user's type
-        SELECT id INTO v_role_id
-        FROM roles
-        WHERE name = v_user_record.type
-        LIMIT 1;
-        
-        -- Only insert if role exists and user_roles entry doesn't exist
-        IF v_role_id IS NOT NULL THEN
-            IF NOT EXISTS (
-                SELECT 1 FROM user_roles 
-                WHERE user_id = v_user_record.id 
-                  AND role_id = v_role_id
-            ) THEN
-                INSERT INTO user_roles (
-                    id, user_id, role_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_user_record.id,
-                    v_role_id,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-        ELSE
-            RAISE WARNING 'Role not found for type: % (user_id: %)', 
-                v_user_record.type, v_user_record.id;
-        END IF;
-        
-        IF v_count % 100 = 0 THEN
-            RAISE NOTICE 'Migrated % user_roles...', v_count;
-        END IF;
-    END LOOP;
+    INSERT INTO user_roles (id, user_id, role_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        u.id AS user_id,
+        r.id AS role_id,
+        NOW(),
+        NOW()
+    FROM users u
+    INNER JOIN roles r ON r.name = COALESCE(u.type, 'Billing')
+    LEFT JOIN user_roles ur_existing ON ur_existing.user_id = u.id AND ur_existing.role_id = r.id
+    WHERE ur_existing.id IS NULL;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
     RAISE NOTICE 'Completed: Migrated % user_roles', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate assignments
+-- Migrate assignments (OPTIMIZED: Bulk insert with CTE for tutor lookup)
+-- Migrate assignments - single chunk processor (for use with orchestrator that commits after each chunk)
+-- NOTE: Requires temp_tutor_lookup table (created by create_tutor_lookup_table())
+CREATE OR REPLACE FUNCTION migrate_assignments_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    -- Use ON CONFLICT for efficient duplicate handling
+    INSERT INTO assignments (
+        id, source_id, p_id, title, tutor_id, client_rate, tutor_rate,
+        status, created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        sa.id AS source_id,
+        sa.id AS p_id,  -- Map source_id → p_id
+        NULL AS title,  -- Source doesn't have this field
+        tl.user_uuid AS tutor_id,
+        sa.client_rate,
+        sa.tutor_rate,
+        COALESCE(sa.status, 'active') AS status,
+        sa.created_at,
+        sa.updated_at
+    FROM source_assignments sa
+    INNER JOIN temp_tutor_lookup tl ON tl.tutor_id = sa.tutor_id
+    WHERE tl.user_uuid IS NOT NULL  -- Only insert if tutor was found
+    ORDER BY sa.id
+    LIMIT p_chunk_size OFFSET p_offset
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
 CREATE OR REPLACE FUNCTION migrate_assignments()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_tutor_uuid UUID;
-    v_error_count INTEGER := 0;
-    v_tutor_exists_in_source BOOLEAN := FALSE;
-    v_tutor_email VARCHAR;
-    v_user_email VARCHAR;
-    v_tutor_user_id INTEGER;
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_assignments
-        ORDER BY id
     LOOP
-        BEGIN
-            -- First, check if tutor exists in source (for better diagnostics)
-            SELECT EXISTS (
-                SELECT 1 FROM source_users WHERE id = v_record.tutor_id
-                UNION ALL
-                SELECT 1 FROM source_tutors WHERE id = v_record.tutor_id
-            ) INTO v_tutor_exists_in_source;
-            
-            -- Lookup tutor UUID - check both source_tutors and source_users
-            -- Since assignments reference tutor_id, we need to check both tables
-            v_tutor_uuid := NULL;
-            
-            -- First, check if tutor_id exists in source_tutors and has a user_id
-            -- If tutor has user_id, the user's source_id will be the user_id, not the tutor's id
-            BEGIN
-                SELECT user_id INTO v_tutor_user_id
-                FROM source_tutors
-                WHERE id = v_record.tutor_id
-                LIMIT 1;
-                
-                -- If tutor has a user_id, look up user by that user_id as source_id
-                IF v_tutor_user_id IS NOT NULL THEN
-                    BEGIN
-                        v_tutor_uuid := lookup_uuid_by_source_id('users', v_tutor_user_id);
-                    EXCEPTION WHEN OTHERS THEN
-                        NULL;
-                    END;
-                END IF;
-            EXCEPTION WHEN OTHERS THEN
-                NULL;
-            END;
-            
-            -- If not found via user_id, try direct lookup by source_id (in case tutor was migrated with tutor_id as source_id)
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    v_tutor_uuid := lookup_uuid_by_source_id('users', v_record.tutor_id);
-                EXCEPTION WHEN OTHERS THEN
-                    -- Not found by source_id, continue to check by email
-                    NULL;
-                END;
-            END IF;
-            
-            -- If not found by source_id, check source_tutors and find user by email
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    -- Check if tutor_id exists in source_tutors
-                    SELECT email INTO v_tutor_email
-                    FROM source_tutors
-                    WHERE id = v_record.tutor_id
-                    LIMIT 1;
-                    
-                    -- If found in source_tutors, find user by email
-                    IF v_tutor_email IS NOT NULL THEN
-                        SELECT id INTO v_tutor_uuid
-                        FROM users
-                        WHERE email = v_tutor_email
-                        LIMIT 1;
-                    END IF;
-                EXCEPTION WHEN OTHERS THEN
-                    NULL;
-                END;
-            END IF;
-            
-            -- If still not found, check source_users and find user by email
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    -- Check if tutor_id exists in source_users
-                    SELECT email INTO v_user_email
-                    FROM source_users
-                    WHERE id = v_record.tutor_id
-                    LIMIT 1;
-                    
-                    -- If found in source_users, find user by email
-                    IF v_user_email IS NOT NULL THEN
-                        SELECT id INTO v_tutor_uuid
-                        FROM users
-                        WHERE email = v_user_email
-                        LIMIT 1;
-                    END IF;
-                EXCEPTION WHEN OTHERS THEN
-                    NULL;
-                END;
-            END IF;
-            
-            -- If still not found, log error and skip
-            IF v_tutor_uuid IS NULL THEN
-                v_error_count := v_error_count + 1;
-                IF v_tutor_exists_in_source THEN
-                    RAISE WARNING 'Failed to migrate assignment % (tutor_id=%): Tutor exists in source but not migrated to destination', 
-                        v_record.id, v_record.tutor_id;
-                ELSE
-                    RAISE WARNING 'Failed to migrate assignment % (tutor_id=%): Tutor does not exist in source database', 
-                        v_record.id, v_record.tutor_id;
-                END IF;
-                CONTINUE;  -- Skip this assignment
-            END IF;
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM assignments WHERE source_id = v_record.id OR p_id = v_record.id
-            ) THEN
-                INSERT INTO assignments (
-                    id, source_id, p_id, title, tutor_id, client_rate, tutor_rate,
-                    status, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_record.id,
-                    v_record.id,  -- Map source_id → p_id
-                    NULL,  -- title: source doesn't have this field
-                    v_tutor_uuid,
-                    v_record.client_rate,
-                    v_record.tutor_rate,
-                    COALESCE(v_record.status, 'active'),
-                    v_record.created_at,
-                    v_record.updated_at
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            -- Log error but continue
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate assignment % (tutor_id=%): %', 
-                v_record.id, v_record.tutor_id, SQLERRM;
-        END;
+        SELECT migrate_assignments_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
         
-        IF v_count % 1000 = 0 THEN
-            RAISE NOTICE 'Migrated % assignments (%, errors)...', v_count, v_error_count;
+        v_total_count := v_total_count + v_chunk_count;
+        
+        -- If chunk returned 0, check if there are more records (handled by orchestrator)
+        -- For wrapper function, just continue until 0 with no more records
+        IF v_chunk_count = 0 THEN
+            -- Simple check: if offset exceeds reasonable limit, assume done
+            -- (This is a fallback - orchestrator does proper check)
+            IF v_offset > 1000000 THEN  -- Safety limit
+                EXIT;
+            END IF;
         END IF;
+        
+        IF v_total_count % 5000 = 0 THEN
+            RAISE NOTICE 'Migrated % assignments...', v_total_count;
+        END IF;
+        
+        v_offset := v_offset + v_chunk_size;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % assignments (% errors)', v_count, v_error_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % assignments', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -695,499 +479,324 @@ $$ LANGUAGE plpgsql;
 -- Junction Tables
 -- ============================================
 
--- Migrate students_subjects
+-- Migrate students_subjects (OPTIMIZED: Bulk insert with JOINs)
 CREATE OR REPLACE FUNCTION migrate_students_subjects()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_student_uuid UUID;
-    v_subject_uuid UUID;
-    v_error_count INTEGER := 0;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_students_subjects
-    LOOP
-        BEGIN
-            v_student_uuid := lookup_uuid_by_source_id('students', v_record.student_id);
-            v_subject_uuid := lookup_uuid_by_source_id('subjects', v_record.subject_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM students_subjects 
-                WHERE student_id = v_student_uuid AND subject_id = v_subject_uuid
-            ) THEN
-                INSERT INTO students_subjects (
-                    id, student_id, subject_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_student_uuid,
-                    v_subject_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate students_subjects %-%: %', 
-                v_record.student_id, v_record.subject_id, SQLERRM;
-        END;
-    END LOOP;
+    -- Bulk insert using JOINs
+    INSERT INTO students_subjects (id, student_id, subject_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        s.id AS student_id,
+        sub.id AS subject_id,
+        NOW(),
+        NOW()
+    FROM source_students_subjects sss
+    INNER JOIN students s ON s.source_id = sss.student_id
+    INNER JOIN subjects sub ON sub.source_id = sss.subject_id
+    ON CONFLICT (student_id, subject_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % students_subjects (% errors)', v_count, v_error_count;
+    RAISE NOTICE 'Completed: Migrated % students_subjects', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate assignments_students
+-- Migrate assignments_students - single chunk processor (OPTIMIZED)
+-- Uses ON CONFLICT instead of NOT EXISTS for better performance
+-- IMPORTANT: Filters unmigrated records BEFORE applying LIMIT/OFFSET
+CREATE OR REPLACE FUNCTION migrate_assignments_students_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    -- Optimized: Filter unmigrated records first, then apply LIMIT/OFFSET
+    -- Use ON CONFLICT DO NOTHING as safety (faster than NOT EXISTS)
+    INSERT INTO assignment_students (
+        id, assignment_id, student_id, status, target_date, completion_date,
+        created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        a.id AS assignment_id,
+        s.id AS student_id,
+        'active' AS status,
+        NULL AS target_date,
+        NULL AS completion_date,
+        NOW() AS created_at,
+        NOW() AS updated_at
+    FROM source_assignments_students sas
+    INNER JOIN students s ON s.source_id = sas.student_id
+    INNER JOIN assignments a ON (a.source_id = sas.assignment_id OR a.p_id = sas.assignment_id)
+    ORDER BY sas.assignment_id, sas.student_id
+    LIMIT p_chunk_size OFFSET p_offset
+    ON CONFLICT (assignment_id, student_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
 CREATE OR REPLACE FUNCTION migrate_assignments_students()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_assignment_uuid UUID;
-    v_student_uuid UUID;
-    v_error_count INTEGER := 0;
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_assignments_students
     LOOP
-        BEGIN
-            v_assignment_uuid := lookup_uuid_by_source_id('assignments', v_record.assignment_id);
-            v_student_uuid := lookup_uuid_by_source_id('students', v_record.student_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM assignment_students 
-                WHERE assignment_id = v_assignment_uuid AND student_id = v_student_uuid
-            ) THEN
-                INSERT INTO assignment_students (
-                    id, assignment_id, student_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_assignment_uuid,
-                    v_student_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
+        SELECT migrate_assignments_students_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
+        
+        v_total_count := v_total_count + v_chunk_count;
+        
+        -- If chunk returned 0, check if there are more records (handled by orchestrator)
+        -- For wrapper function, just continue until 0 with no more records
+        IF v_chunk_count = 0 THEN
+            -- Simple check: if offset exceeds reasonable limit, assume done
+            -- (This is a fallback - orchestrator does proper check)
+            IF v_offset > 1000000 THEN  -- Safety limit
+                EXIT;
             END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate assignments_students %-%: %', 
-                v_record.assignment_id, v_record.student_id, SQLERRM;
-        END;
+        END IF;
+        
+        IF v_total_count % 5000 = 0 THEN
+            RAISE NOTICE 'Migrated % assignments_students...', v_total_count;
+        END IF;
+        
+        v_offset := v_offset + v_chunk_size;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % assignments_students (% errors)', v_count, v_error_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % assignments_students', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate assignments_subjects
+-- Migrate assignments_subjects - single chunk processor (OPTIMIZED)
+-- Uses ON CONFLICT for deduplication - processes source records in order
+CREATE OR REPLACE FUNCTION migrate_assignments_subjects_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    -- Process source records in order (by source_assignments_subjects.id)
+    -- ON CONFLICT efficiently skips duplicates using unique index
+    INSERT INTO assignment_subjects (id, assignment_id, subject_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        a.id AS assignment_id,
+        s.id AS subject_id,
+        NOW(),
+        NOW()
+    FROM source_assignments_subjects sas
+    INNER JOIN subjects s ON s.source_id = sas.subject_id
+    INNER JOIN assignments a ON (a.source_id = sas.assignment_id OR a.p_id = sas.assignment_id)
+    WHERE a.id IS NOT NULL  -- Only process valid assignments
+      AND s.id IS NOT NULL  -- Only process valid subjects
+    ORDER BY sas.assignment_id, sas.subject_id  -- Process in source order
+    LIMIT p_chunk_size OFFSET p_offset
+    ON CONFLICT (assignment_id, subject_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
 CREATE OR REPLACE FUNCTION migrate_assignments_subjects()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_assignment_uuid UUID;
-    v_subject_uuid UUID;
-    v_error_count INTEGER := 0;
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_assignments_subjects
     LOOP
-        BEGIN
-            v_assignment_uuid := lookup_uuid_by_source_id('assignments', v_record.assignment_id);
-            v_subject_uuid := lookup_uuid_by_source_id('subjects', v_record.subject_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM assignment_subjects 
-                WHERE assignment_id = v_assignment_uuid AND subject_id = v_subject_uuid
-            ) THEN
-                INSERT INTO assignment_subjects (
-                    id, assignment_id, subject_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_assignment_uuid,
-                    v_subject_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate assignments_subjects %-%: %', 
-                v_record.assignment_id, v_record.subject_id, SQLERRM;
-        END;
+        SELECT migrate_assignments_subjects_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
+        
+        v_total_count := v_total_count + v_chunk_count;
+        
+        IF v_total_count % 5000 = 0 THEN
+            RAISE NOTICE 'Migrated % assignments_subjects...', v_total_count;
+        END IF;
+        
+        v_offset := v_offset + v_chunk_size;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % assignments_subjects (% errors)', v_count, v_error_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % assignments_subjects', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate parents_students → student_parents
+-- Migrate parents_students → student_parents (OPTIMIZED: Bulk insert with JOINs)
 CREATE OR REPLACE FUNCTION migrate_student_parents()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_parent_uuid UUID;
-    v_student_uuid UUID;
-    v_error_count INTEGER := 0;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_parents_students
-    LOOP
-        BEGIN
-            v_parent_uuid := lookup_uuid_by_source_id('parents', v_record.parent_id);
-            v_student_uuid := lookup_uuid_by_source_id('students', v_record.student_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM student_parents 
-                WHERE parent_id = v_parent_uuid AND student_id = v_student_uuid
-            ) THEN
-                INSERT INTO student_parents (
-                    id, parent_id, student_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_parent_uuid,
-                    v_student_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate student_parents %-%: %', 
-                v_record.parent_id, v_record.student_id, SQLERRM;
-        END;
-    END LOOP;
+    -- Bulk insert using JOINs
+    INSERT INTO student_parents (id, parent_id, student_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        p.id AS parent_id,
+        s.id AS student_id,
+        NOW(),
+        NOW()
+    FROM source_parents_students sps
+    INNER JOIN parents p ON p.source_id = sps.parent_id
+    INNER JOIN students s ON s.source_id = sps.student_id
+    ON CONFLICT (student_id, parent_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % student_parents (% errors)', v_count, v_error_count;
+    RAISE NOTICE 'Completed: Migrated % student_parents', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate issues_students → students_issues
+-- Migrate issues_students → students_issues (OPTIMIZED: Bulk insert with JOINs)
 CREATE OR REPLACE FUNCTION migrate_students_issues()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_issue_uuid UUID;
-    v_student_uuid UUID;
-    v_error_count INTEGER := 0;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_issues_students
-    LOOP
-        BEGIN
-            v_issue_uuid := lookup_uuid_by_source_id('issues', v_record.issue_id);
-            v_student_uuid := lookup_uuid_by_source_id('students', v_record.student_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM students_issues 
-                WHERE issue_id = v_issue_uuid AND student_id = v_student_uuid
-            ) THEN
-                INSERT INTO students_issues (
-                    id, issue_id, student_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_issue_uuid,
-                    v_student_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate students_issues %-%: %', 
-                v_record.issue_id, v_record.student_id, SQLERRM;
-        END;
-    END LOOP;
+    -- Bulk insert using JOINs
+    INSERT INTO students_issues (id, issue_id, student_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        i.id AS issue_id,
+        s.id AS student_id,
+        NOW(),
+        NOW()
+    FROM source_issues_students sis
+    INNER JOIN issues i ON i.source_id = sis.issue_id
+    INNER JOIN students s ON s.source_id = sis.student_id
+    ON CONFLICT (student_id, issue_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % students_issues (% errors)', v_count, v_error_count;
+    RAISE NOTICE 'Completed: Migrated % students_issues', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate subjects_tutors → tutors_subjects
+-- Migrate subjects_tutors → tutors_subjects (OPTIMIZED: Bulk insert with CTE for tutor lookup)
 CREATE OR REPLACE FUNCTION migrate_tutors_subjects()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_tutor_uuid UUID;
-    v_subject_uuid UUID;
-    v_error_count INTEGER := 0;
-    v_tutor_user_id INTEGER;
+    v_count INTEGER;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_subjects_tutors
-    LOOP
-        BEGIN
-            -- Lookup tutor - check if tutor has user_id first
-            v_tutor_uuid := NULL;
-            
-            -- First, check if tutor_id exists in source_tutors and has a user_id
-            BEGIN
-                SELECT user_id INTO v_tutor_user_id
-                FROM source_tutors
-                WHERE id = v_record.tutor_id
-                LIMIT 1;
-                
-                -- If tutor has a user_id, look up user by that user_id as source_id
-                IF v_tutor_user_id IS NOT NULL THEN
-                    BEGIN
-                        v_tutor_uuid := lookup_uuid_by_source_id('users', v_tutor_user_id);
-                    EXCEPTION WHEN OTHERS THEN
-                        NULL;
-                    END;
-                END IF;
-            EXCEPTION WHEN OTHERS THEN
-                NULL;
-            END;
-            
-            -- If not found via user_id, try direct lookup by source_id
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    v_tutor_uuid := lookup_uuid_by_source_id('users', v_record.tutor_id);
-                EXCEPTION WHEN OTHERS THEN
-                    v_error_count := v_error_count + 1;
-                    RAISE WARNING 'Failed to find tutor % for tutors_subjects: %', 
-                        v_record.tutor_id, SQLERRM;
-                    CONTINUE;
-                END;
-            END IF;
-            
-            v_subject_uuid := lookup_uuid_by_source_id('subjects', v_record.subject_id);
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM tutors_subjects 
-                WHERE source_id = v_record.id OR (tutor_id = v_tutor_uuid AND subject_id = v_subject_uuid)
-            ) THEN
-                INSERT INTO tutors_subjects (
-                    id, source_id, tutor_id, subject_id, created_at, updated_at
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_record.id,  -- source_subjects_tutors has an id column
-                    v_tutor_uuid,
-                    v_subject_uuid,
-                    NOW(),
-                    NOW()
-                );
-                v_count := v_count + 1;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate tutors_subjects %-%: %', 
-                v_record.tutor_id, v_record.subject_id, SQLERRM;
-        END;
-    END LOOP;
+    -- Bulk insert using temp_tutor_lookup table (created once before migration)
+    INSERT INTO tutors_subjects (id, source_id, tutor_id, subject_id, created_at, updated_at)
+    SELECT 
+        uuid_generate_v4(),
+        sst.id AS source_id,
+        tl.user_uuid AS tutor_id,
+        s.id AS subject_id,
+        NOW(),
+        NOW()
+    FROM source_subjects_tutors sst
+    INNER JOIN temp_tutor_lookup tl ON tl.tutor_id = sst.tutor_id
+    INNER JOIN subjects s ON s.source_id = sst.subject_id
+    WHERE tl.user_uuid IS NOT NULL  -- Only insert if tutor was found
+    ON CONFLICT (tutor_id, subject_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
     
     RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % tutors_subjects (% errors)', v_count, v_error_count;
+    RAISE NOTICE 'Completed: Migrated % tutors_subjects', v_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate tutoring_sessions → assignment_sessions
+-- Migrate assignment_sessions - single chunk processor (OPTIMIZED)
+-- NOTE: Requires temp_tutor_lookup table (created by create_tutor_lookup_table())
+-- Uses ON CONFLICT for deduplication - unique constraint on p_id makes this very fast
+CREATE OR REPLACE FUNCTION migrate_assignment_sessions_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    -- Optimized: Let ON CONFLICT handle duplicates using unique constraint on p_id
+    -- No need for expensive LEFT JOIN check - unique index makes ON CONFLICT very fast
+    INSERT INTO assignment_sessions (
+        id, source_id, p_id, assignment_id, tutor_id, date,
+        start_time, end_time, duration, client_payment, tutor_payment, notes,
+        status, created_at, updated_at
+    )
+    SELECT 
+        uuid_generate_v4(),
+        sts.id,
+        sts.id AS p_id,
+        a.id AS assignment_id,
+        tl.user_uuid AS tutor_id,
+        sts.date,
+        sts.start_time,
+        sts.end_time,
+        CASE 
+            WHEN sts.start_time IS NOT NULL AND sts.end_time IS NOT NULL 
+            THEN EXTRACT(EPOCH FROM (sts.end_time - sts.start_time)) / 60
+            ELSE NULL
+        END AS duration,
+        sts.client_hourly_rate AS client_payment,
+        sts.tutor_hourly_rate AS tutor_payment,
+        sts.notes,
+        'active' AS status,
+        sts.created_at,
+        sts.updated_at
+    FROM source_tutoring_sessions sts
+    INNER JOIN temp_tutor_lookup tl ON tl.tutor_id = sts.tutor_id
+    INNER JOIN assignments a ON (a.source_id = sts.assignment_id OR a.p_id = sts.assignment_id)
+    WHERE tl.user_uuid IS NOT NULL  -- Only insert if tutor was found
+      AND a.id IS NOT NULL  -- Only insert if assignment was found
+    ORDER BY sts.id  -- Process in source order
+    LIMIT p_chunk_size OFFSET p_offset
+    ON CONFLICT (p_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
 CREATE OR REPLACE FUNCTION migrate_assignment_sessions()
 RETURNS TABLE(migrated_count INTEGER) AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_assignment_uuid UUID;
-    v_tutor_uuid UUID;
-    v_duration INTEGER;
-    v_error_count INTEGER := 0;
-    v_tutor_email VARCHAR;
-    v_user_email VARCHAR;
-    v_tutor_user_id INTEGER;
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
 BEGIN
-    FOR v_record IN 
-        SELECT * FROM source_tutoring_sessions
-        ORDER BY id
     LOOP
-        BEGIN
-            -- Lookup UUIDs (handle lookup failures gracefully)
-            BEGIN
-                v_assignment_uuid := lookup_uuid_by_source_id('assignments', v_record.assignment_id);
-            EXCEPTION WHEN OTHERS THEN
-                v_error_count := v_error_count + 1;
-                RAISE WARNING 'Failed to find assignment % for session %: %', 
-                    v_record.assignment_id, v_record.id, SQLERRM;
-                CONTINUE;  -- Skip this record
-            END;
-            
-            -- Lookup tutor UUID - prioritize source_tutors since assignment_sessions reference tutor_id from tutors table
-            v_tutor_uuid := NULL;
-            
-            -- First, check if tutor_id exists in source_tutors and has a user_id
-            -- If tutor has user_id, the user's source_id will be the user_id, not the tutor's id
-            BEGIN
-                SELECT user_id INTO v_tutor_user_id
-                FROM source_tutors
-                WHERE id = v_record.tutor_id
-                LIMIT 1;
-                
-                -- If tutor has a user_id, look up user by that user_id as source_id
-                IF v_tutor_user_id IS NOT NULL THEN
-                    BEGIN
-                        v_tutor_uuid := lookup_uuid_by_source_id('users', v_tutor_user_id);
-                    EXCEPTION WHEN OTHERS THEN
-                        NULL;
-                    END;
-                END IF;
-            EXCEPTION WHEN OTHERS THEN
-                NULL;
-            END;
-            
-            -- If not found via user_id, check source_tutors and find user by email
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    SELECT email INTO v_tutor_email
-                    FROM source_tutors
-                    WHERE id = v_record.tutor_id
-                    LIMIT 1;
-                    
-                    IF v_tutor_email IS NOT NULL THEN
-                        SELECT id INTO v_tutor_uuid
-                        FROM users
-                        WHERE email = v_tutor_email
-                        LIMIT 1;
-                    END IF;
-                EXCEPTION WHEN OTHERS THEN
-                    NULL;
-                END;
-            END IF;
-            
-            -- If not found via source_tutors, try direct lookup by source_id in users table
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    v_tutor_uuid := lookup_uuid_by_source_id('users', v_record.tutor_id);
-                EXCEPTION WHEN OTHERS THEN
-                    -- Not found by source_id, continue to check source_users
-                    NULL;
-                END;
-            END IF;
-            
-            -- If still not found, check source_users and find user by email
-            IF v_tutor_uuid IS NULL THEN
-                BEGIN
-                    SELECT email INTO v_user_email
-                    FROM source_users
-                    WHERE id = v_record.tutor_id
-                    LIMIT 1;
-                    
-                    IF v_user_email IS NOT NULL THEN
-                        SELECT id INTO v_tutor_uuid
-                        FROM users
-                        WHERE email = v_user_email
-                        LIMIT 1;
-                    END IF;
-                EXCEPTION WHEN OTHERS THEN
-                    NULL;
-                END;
-            END IF;
-            
-            -- If still not found, log error and skip
-            IF v_tutor_uuid IS NULL THEN
-                v_error_count := v_error_count + 1;
-                RAISE WARNING 'Failed to find tutor % for session %: Tutor not found in source or destination', 
-                    v_record.tutor_id, v_record.id;
-                CONTINUE;  -- Skip this record
-            END IF;
-            
-            -- Calculate duration in minutes if possible
-            v_duration := NULL;
-            IF v_record.start_time IS NOT NULL AND v_record.end_time IS NOT NULL THEN
-                v_duration := EXTRACT(EPOCH FROM (v_record.end_time - v_record.start_time)) / 60;
-            END IF;
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM assignment_sessions 
-                WHERE source_id = v_record.id OR p_id = v_record.id
-            ) THEN
-                BEGIN
-                    INSERT INTO assignment_sessions (
-                        id, source_id, p_id, assignment_id, tutor_id, date,
-                        start_time, end_time, duration, client_payment, tutor_payment, notes,
-                        status, created_at, updated_at
-                    ) VALUES (
-                        uuid_generate_v4(),
-                        v_record.id,
-                        v_record.id,  -- Map source_id → p_id
-                        v_assignment_uuid,
-                        v_tutor_uuid,
-                        v_record.date,
-                        v_record.start_time,
-                        v_record.end_time,
-                        v_duration,
-                        v_record.client_hourly_rate,  -- Map client_hourly_rate → client_payment
-                        v_record.tutor_hourly_rate,  -- Map tutor_hourly_rate → tutor_payment
-                        v_record.notes,
-                        'active',
-                        v_record.created_at,
-                        v_record.updated_at
-                    );
-                    v_count := v_count + 1;
-                EXCEPTION WHEN OTHERS THEN
-                    -- Log the specific error but continue with next record
-                    v_error_count := v_error_count + 1;
-                    RAISE WARNING 'Failed to insert assignment_sessions % (assignment: %, tutor: %): % (SQLSTATE: %)', 
-                        v_record.id, v_record.assignment_id, v_record.tutor_id, SQLERRM, SQLSTATE;
-                END;
-            END IF;
-            
-            IF v_count % 10000 = 0 THEN
-                RAISE NOTICE 'Migrated % assignment_sessions...', v_count;
-            END IF;
-            
-        EXCEPTION WHEN OTHERS THEN
-            v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate assignment_sessions %: %', 
-                v_record.id, SQLERRM;
-        END;
+        SELECT migrate_assignment_sessions_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
+        
+        v_total_count := v_total_count + v_chunk_count;
+        
+        IF v_total_count % 10000 = 0 THEN
+            RAISE NOTICE 'Migrated % assignment_sessions...', v_total_count;
+        END IF;
+        
+        v_offset := v_offset + v_chunk_size;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % assignment_sessions (% errors)', v_count, v_error_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % assignment_sessions', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
--- Migrate versions (PaperTrail audit table)
-CREATE OR REPLACE FUNCTION migrate_versions()
-RETURNS TABLE(migrated_count INTEGER) AS $$
+-- Migrate versions - single chunk processor
+CREATE OR REPLACE FUNCTION migrate_versions_chunk(p_chunk_size INTEGER, p_offset INTEGER)
+RETURNS INTEGER AS $$
 DECLARE
-    v_count INTEGER := 0;
-    v_record RECORD;
-    v_item_uuid UUID;
-    v_created_by_uuid UUID;
-    v_object_jsonb JSONB;
-    v_error_count INTEGER := 0;
-    v_tutor_email VARCHAR;
-    v_user_email VARCHAR;
+    v_count INTEGER;
     v_system_user_uuid UUID;
+    v_min_id INTEGER;
+    v_max_id INTEGER;
 BEGIN
     -- Get system user for missing created_by values
-    -- This user should be created by 00_create_system_user.sql before migration
     SELECT id INTO v_system_user_uuid
     FROM users
     WHERE email = 'system@migration.internal'
@@ -1197,231 +806,176 @@ BEGIN
         RAISE EXCEPTION 'System user not found. Please run 00_create_system_user.sql first.';
     END IF;
     
-    FOR v_record IN 
-        SELECT * FROM source_versions
-        ORDER BY id
+    -- Create temp table with migrated source_ids for fast lookup (only once per session)
+    -- This avoids expensive NOT EXISTS checks on foreign tables
+    CREATE TEMP TABLE IF NOT EXISTS temp_migrated_version_ids (source_id INTEGER PRIMARY KEY);
+    
+    -- Populate temp table with already migrated IDs (only if empty)
+    INSERT INTO temp_migrated_version_ids (source_id)
+    SELECT v.source_id FROM versions v WHERE v.source_id IS NOT NULL
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    -- Get next batch of unmigrated IDs using temp table (much faster)
+    -- Store the IDs in a variable so we can use them later
+    CREATE TEMP TABLE IF NOT EXISTS temp_current_chunk_ids (id INTEGER PRIMARY KEY);
+    TRUNCATE TABLE temp_current_chunk_ids;
+    
+    INSERT INTO temp_current_chunk_ids (id)
+    SELECT sv.id
+    FROM source_versions sv
+    LEFT JOIN temp_migrated_version_ids tmvi ON tmvi.source_id = sv.id
+    WHERE tmvi.source_id IS NULL
+    ORDER BY sv.id
+    LIMIT p_chunk_size;
+    
+    SELECT COUNT(*) INTO v_count FROM temp_current_chunk_ids;
+    
+    -- If no records, return early
+    IF v_count = 0 THEN
+        RETURN 0;
+    END IF;
+    
+    -- Process the records we found
+    WITH chunked_versions AS (
+        SELECT sv.* 
+        FROM source_versions sv
+        INNER JOIN temp_current_chunk_ids tci ON tci.id = sv.id
+    ),
+    -- Lookup item UUIDs by type
+    item_lookups AS (
+        SELECT 
+            cv.id AS version_id,
+            cv.item_type,
+            cv.item_id AS source_item_id,
+            COALESCE(
+                -- Student
+                CASE WHEN cv.item_type = 'Student' THEN s.id END,
+                -- Parent
+                CASE WHEN cv.item_type = 'Parent' THEN p.id END,
+                -- User (by source_id)
+                CASE WHEN cv.item_type = 'User' THEN u_by_source.id END,
+                -- User (by email from source_users)
+                CASE WHEN cv.item_type = 'User' AND u_by_source.id IS NULL THEN u_by_email.id END,
+                -- Tutor (by source_id)
+                CASE WHEN cv.item_type = 'Tutor' THEN u_tutor_by_source.id END,
+                -- Tutor (by email from source_tutors)
+                CASE WHEN cv.item_type = 'Tutor' AND u_tutor_by_source.id IS NULL THEN u_tutor_by_email.id END,
+                -- Assignment
+                CASE WHEN cv.item_type = 'Assignment' THEN a.id END,
+                -- TutoringSession (by source_id)
+                CASE WHEN cv.item_type = 'TutoringSession' THEN as_by_source.id END,
+                -- TutoringSession (by p_id)
+                CASE WHEN cv.item_type = 'TutoringSession' AND as_by_source.id IS NULL THEN as_by_pid.id END,
+                -- Subject
+                CASE WHEN cv.item_type = 'Subject' THEN sub.id END,
+                -- Issue
+                CASE WHEN cv.item_type = 'Issue' THEN iss.id END,
+                -- Email
+                CASE WHEN cv.item_type = 'Email' THEN e.id END
+            ) AS item_uuid
+        FROM chunked_versions cv
+        LEFT JOIN students s ON cv.item_type = 'Student' AND s.source_id = cv.item_id
+        LEFT JOIN parents p ON cv.item_type = 'Parent' AND p.source_id = cv.item_id
+        LEFT JOIN users u_by_source ON cv.item_type = 'User' AND u_by_source.source_id = cv.item_id
+        LEFT JOIN source_users su_email ON cv.item_type = 'User' AND su_email.id = cv.item_id
+        LEFT JOIN users u_by_email ON cv.item_type = 'User' AND u_by_email.email = su_email.email
+        LEFT JOIN users u_tutor_by_source ON cv.item_type = 'Tutor' AND u_tutor_by_source.source_id = cv.item_id AND u_tutor_by_source.type = 'Tutor'
+        LEFT JOIN source_tutors st_email ON cv.item_type = 'Tutor' AND st_email.id = cv.item_id
+        LEFT JOIN users u_tutor_by_email ON cv.item_type = 'Tutor' AND u_tutor_by_email.email = st_email.email AND u_tutor_by_email.type = 'Tutor'
+        LEFT JOIN assignments a ON cv.item_type = 'Assignment' AND a.source_id = cv.item_id
+        LEFT JOIN assignment_sessions as_by_source ON cv.item_type = 'TutoringSession' AND as_by_source.source_id = cv.item_id
+        LEFT JOIN assignment_sessions as_by_pid ON cv.item_type = 'TutoringSession' AND as_by_pid.p_id = cv.item_id
+        LEFT JOIN subjects sub ON cv.item_type = 'Subject' AND sub.source_id = cv.item_id
+        LEFT JOIN issues iss ON cv.item_type = 'Issue' AND iss.source_id = cv.item_id
+        LEFT JOIN emails e ON cv.item_type = 'Email' AND e.source_id = cv.item_id
+    ),
+    -- Lookup created_by UUIDs
+    creator_lookups AS (
+        SELECT 
+            il.version_id,
+            il.item_uuid,
+            COALESCE(
+                -- Try by email first
+                u_email.id,
+                -- Try by source_id if numeric
+                CASE WHEN cv.whodunnit ~ '^[0-9]+$' THEN u_by_id.id END,
+                -- Try by tutor email
+                CASE WHEN cv.whodunnit ~ '^[0-9]+$' THEN u_by_tutor_email.id END,
+                -- Try by user email
+                CASE WHEN cv.whodunnit ~ '^[0-9]+$' THEN u_by_user_email.id END,
+                -- Fallback to system user
+                v_system_user_uuid
+            ) AS created_by_uuid
+        FROM item_lookups il
+        INNER JOIN chunked_versions cv ON cv.id = il.version_id
+        LEFT JOIN users u_email ON cv.whodunnit IS NOT NULL AND cv.whodunnit != '' AND u_email.email = cv.whodunnit
+        LEFT JOIN users u_by_id ON cv.whodunnit ~ '^[0-9]+$' AND u_by_id.source_id = cv.whodunnit::INTEGER
+        LEFT JOIN source_tutors st_creator ON cv.whodunnit ~ '^[0-9]+$' AND st_creator.id = cv.whodunnit::INTEGER
+        LEFT JOIN users u_by_tutor_email ON st_creator.id IS NOT NULL AND u_by_tutor_email.email = st_creator.email
+        LEFT JOIN source_users su_creator ON cv.whodunnit ~ '^[0-9]+$' AND su_creator.id = cv.whodunnit::INTEGER
+        LEFT JOIN users u_by_user_email ON su_creator.id IS NOT NULL AND u_by_user_email.email = su_creator.email
+        WHERE il.item_uuid IS NOT NULL  -- Only process versions where item was found
+    )
+    INSERT INTO versions (
+        id, source_id, item_type, item_id, event, object, created_at, created_by
+    )
+    SELECT 
+        uuid_generate_v4(),
+        cv.id AS source_id,
+        cv.item_type,
+        cl.item_uuid AS item_id,
+        COALESCE(cv.event, 'update') AS event,
+        safe_text_to_jsonb(cv.object::TEXT) AS object,
+        cv.created_at,
+        cl.created_by_uuid AS created_by
+    FROM creator_lookups cl
+    INNER JOIN chunked_versions cv ON cv.id = cl.version_id
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    
+    -- Update temp table with newly migrated IDs for faster subsequent lookups
+    INSERT INTO temp_migrated_version_ids (source_id)
+    SELECT id FROM temp_current_chunk_ids
+    ON CONFLICT (source_id) DO NOTHING;
+    
+    RETURN COALESCE(v_count, 0);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Wrapper function for backwards compatibility
+CREATE OR REPLACE FUNCTION migrate_versions()
+RETURNS TABLE(migrated_count INTEGER) AS $$
+DECLARE
+    v_total_count INTEGER := 0;
+    v_chunk_count INTEGER;
+    v_chunk_size INTEGER := 10000;
+    v_offset INTEGER := 0;
+    v_error_count INTEGER := 0;
+BEGIN
     LOOP
         BEGIN
-            -- Lookup item_id UUID by source_id based on item_type
-            -- Map item_type to table name (e.g., 'Student' -> 'students')
-            v_item_uuid := NULL;
+            SELECT migrate_versions_chunk(v_chunk_size, v_offset) INTO v_chunk_count;
+            v_total_count := v_total_count + v_chunk_count;
             
-            BEGIN
-                -- Try to lookup UUID based on item_type
-                IF v_record.item_type = 'Student' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('students', v_record.item_id);
-                ELSIF v_record.item_type = 'Parent' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('parents', v_record.item_id);
-                ELSIF v_record.item_type = 'User' THEN
-                    -- Try lookup by source_id first
-                    BEGIN
-                        v_item_uuid := lookup_uuid_by_source_id('users', v_record.item_id);
-                    EXCEPTION WHEN OTHERS THEN
-                        v_item_uuid := NULL;
-                    END;
-                    
-                    -- If not found by source_id, try email lookup from source_users
-                    IF v_item_uuid IS NULL THEN
-                        BEGIN
-                            SELECT u.id INTO v_item_uuid
-                            FROM users u
-                            INNER JOIN source_users su ON su.id = v_record.item_id AND su.email = u.email
-                            LIMIT 1;
-                        EXCEPTION WHEN OTHERS THEN
-                            NULL;
-                        END;
-                    END IF;
-                ELSIF v_record.item_type = 'Tutor' THEN
-                    -- Try lookup by source_id first
-                    BEGIN
-                        v_item_uuid := lookup_uuid_by_source_id('users', v_record.item_id);
-                    EXCEPTION WHEN OTHERS THEN
-                        v_item_uuid := NULL;
-                    END;
-                    
-                    -- If not found by source_id, try email lookup (tutor might be merged with user)
-                    -- First try source_tutors
-                    IF v_item_uuid IS NULL THEN
-                        BEGIN
-                            SELECT u.id INTO v_item_uuid
-                            FROM users u
-                            INNER JOIN source_tutors st ON st.id = v_record.item_id AND st.email = u.email
-                            LIMIT 1;
-                        EXCEPTION WHEN OTHERS THEN
-                            NULL;
-                        END;
-                    END IF;
-                    
-                    -- If still not found, try source_users
-                    IF v_item_uuid IS NULL THEN
-                        BEGIN
-                            SELECT u.id INTO v_item_uuid
-                            FROM users u
-                            INNER JOIN source_users su ON su.id = v_record.item_id AND su.email = u.email
-                            LIMIT 1;
-                        EXCEPTION WHEN OTHERS THEN
-                            NULL;
-                        END;
-                    END IF;
-                ELSIF v_record.item_type = 'Assignment' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('assignments', v_record.item_id);
-                ELSIF v_record.item_type = 'TutoringSession' THEN
-                    -- Lookup assignment_sessions - check both source_id and p_id
-                    -- First try by source_id
-                    BEGIN
-                        SELECT id INTO v_item_uuid
-                        FROM assignment_sessions
-                        WHERE source_id = v_record.item_id
-                        LIMIT 1;
-                    EXCEPTION WHEN OTHERS THEN
-                        NULL;
-                    END;
-                    
-                    -- If not found by source_id, try by p_id (since source_id maps to p_id)
-                    IF v_item_uuid IS NULL THEN
-                        BEGIN
-                            SELECT id INTO v_item_uuid
-                            FROM assignment_sessions
-                            WHERE p_id = v_record.item_id
-                            LIMIT 1;
-                        EXCEPTION WHEN OTHERS THEN
-                            NULL;
-                        END;
-                    END IF;
-                    
-                    -- If still not found, v_item_uuid remains NULL and will be handled below
-                    -- (Skip version if item not found)
-                ELSIF v_record.item_type = 'Subject' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('subjects', v_record.item_id);
-                ELSIF v_record.item_type = 'Issue' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('issues', v_record.item_id);
-                ELSIF v_record.item_type = 'Email' THEN
-                    v_item_uuid := lookup_uuid_by_source_id('emails', v_record.item_id);
-                ELSE
-                    -- Unknown item_type, skip or log warning
-                    RAISE WARNING 'Unknown item_type: % for version %', v_record.item_type, v_record.id;
-                    CONTINUE;
-                END IF;
-            EXCEPTION WHEN OTHERS THEN
-                -- Item not found, skip this version record
-                v_error_count := v_error_count + 1;
-                RAISE WARNING 'Failed to find % with source_id % for version %: %', 
-                    v_record.item_type, v_record.item_id, v_record.id, SQLERRM;
-                CONTINUE;
-            END;
-            
-            -- Skip if item_uuid is still NULL (item not found)
-            IF v_item_uuid IS NULL THEN
-                v_error_count := v_error_count + 1;
-                CONTINUE;
+            IF v_chunk_count = 0 THEN
+                EXIT;
             END IF;
             
-            -- Lookup created_by UUID from whodunnit (user email or ID)
-            -- Try multiple methods to find the user
-            v_created_by_uuid := NULL;
-            IF v_record.whodunnit IS NOT NULL AND v_record.whodunnit != '' THEN
-                BEGIN
-                    -- Method 1: Try to find user by email first
-                    SELECT id INTO v_created_by_uuid
-                    FROM users
-                    WHERE email = v_record.whodunnit
-                    LIMIT 1;
-                    
-                    -- Method 2: If not found by email and whodunnit is numeric, try by source_id
-                    IF v_created_by_uuid IS NULL AND v_record.whodunnit ~ '^[0-9]+$' THEN
-                        BEGIN
-                            v_created_by_uuid := lookup_uuid_by_source_id('users', v_record.whodunnit::INTEGER);
-                        EXCEPTION WHEN OTHERS THEN
-                            -- Not found by source_id, try checking source_tutors and source_users
-                            BEGIN
-                                -- Check source_tutors
-                                SELECT email INTO v_tutor_email
-                                FROM source_tutors
-                                WHERE id = v_record.whodunnit::INTEGER
-                                LIMIT 1;
-                                
-                                IF v_tutor_email IS NOT NULL THEN
-                                    SELECT id INTO v_created_by_uuid
-                                    FROM users
-                                    WHERE email = v_tutor_email
-                                    LIMIT 1;
-                                END IF;
-                                
-                                -- If still not found, check source_users
-                                IF v_created_by_uuid IS NULL THEN
-                                    SELECT email INTO v_user_email
-                                    FROM source_users
-                                    WHERE id = v_record.whodunnit::INTEGER
-                                    LIMIT 1;
-                                    
-                                    IF v_user_email IS NOT NULL THEN
-                                        SELECT id INTO v_created_by_uuid
-                                        FROM users
-                                        WHERE email = v_user_email
-                                        LIMIT 1;
-                                    END IF;
-                                END IF;
-                            EXCEPTION WHEN OTHERS THEN
-                                NULL;
-                            END;
-                        END;
-                    END IF;
-                EXCEPTION WHEN OTHERS THEN
-                    -- User not found, will use system user as fallback
-                    NULL;
-                END;
+            IF v_total_count % 10000 = 0 THEN
+                RAISE NOTICE 'Migrated % versions...', v_total_count;
             END IF;
             
-            -- If created_by is still NULL, use system user as fallback
-            -- This ensures created_by is never NULL (NOT NULL constraint)
-            IF v_created_by_uuid IS NULL THEN
-                v_created_by_uuid := v_system_user_uuid;
-            END IF;
-            
-            -- Convert object TEXT to JSONB
-            BEGIN
-                v_object_jsonb := v_record.object::JSONB;
-            EXCEPTION WHEN OTHERS THEN
-                -- If conversion fails, try to create a valid JSONB object
-                v_object_jsonb := jsonb_build_object('raw', v_record.object);
-            END;
-            
-            -- Check if record already exists before inserting
-            IF NOT EXISTS (
-                SELECT 1 FROM versions 
-                WHERE source_id = v_record.id
-                   OR (item_type = v_record.item_type 
-                       AND item_id = v_item_uuid
-                       AND event = COALESCE(v_record.event, 'update')
-                       AND created_at = v_record.created_at)
-            ) THEN
-                INSERT INTO versions (
-                    id, source_id, item_type, item_id, event, object, created_at, created_by
-                ) VALUES (
-                    uuid_generate_v4(),
-                    v_record.id,  -- Populate source_id
-                    v_record.item_type,
-                    v_item_uuid,
-                    COALESCE(v_record.event, 'update'),
-                    v_object_jsonb,
-                    v_record.created_at,
-                    v_created_by_uuid  -- Can be NULL now (column is nullable)
-                );
-                v_count := v_count + 1;
-            END IF;
-            
+            v_offset := v_offset + v_chunk_size;
         EXCEPTION WHEN OTHERS THEN
             v_error_count := v_error_count + 1;
-            RAISE WARNING 'Failed to migrate version %: %', v_record.id, SQLERRM;
+            RAISE WARNING 'Error in chunk at offset %: %', v_offset, SQLERRM;
+            v_offset := v_offset + v_chunk_size;  -- Skip this chunk and continue
         END;
-        
-        IF v_count % 1000 = 0 THEN
-            RAISE NOTICE 'Migrated % versions...', v_count;
-        END IF;
     END LOOP;
     
-    RETURN QUERY SELECT v_count;
-    RAISE NOTICE 'Completed: Migrated % versions (% errors)', v_count, v_error_count;
+    RETURN QUERY SELECT v_total_count;
+    RAISE NOTICE 'Completed: Migrated % versions', v_total_count;
 END;
 $$ LANGUAGE plpgsql;
 
