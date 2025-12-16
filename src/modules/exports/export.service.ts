@@ -13,6 +13,7 @@ import {
   SESSION_CSV_HEADERS,
   STUDENT_CSV_HEADERS,
 } from "./constants/export.constants";
+import { convertUTCTimeToPST } from "@utility/time.utility";
 
 // Batch size for processing large datasets
 const BATCH_SIZE = 1000;
@@ -162,11 +163,44 @@ export class ExportService {
    * @returns CSV row object
    */
   private transformSessionToCSVRow(session: AssignmentSession) {
-    const startTime12 = this.convertTo12Hour(session.startTime);
-    const endTime12 = this.convertTo12Hour(session.endTime);
+    // Convert UTC times from database back to PST for display
+    // Date is already in PST, only times need conversion
+    let pstStartTime: string | undefined;
+    let pstEndTime: string | undefined;
+
+    if (session.date && session.startTime) {
+      // Get date in YYYY-MM-DD format
+      const dateStr =
+        session.date instanceof Date
+          ? `${session.date.getFullYear()}-${String(session.date.getMonth() + 1).padStart(2, "0")}-${String(session.date.getDate()).padStart(2, "0")}`
+          : String(session.date).split("T")[0];
+
+      const { pstTime: convertedStartTime } = convertUTCTimeToPST(
+        dateStr,
+        session.startTime,
+      );
+      pstStartTime = convertedStartTime;
+    }
+
+    if (session.date && session.endTime) {
+      // Get date in YYYY-MM-DD format
+      const dateStr =
+        session.date instanceof Date
+          ? `${session.date.getFullYear()}-${String(session.date.getMonth() + 1).padStart(2, "0")}-${String(session.date.getDate()).padStart(2, "0")}`
+          : String(session.date).split("T")[0];
+
+      const { pstTime: convertedEndTime } = convertUTCTimeToPST(
+        dateStr,
+        session.endTime,
+      );
+      pstEndTime = convertedEndTime;
+    }
+
+    const startTime12 = this.convertTo12Hour(pstStartTime || session.startTime);
+    const endTime12 = this.convertTo12Hour(pstEndTime || session.endTime);
     const durationFormatted =
       startTime12 && endTime12 ? `${startTime12} - ${endTime12}` : "";
-    const formattedDate = this.formatDate(session.date);
+    const formattedDate = this.formatDate(session.date); // Date is already in PST
     const hoursDecimal = this.minutesToHours(session.duration);
 
     // Get students from assignment
