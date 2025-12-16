@@ -13,6 +13,7 @@ import {
   SESSION_DELETION_NOTIFICATION_EMAIL_SUBJECT,
   LATE_SESSION_COACH_NOTIFICATION_EMAIL_SUBJECT,
   LATE_SESSION_ADMIN_NOTIFICATION_EMAIL_SUBJECT,
+  SESSION_EDIT_NOTIFICATION_EMAIL_SUBJECT,
 } from "@message/error.messages";
 import { generatePasswordResetEmailTemplate } from "@templates/passwordReset.template";
 import {
@@ -43,6 +44,10 @@ import {
   LateSessionCoachNotificationEmailData,
   LateSessionAdminNotificationEmailData,
 } from "./templates/lateSessionNotification.template";
+import {
+  generateSessionEditNotificationEmailTemplate,
+  SessionEditNotificationEmailData,
+} from "./templates/sessionEditNotification.template";
 import { ErrorCodes } from "@exception/error-codes";
 import { AppException } from "@exception/app.exception";
 import { CustomExceptionSource } from "@exception/custom-exception.types";
@@ -562,11 +567,11 @@ Source: ${source}
 
     try {
       const studentNamesText =
-        assignmentData.studentNames.length > 0
+        assignmentData.studentNames && assignmentData.studentNames.length > 0
           ? assignmentData.studentNames.join(", ")
           : "No students assigned";
       const subjectNamesText =
-        assignmentData.subjectNames.length > 0
+        assignmentData.subjectNames && assignmentData.subjectNames.length > 0
           ? assignmentData.subjectNames.join(", ")
           : "No subjects assigned";
 
@@ -823,6 +828,63 @@ This is a reminder to please log your student sessions within ${coachData.defaul
       return `${dayText} ${hourText}`;
     } else {
       return `${hoursLate} hour${hoursLate > 1 ? "s" : ""}`;
+    }
+  }
+
+  /**
+   * Send session edit notification email to admin
+   * @param sessionEditData - Session edit data for the email
+   * @returns Promise<boolean> - Success status
+   */
+  async sendSessionEditNotificationEmail(
+    sessionEditData: SessionEditNotificationEmailData,
+  ): Promise<boolean> {
+    this.logger.enter("sendSessionEditNotificationEmail");
+    this.logger.debug(
+      `Sending session edit notification email to admin for session edited by coach: ${sessionEditData.coachName}`,
+    );
+
+    try {
+      const textContent = `Hi Connect,
+
+This is to notify you that ${sessionEditData.coachName} has edited a session log for ${sessionEditData.assignmentNumber} – ${sessionEditData.assignmentName} on ${sessionEditData.editDateTime}.
+
+Please see the details below for reference:
+
+Student Name: ${sessionEditData.studentName}
+
+Previous Log Entry: ${sessionEditData.previousSessionDate}, ${sessionEditData.previousSessionTime}, ${sessionEditData.previousSessionDuration}
+
+Updated Log Entry: ${sessionEditData.updatedSessionDate}, ${sessionEditData.updatedSessionTime}, ${sessionEditData.updatedSessionDuration}`;
+
+      const adminEmail = AppConfig.get("ADMIN_EMAIL");
+      const emailOptions: EmailOptions = {
+        to: adminEmail,
+        subject: SESSION_EDIT_NOTIFICATION_EMAIL_SUBJECT,
+        html: generateSessionEditNotificationEmailTemplate(sessionEditData),
+        text: textContent,
+      };
+
+      this.logger.debug(
+        `Session edit notification email options prepared for admin: ${adminEmail}`,
+      );
+      const result = await this.sendEmail(
+        emailOptions,
+        "session-edit-notification",
+      );
+      this.logger.debug(
+        `Session edit notification email sent successfully to admin: ${adminEmail}`,
+      );
+      this.logger.exit("sendSessionEditNotificationEmail");
+      return result;
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to send session edit notification email: ${(error as Error).message}`,
+        error,
+      );
+      this.logger.exit("sendSessionEditNotificationEmail");
+      // Don't throw error - we don't want to fail session update if email fails
+      return false;
     }
   }
 }

@@ -161,7 +161,9 @@ export const IsNotFutureDate = createValidatorDecorator(
 // Custom validator for startTime not in the future (considers both date and time, validated against PST timezone)
 // Only validates when the date is today - past dates don't need time validation
 @ValidatorConstraint({ name: "isNotFutureDateTime", async: false })
-export class IsNotFutureDateTimeConstraint implements ValidatorConstraintInterface {
+export class IsNotFutureDateTimeConstraint
+  implements ValidatorConstraintInterface
+{
   validate(startTime: string, args: ValidationArguments): boolean {
     if (!startTime) return true; // Let @IsNotEmpty handle empty values
 
@@ -204,7 +206,9 @@ export const IsNotFutureDateTime = createValidatorDecorator(
 // Custom validator for session end time not in the future (considers date, startTime, and duration, validated against PST timezone)
 // Only validates when the date is today - past dates don't need time validation
 @ValidatorConstraint({ name: "isNotFutureEndTime", async: false })
-export class IsNotFutureEndTimeConstraint implements ValidatorConstraintInterface {
+export class IsNotFutureEndTimeConstraint
+  implements ValidatorConstraintInterface
+{
   validate(duration: number, args: ValidationArguments): boolean {
     if (!duration) return true; // Let @IsNotEmpty handle empty values
 

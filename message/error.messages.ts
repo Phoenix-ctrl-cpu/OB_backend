@@ -65,6 +65,8 @@ export const LATE_SESSION_COACH_NOTIFICATION_EMAIL_SUBJECT =
   "Session Logging Reminder - Cardinal Education";
 export const LATE_SESSION_ADMIN_NOTIFICATION_EMAIL_SUBJECT =
   "Late Session Logging Alert - Cardinal Education";
+export const SESSION_EDIT_NOTIFICATION_EMAIL_SUBJECT =
+  "Session Edit Notification - Cardinal Education";
 
 // Having Trouble Form related messages
 export const HAVING_TROUBLE_FORM_SUBJECT_PREFIX =

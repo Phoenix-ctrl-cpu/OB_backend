@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class UpdatePIdSequenceStartValues1700000000004 implements MigrationInterface {
+export class UpdatePIdSequenceStartValues1700000000004
+  implements MigrationInterface
+{
   name = "UpdatePIdSequenceStartValues1700000000004";
 
   private async executeQueries(

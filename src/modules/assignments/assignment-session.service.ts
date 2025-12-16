@@ -41,7 +41,13 @@ import {
   LateSessionCoachNotificationEmailData,
   LateSessionAdminNotificationEmailData,
 } from "../email/templates/lateSessionNotification.template";
+import { SessionEditNotificationEmailData } from "../email/templates/sessionEditNotification.template";
 import { AppConfig } from "src/app.config";
+import {
+  formatDuration,
+  formatDateToPST,
+  formatDateTimeToPST,
+} from "@utility/time.utility";
 
 @Injectable()
 export class AssignmentSessionService {
@@ -325,7 +331,7 @@ export class AssignmentSessionService {
     const coachData: LateSessionCoachNotificationEmailData = {
       coachName: `${tutor.firstName} ${tutor.lastName}`,
       studentName: studentName,
-      sessionDate: sessionDate.toLocaleDateString(),
+      sessionDate: formatDateToPST(sessionDate),
       sessionTime: session.startTime,
       daysLate,
       hoursLate,
@@ -336,8 +342,8 @@ export class AssignmentSessionService {
       coachName: `${tutor.firstName} ${tutor.lastName}`,
       studentName: studentName,
       subjectName: subjectName,
-      sessionDate: sessionDate.toLocaleDateString(),
-      submissionDate: currentTime.toLocaleDateString(),
+      sessionDate: formatDateToPST(sessionDate),
+      submissionDate: formatDateToPST(currentTime),
       daysLate,
       hoursLate,
     };
@@ -421,6 +427,135 @@ export class AssignmentSessionService {
       `Assignment session found: ${session.id} (status: ${session.status})`,
     );
     return session;
+  }
+
+  /**
+   * Normalize time string to HH:MM format for comparison
+   * Handles both HH:MM and HH:MM:SS formats
+   */
+  private normalizeTimeForComparison(timeString: string): string {
+    if (!timeString) return "";
+    // Extract HH:MM from HH:MM or HH:MM:SS format
+    const parts = timeString.split(":");
+    if (parts.length >= 2) {
+      return `${parts[0]}:${parts[1]}`;
+    }
+    return timeString;
+  }
+
+  /**
+   * Check if session key fields have changed (date, time, or duration)
+   */
+  private hasSessionKeyFieldsChanged(
+    existingSession: AssignmentSession,
+    updateData: Partial<AssignmentSession>,
+  ): boolean {
+    const dateChanged =
+      updateData.date &&
+      new Date(updateData.date).toDateString() !==
+        new Date(existingSession.date).toDateString();
+
+    // Normalize both times to HH:MM format before comparing
+    const startTimeChanged =
+      updateData.startTime &&
+      this.normalizeTimeForComparison(updateData.startTime) !==
+        this.normalizeTimeForComparison(existingSession.startTime);
+
+    const durationChanged =
+      updateData.duration !== undefined &&
+      updateData.duration !== existingSession.duration;
+
+    return dateChanged || startTimeChanged || durationChanged;
+  }
+
+  /**
+   * Send session edit notification email to admin
+   */
+  private async sendSessionEditNotification(
+    existingSession: AssignmentSession,
+    updatedSession: AssignmentSession,
+  ): Promise<void> {
+    this.logger.debug(
+      "Preparing to send session edit notification email to admin",
+    );
+
+    try {
+      const adminEmail = AppConfig.get("ADMIN_EMAIL");
+      if (!adminEmail) {
+        this.logger.warn(
+          "ADMIN_EMAIL is not configured; skipping session edit notification email.",
+        );
+        return;
+      }
+
+      // Get coach name
+      const tutor = await this.userRepository.findById(existingSession.tutorId);
+      const coachName = tutor
+        ? `${tutor.firstName} ${tutor.lastName}`
+        : "Unknown Coach";
+
+      // Get assignment details
+      const assignment = await this.assignmentRepository.findById(
+        existingSession.assignmentId,
+      );
+
+      if (!assignment) {
+        this.logger.warn(
+          `Assignment not found for session ${existingSession.id}`,
+        );
+        return;
+      }
+
+      const assignmentNumber = assignment.pId || "N/A";
+      const titles = await this.assignmentService.generateAssignmentTitles([
+        assignment.id,
+      ]);
+      const assignmentName = titles[assignment.id] || "N/A";
+
+      // Get student names
+      const studentName = this.extractStudentNames(assignment);
+
+      // Prepare previous and updated values
+      const previousSessionDate = this.formatSessionDate(existingSession.date);
+      const previousSessionTime = existingSession.startTime || "N/A";
+      const previousSessionDuration = formatDuration(
+        existingSession.duration || 0,
+      );
+
+      const updatedSessionDate = this.formatSessionDate(updatedSession.date);
+      const updatedSessionTime = updatedSession.startTime || "N/A";
+      const updatedSessionDuration = formatDuration(
+        updatedSession.duration || 0,
+      );
+
+      const editDateTime = formatDateTimeToPST(new Date());
+
+      const emailData: SessionEditNotificationEmailData = {
+        coachName,
+        assignmentNumber: assignmentNumber.toString(),
+        assignmentName,
+        editDateTime,
+        studentName,
+        previousSessionDate,
+        previousSessionTime,
+        previousSessionDuration,
+        updatedSessionDate,
+        updatedSessionTime,
+        updatedSessionDuration,
+      };
+
+      await this.emailService.sendSessionEditNotificationEmail(emailData);
+
+      this.logger.debug(
+        "Session edit notification email sent successfully to admin",
+      );
+    } catch (emailError: unknown) {
+      this.logger.error(
+        `Failed to send session edit notification email: ${(emailError as Error).message}`,
+        emailError,
+      );
+      // Don't throw - email failure shouldn't prevent session update
+    }
   }
 
   /**
@@ -872,6 +1007,24 @@ export class AssignmentSessionService {
         `Assignment session updated successfully: ${updatedSession.id} (status: ${updatedSession.status})`,
       );
 
+      // Check if key fields changed and send notification (only if updated by tutor)
+      if (
+        currentUser.type === UserType.TUTOR &&
+        this.hasSessionKeyFieldsChanged(existingSession, updateData)
+      ) {
+        this.logger.debug(
+          "Session key fields changed by tutor, sending notification",
+        );
+        await this.sendSessionEditNotification(existingSession, updatedSession);
+      } else if (
+        currentUser.type !== UserType.TUTOR &&
+        this.hasSessionKeyFieldsChanged(existingSession, updateData)
+      ) {
+        this.logger.debug(
+          "Session key fields changed by admin/non-tutor, skipping notification",
+        );
+      }
+
       // Map to response DTO
       const responseDto = mapAssignmentSessionToResponseDto(updatedSession);
       this.logger.debug(
@@ -1104,16 +1257,10 @@ export class AssignmentSessionService {
   }
 
   /**
-   * Format session date for display
+   * Format session date for display in PST timezone
    */
   private formatSessionDate(date: Date | string | null): string {
-    return date
-      ? new Date(date).toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        })
-      : "Unknown Date";
+    return date ? formatDateToPST(date) : "Unknown Date";
   }
 
   /**

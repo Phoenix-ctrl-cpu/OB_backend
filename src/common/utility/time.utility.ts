@@ -3,6 +3,24 @@
  */
 
 /**
+ * Format duration in minutes to a readable string
+ * @param minutes Duration in minutes
+ * @returns Formatted duration string (e.g., "1 hour 30 minutes", "2 hours", "45 minutes")
+ */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+
+  if (hours > 0 && mins > 0) {
+    return `${hours} hour${hours > 1 ? "s" : ""} ${mins} minute${mins > 1 ? "s" : ""}`;
+  } else if (hours > 0) {
+    return `${hours} hour${hours > 1 ? "s" : ""}`;
+  } else {
+    return `${mins} minute${mins > 1 ? "s" : ""}`;
+  }
+}
+
+/**
  * Helper function to convert hours and minutes to total minutes from midnight
  * @param hours Hours (0-23)
  * @param minutes Minutes (0-59)
@@ -174,4 +192,54 @@ export function calculateDurationFromTimes(
   }
 
   return duration;
+}
+
+/**
+ * Convert a Date object or date string to PST timezone and format as a date string
+ * @param date Date object or date string to convert
+ * @returns Formatted date string in PST (MM/DD/YYYY format)
+ */
+export function formatDateToPST(date: Date | string | null): string {
+  if (!date) {
+    return "N/A";
+  }
+
+  const dateObj = typeof date === "string" ? new Date(date) : date;
+
+  return dateObj.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "America/Los_Angeles",
+  });
+}
+
+/**
+ * Convert a Date object to PST timezone and format as a full date-time string
+ * @param date Date object to convert
+ * @returns Formatted date-time string in PST with full date and time
+ */
+export function formatDateTimeToPST(date: Date): string {
+  return date.toLocaleString("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "America/Los_Angeles",
+  });
+}
+
+/**
+ * Convert a Date object to PST timezone and format as a detailed timestamp
+ * @param date Date object to convert
+ * @returns Formatted timestamp in PST with full date style and long time style
+ */
+export function formatTimestampToPST(date: Date): string {
+  return date.toLocaleString("en-US", {
+    dateStyle: "full",
+    timeStyle: "long",
+    timeZone: "America/Los_Angeles",
+  });
 }

@@ -4,6 +4,7 @@ import { UserRepository } from "./repositories/user.repository";
 import * as bcryptLib from "bcrypt";
 import { JwtAuthUtil } from "@common/auth/jwt-auth.util";
 import { DataSource, EntityManager } from "typeorm";
+import { formatTimestampToPST } from "@utility/time.utility";
 
 // Type definitions for bcrypt until @types/bcrypt is installed
 interface BcryptModule {
@@ -86,10 +87,7 @@ export class UserService {
     plainPassword?: string,
   ): Promise<void> {
     try {
-      const timestamp = new Date().toLocaleString("en-US", {
-        dateStyle: "full",
-        timeStyle: "long",
-      });
+      const timestamp = formatTimestampToPST(new Date());
 
       // Send email to the user
       await this.emailService.sendPasswordChangeNotification({
@@ -176,10 +174,7 @@ export class UserService {
 
         // Send admin notification about new tutor joining
         try {
-          const timestamp = new Date().toLocaleString("en-US", {
-            dateStyle: "full",
-            timeStyle: "long",
-          });
+          const timestamp = formatTimestampToPST(new Date());
 
           // Prepare admin notifications in parallel
           await this.emailService.sendAdminTutorJoiningNotification({

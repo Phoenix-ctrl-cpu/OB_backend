@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class AddDateOfBirthToStudents1700000000002 implements MigrationInterface {
+export class AddDateOfBirthToStudents1700000000002
+  implements MigrationInterface
+{
   name = "AddDateOfBirthToStudents1700000000002";
 
   private async executeQueries(

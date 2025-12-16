@@ -247,16 +247,9 @@ const ROLE_PERMISSIONS = {
     "assignment:read-student-parent",
 
     "subject:create",
-    "subject:read",
-    "subject:list",
     "subject:update",
     "subject:delete",
     "subject:assign",
-    "issue:create",
-    "issue:read",
-    "issue:list",
-    "issue:update",
-    "issue:delete",
     "issue:student-assign",
     "issue:student-list",
 
