@@ -47,8 +47,6 @@ import {
   formatDuration,
   formatDateToPST,
   formatDateTimeToPST,
-  convertPSTTimeToUTC,
-  convertUTCTimeToPST,
 } from "@utility/time.utility";
 
 @Injectable()
@@ -144,26 +142,19 @@ export class AssignmentSessionService {
    * Calculate how many hours late a session was logged
    */
   private calculateSessionLateness(session: AssignmentSession): number {
-    // Convert UTC time from database to PST for calculation
-    // Date is already in PST, only time needs conversion
-    const sessionDateStr =
-      session.date instanceof Date
-        ? session.date.toISOString().split("T")[0]
-        : String(session.date).split("T")[0];
-    const { pstTime } = convertUTCTimeToPST(sessionDateStr, session.startTime);
-
-    const [startHours, startMinutes] = pstTime.split(":").map(Number);
+    const sessionDate = new Date(session.date);
+    const [startHours, startMinutes] = session.startTime.split(":").map(Number);
 
     // Get current time in PST timezone
     const currentPST = getCurrentPSTComponents();
 
     // Create session completion time in PST
-    // Extract session date components (date is already in PST)
-    const [sessionYear, sessionMonth, sessionDay] = sessionDateStr
-      .split("-")
-      .map(Number);
+    // Extract session date components (assuming session.date is already in PST)
+    const sessionYear = sessionDate.getFullYear();
+    const sessionMonth = sessionDate.getMonth() + 1; // getMonth() returns 0-11, we need 1-12
+    const sessionDay = sessionDate.getDate();
 
-    // Calculate session end time in PST
+    // Calculate session end time
     const endHours = Math.floor(
       (startHours * 60 + startMinutes + session.duration) / 60,
     );
@@ -197,7 +188,7 @@ export class AssignmentSessionService {
     }
 
     this.logger.debug(
-      `Session (PST): ${sessionYear}-${String(sessionMonth).padStart(2, "0")}-${String(sessionDay).padStart(2, "0")} ${pstTime} (${session.duration}min), Current PST: ${currentPST.year}-${String(currentPST.month).padStart(2, "0")}-${String(currentPST.day).padStart(2, "0")} ${String(currentPST.hour).padStart(2, "0")}:${String(currentPST.minute).padStart(2, "0")}, Diff: ${timeDiffHours.toFixed(2)} hours`,
+      `Session: ${sessionYear}-${String(sessionMonth).padStart(2, "0")}-${String(sessionDay).padStart(2, "0")} ${session.startTime} (${session.duration}min), Current PST: ${currentPST.year}-${String(currentPST.month).padStart(2, "0")}-${String(currentPST.day).padStart(2, "0")} ${String(currentPST.hour).padStart(2, "0")}:${String(currentPST.minute).padStart(2, "0")}, Diff: ${timeDiffHours.toFixed(2)} hours`,
     );
 
     return timeDiffHours;
@@ -337,21 +328,11 @@ export class AssignmentSessionService {
     const daysLate = Math.floor(timeDiffHours / 24);
     const hoursLate = Math.floor(timeDiffHours % 24);
 
-    // Convert UTC time to PST for email display
-    const sessionDateStr =
-      session.date instanceof Date
-        ? session.date.toISOString().split("T")[0]
-        : String(session.date).split("T")[0];
-    const { pstTime: sessionTimePST } = convertUTCTimeToPST(
-      sessionDateStr,
-      session.startTime,
-    );
-
     const coachData: LateSessionCoachNotificationEmailData = {
       coachName: `${tutor.firstName} ${tutor.lastName}`,
       studentName: studentName,
       sessionDate: formatDateToPST(sessionDate),
-      sessionTime: sessionTimePST, // Converted from UTC to PST
+      sessionTime: session.startTime,
       daysLate,
       hoursLate,
       defaultValidationHours: lateSessionLoggingHours,
@@ -536,32 +517,13 @@ export class AssignmentSessionService {
 
       // Prepare previous and updated values
       const previousSessionDate = this.formatSessionDate(existingSession.date);
-
-      // Convert UTC times to PST for email display
-      const existingDateStr =
-        existingSession.date instanceof Date
-          ? existingSession.date.toISOString().split("T")[0]
-          : String(existingSession.date).split("T")[0];
-      const { pstTime: previousTimePST } = convertUTCTimeToPST(
-        existingDateStr,
-        existingSession.startTime,
-      );
-      const previousSessionTime = previousTimePST || "N/A";
+      const previousSessionTime = existingSession.startTime || "N/A";
       const previousSessionDuration = formatDuration(
         existingSession.duration || 0,
       );
 
       const updatedSessionDate = this.formatSessionDate(updatedSession.date);
-
-      const updatedDateStr =
-        updatedSession.date instanceof Date
-          ? updatedSession.date.toISOString().split("T")[0]
-          : String(updatedSession.date).split("T")[0];
-      const { pstTime: updatedTimePST } = convertUTCTimeToPST(
-        updatedDateStr,
-        updatedSession.startTime,
-      );
-      const updatedSessionTime = updatedTimePST || "N/A";
+      const updatedSessionTime = updatedSession.startTime || "N/A";
       const updatedSessionDuration = formatDuration(
         updatedSession.duration || 0,
       );
@@ -645,42 +607,26 @@ export class AssignmentSessionService {
         `Assignment validated: ${assignment.title} (ID: ${assignment.id})`,
       );
 
-      // Convert PST date and time to UTC before storing
-      // Convert PST times to UTC (keep date in PST)
-      this.logger.debug(
-        `Converting PST time to UTC - Input: ${createAssignmentSessionDto.date} ${createAssignmentSessionDto.startTime}`,
-      );
-      const { date: sessionDate, utcTime: startUtcTime } = convertPSTTimeToUTC(
-        createAssignmentSessionDto.date,
-        createAssignmentSessionDto.startTime,
-      );
-      this.logger.debug(
-        `Converted start time to UTC: ${startUtcTime} (date ${sessionDate} unchanged)`,
-      );
-
-      // Calculate end time in PST first, then convert to UTC
-      const endTimeStringPST = getEndDateString(
+      //   // Calculate end time based on start time and duration
+      const endTimeString = getEndDateString(
         createAssignmentSessionDto.startTime,
         createAssignmentSessionDto.duration,
       );
 
-      // Convert end time to UTC (using same date)
-      const { utcTime: endUtcTime } = convertPSTTimeToUTC(
-        createAssignmentSessionDto.date,
-        endTimeStringPST,
+      this.logger.debug(
+        `Calculated end time: ${endTimeString} (start: ${createAssignmentSessionDto.startTime}, duration: ${createAssignmentSessionDto.duration} minutes)`,
       );
-      this.logger.debug(`Converted end time to UTC: ${endUtcTime}`);
 
       // Note: clientPayment and tutorPayment are now calculated dynamically in the response mapping
       // based on duration and assignment rates
 
-      // Create assignment session data with UTC times (date stays in PST)
+      // Create assignment session data
       const sessionData = {
         assignmentId: createAssignmentSessionDto.assignmentId,
         tutorId: currentUser.sub, // Use current logged-in user ID as tutor ID
-        date: new Date(sessionDate), // Store date in PST
-        startTime: startUtcTime, // Store UTC start time
-        endTime: endUtcTime, // Store UTC end time
+        date: new Date(createAssignmentSessionDto.date),
+        startTime: createAssignmentSessionDto.startTime,
+        endTime: endTimeString,
         duration: createAssignmentSessionDto.duration,
         clientPayment: assignment.clientRate,
         tutorPayment: assignment.tutorRate,
@@ -1009,68 +955,27 @@ export class AssignmentSessionService {
 
       // Prepare update data
       // Exclude date from spread since it needs to be converted from string to Date
-      const { date, startTime, ...restUpdateData } = updateAssignmentSessionDto;
+      const { date, ...restUpdateData } = updateAssignmentSessionDto;
       const updateData: Partial<AssignmentSession> = {
         ...restUpdateData,
         updatedBy: currentUser.sub,
       };
 
-      // Convert PST time to UTC for startTime if provided (date is not converted)
-      if (date && startTime) {
-        // Both date and time provided
-        this.logger.debug(
-          `Converting PST time to UTC - Update input: ${date} ${startTime}`,
-        );
-        updateData.date = new Date(date); // Keep date as-is (PST)
-        const { utcTime } = convertPSTTimeToUTC(date, startTime);
-        updateData.startTime = utcTime;
-        this.logger.debug(
-          `Converted time to UTC: ${utcTime} (date ${date} unchanged)`,
-        );
-      } else if (date) {
-        // Only date provided - keep time unchanged
+      // Handle date field - convert string to Date
+      if (date) {
         updateData.date = new Date(date);
-        this.logger.debug(`Updated date to: ${date} (time unchanged)`);
-      } else if (startTime) {
-        // Only startTime provided - convert using existing date
-        const existingDateStr =
-          existingSession.date instanceof Date
-            ? existingSession.date.toISOString().split("T")[0]
-            : String(existingSession.date).split("T")[0];
-        this.logger.debug(
-          `Converting PST time to UTC - Using existing date: ${existingDateStr} ${startTime}`,
-        );
-        const { utcTime } = convertPSTTimeToUTC(existingDateStr, startTime);
-        updateData.startTime = utcTime;
-        this.logger.debug(
-          `Converted time to UTC: ${utcTime} (using existing date ${existingDateStr})`,
-        );
       }
 
       // Recalculate end time if startTime or duration is updated
       const dateToUse = updateData.date || existingSession.date;
       const startTimeToUse = updateData.startTime || existingSession.startTime;
-      const durationToUse = updateData.duration ?? existingSession.duration;
+      const durationToUse = updateData.duration || existingSession.duration;
 
       if (dateToUse && startTimeToUse && durationToUse) {
-        // Convert UTC time back to PST for calculation
-        const dateStr =
-          dateToUse instanceof Date
-            ? dateToUse.toISOString().split("T")[0]
-            : String(dateToUse).split("T")[0];
-        const { pstTime } = convertUTCTimeToPST(dateStr, startTimeToUse);
-
-        // Calculate end time in PST
-        const endTimeStringPST = getEndDateString(pstTime, durationToUse);
-
-        // Convert end time to UTC (using same date)
-        const { utcTime: endUtcTime } = convertPSTTimeToUTC(
-          dateStr,
-          endTimeStringPST,
-        );
-        updateData.endTime = endUtcTime;
+        const endTimeString = getEndDateString(startTimeToUse, durationToUse);
+        updateData.endTime = endTimeString;
         this.logger.debug(
-          `Recalculated end time in UTC: ${endUtcTime} (start PST: ${pstTime}, duration: ${durationToUse} minutes)`,
+          `Recalculated end time: ${endTimeString} (start: ${startTimeToUse}, duration: ${durationToUse} minutes)`,
         );
       }
 
