@@ -661,7 +661,7 @@ d. Date of Deletion: ${sessionDeletionData.deletionDate}`;
         "session-deletion-notification",
       );
       this.logger.debug(
-        `Session deletion notification email sent successfully to admin: ${adminEmail}`,
+        `Session deletion notification email sent successfully to admin email...`,
       );
       this.logger.exit("sendSessionDeletionNotificationEmail");
       return result;
@@ -782,7 +782,7 @@ The coach has also been sent a notification about the late submission.`;
 
 Your session for ${coachData.studentName} on ${coachData.sessionDate} at ${coachData.sessionTime} was logged ${lateDurationTxt} late.
 
-This is a reminder to please log your student sessions within ${coachData.defaultValidationHours} hours of completion. Late logs will affect your payroll and client invoices.`;
+This is a reminder to please log your student sessions within ${coachData.defaultValidationHours} hours of completion. Late logs can affect your payroll and client invoices.`;
 
         const coachEmailOptions: EmailOptions = {
           to: coachEmail,

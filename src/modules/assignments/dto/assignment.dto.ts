@@ -31,7 +31,6 @@ export class CreateAssignmentDto {
   @Transform(({ value }) => (value as string)?.trim())
   title?: string;
 
-  
   @ApiProperty({ example: "OPTIONAL", required: false })
   @IsOptional()
   @IsString({ message: "Description must be a string" })

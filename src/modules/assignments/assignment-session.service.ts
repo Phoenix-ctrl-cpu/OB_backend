@@ -319,6 +319,37 @@ export class AssignmentSessionService {
   }
 
   /**
+   * Convert 24-hour time format (HH:MM) to 12-hour AM/PM format
+   * @param time Time string in HH:MM format (e.g., "13:00")
+   * @returns Time string in 12-hour format (e.g., "01:00 PM")
+   */
+  private convertTo12Hour(time: string): string {
+    if (!time) return "";
+
+    const [hours, minutes] = time.split(":");
+    const hour = Number.parseInt(hours);
+    const period = hour >= 12 ? "PM" : "AM";
+    const hour12 = hour % 12 || 12; // Convert 0 to 12 for midnight
+
+    return `${String(hour12).padStart(2, "0")}:${minutes} ${period}`;
+  }
+
+  /**
+   * Format date and time for admin notification
+   * @param date Date object
+   * @param timeString Time string in HH:MM format (24-hour)
+   * @returns Formatted string: MM/DD/YYYY HH:MM PM/AM
+   */
+  private formatDateTimeForAdmin(
+    date: Date | string,
+    timeString: string,
+  ): string {
+    const dateStr = formatDateToPST(date);
+    const time12Hour = this.convertTo12Hour(timeString);
+    return `${dateStr} ${time12Hour}`;
+  }
+
+  /**
    * Prepare notification data for coach and admin emails
    */
   private prepareNotificationData(
@@ -347,6 +378,22 @@ export class AssignmentSessionService {
       session.startTime,
     );
 
+    // Calculate end time in PST
+    const endTimeStringPST = getEndDateString(sessionTimePST, session.duration);
+
+    // Format session date with start and end time: MM/DD/YYYY HH:MM PM/AM - HH:MM PM/AM
+    const startTime12Hour = this.convertTo12Hour(sessionTimePST);
+    const endTime12Hour = this.convertTo12Hour(endTimeStringPST);
+    const sessionDateFormatted = `${formatDateToPST(sessionDate)} ${startTime12Hour} - ${endTime12Hour}`;
+
+    // Format submission date with time: MM/DD/YYYY HH:MM PM/AM
+    const currentPST = getCurrentPSTComponents();
+    const submissionTimeString = `${String(currentPST.hour).padStart(2, "0")}:${String(currentPST.minute).padStart(2, "0")}`;
+    const submissionDateFormatted = this.formatDateTimeForAdmin(
+      currentTime,
+      submissionTimeString,
+    );
+
     const coachData: LateSessionCoachNotificationEmailData = {
       coachName: `${tutor.firstName} ${tutor.lastName}`,
       studentName: studentName,
@@ -361,8 +408,8 @@ export class AssignmentSessionService {
       coachName: `${tutor.firstName} ${tutor.lastName}`,
       studentName: studentName,
       subjectName: subjectName,
-      sessionDate: formatDateToPST(sessionDate),
-      submissionDate: formatDateToPST(currentTime),
+      sessionDate: sessionDateFormatted,
+      submissionDate: submissionDateFormatted,
       daysLate,
       hoursLate,
     };

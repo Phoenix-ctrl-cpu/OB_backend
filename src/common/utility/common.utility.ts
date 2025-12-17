@@ -74,6 +74,7 @@ export const calculateTutorPayment = (
 
 /**
  * Utility function to get current date and time components in PST timezone
+ * Uses fixed UTC-8 offset (PST only, no daylight saving time)
  * @returns Object with year, month, day, hour, minute, second in PST
  */
 export const getCurrentPSTComponents = (): {
@@ -86,23 +87,17 @@ export const getCurrentPSTComponents = (): {
 } => {
   const now = new Date();
 
-  // Use a more reliable method to get PST time components
-  // Format the date in PST timezone as ISO-like string, then parse it
-  const pstString = now.toLocaleString("en-US", {
-    timeZone: "America/Los_Angeles",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  // Convert to PST using fixed UTC-8 offset (no daylight saving)
+  // PST is UTC-8, so we subtract 8 hours from UTC to get PST
+  const pstDate = new Date(now.getTime() - 8 * 60 * 60 * 1000);
 
-  // Parse the formatted string: "MM/DD/YYYY, HH:MM:SS"
-  const [datePart, timePart] = pstString.split(", ");
-  const [month, day, year] = datePart.split("/").map(Number);
-  const [hour, minute, second] = timePart.split(":").map(Number);
+  // Extract PST components from UTC date (since we've already applied the offset)
+  const year = pstDate.getUTCFullYear();
+  const month = pstDate.getUTCMonth() + 1; // getUTCMonth() returns 0-11
+  const day = pstDate.getUTCDate();
+  const hour = pstDate.getUTCHours();
+  const minute = pstDate.getUTCMinutes();
+  const second = pstDate.getUTCSeconds();
 
   // Validate and fix hour (should be 0-23)
   let validHour = hour;

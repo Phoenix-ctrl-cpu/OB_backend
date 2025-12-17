@@ -36,7 +36,7 @@ export function generateLateSessionCoachNotificationEmailTemplate(
     </head>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-        <h1 style="color: white; margin: 0; font-size: 28px;">Session Logging Reminder</h1>
+        <h1 style="color: white; margin: 0; font-size: 28px;">Late Logging Reminder</h1>
       </div>
       
       <div style="background-color: #ffffff; padding: 30px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 10px 10px;">
@@ -47,16 +47,16 @@ export function generateLateSessionCoachNotificationEmailTemplate(
         </p>
 
         <p style="font-size: 16px; color: #555;">
-          This is a reminder to please log your student sessions within ${data.defaultValidationHours} hours of completion. Late logs will affect your payroll and client invoices.
+          This is a reminder to please log your student sessions within ${data.defaultValidationHours} hours of completion. Late logs can affect your payroll and client invoices.
         </p>
 
         <div style="margin: 20px 0; padding: 20px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px;">
-          <p style="margin: 0; font-size: 16px; color: #856404;"><strong>⚠️ Important:</strong> Please ensure future sessions are logged within 24 hours of completion to avoid any impact on your payroll and client billing.</p>
+          <p style="margin: 0; font-size: 16px; color: #856404;"><strong>⚠️ Important:</strong> Please ensure future sessions are logged within 24 hours of completion to avoid any issues and disrepancies on your payroll and client billing.</p>
         </div>
 
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
           <p style="color: #666; font-size: 14px;">
-            If you have any questions about logging sessions, please contact your administrator.
+            If you have any questions about logging sessions, please contact the Connect Team.
           </p>
         </div>
       </div>
@@ -111,7 +111,7 @@ export function generateLateSessionAdminNotificationEmailTemplate(
 
         <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
           <p style="color: #666; font-size: 14px;">
-            This notification is sent to inform administrators of late session logging for payroll and billing tracking purposes.
+            This notification was sent to inform administrators of late session logging for payroll and billing tracking purposes.
           </p>
         </div>
       </div>

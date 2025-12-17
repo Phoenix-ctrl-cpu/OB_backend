@@ -62,7 +62,7 @@ export const ASSIGNMENT_NOTIFICATION_EMAIL_SUBJECT =
 export const SESSION_DELETION_NOTIFICATION_EMAIL_SUBJECT =
   "Session Deletion Notification - Cardinal Education";
 export const LATE_SESSION_COACH_NOTIFICATION_EMAIL_SUBJECT =
-  "Session Logging Reminder - Cardinal Education";
+  "Late Logging Reminder - Cardinal Education";
 export const LATE_SESSION_ADMIN_NOTIFICATION_EMAIL_SUBJECT =
   "Late Session Logging Alert - Cardinal Education";
 export const SESSION_EDIT_NOTIFICATION_EMAIL_SUBJECT =
