@@ -535,7 +535,7 @@ export const mapAssignmentSessionToResponseDto = (
     isDeleted: session.isDeleted,
     createdAt: session.createdAt,
     updatedAt: session.updatedAt,
-    // createdBy: session.createdBy,
+    createdBy: session.createdBy,
     // updatedBy: session.updatedBy,
     assignment: session.assignment
       ? ({
