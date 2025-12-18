@@ -429,11 +429,9 @@ export class AssignmentSessionService {
     this.logger.debug(
       `Extracted ${assignmentIds.length} unique assignment IDs for title generation`,
     );
-    console.log("$$$$$$$$$$$$$$ before generateAssignmentTitles function", new Date().toISOString());
+
     const titles =
       await this.assignmentService.generateAssignmentTitles(assignmentIds);
-      console.log("$$$$$$$$$$$$$$ after generateAssignmentTitles function", new Date().toISOString());
-
     this.logger.debug(
       `Generated titles for ${Object.keys(titles).length} assignments`,
     );
@@ -778,7 +776,6 @@ export class AssignmentSessionService {
     queryDto: AssignmentSessionSearchPaginationDto,
     currentUser: JwtUser,
   ): Promise<PaginatedResponseDto<AssignmentSessionResponseDto>> {
-    console.log("$$$$$$$$$$$$$$ start function", new Date().toISOString());
     this.logger.enter("getAllAssignmentSessionsPaginated");
     this.logger.debug(
       `Fetching paginated assignment sessions with params: ${JSON.stringify({
@@ -818,12 +815,10 @@ export class AssignmentSessionService {
         this.logger.debug(
           `User is ${currentUser.type}, calling repository findAndCountPaginated method to get all sessions`,
         );
-        console.log("$$$$$$$$$$$$$$ before findAndCountPaginated function", new Date().toISOString());
         [sessions, total] =
           await this.assignmentSessionRepository.findAndCountPaginated(
             queryDto,
           );
-          console.log("$$$$$$$$$$$$$$ after findAndCountPaginated function", new Date().toISOString());
       }
 
       this.logger.debug(
@@ -831,24 +826,20 @@ export class AssignmentSessionService {
       );
 
       // Generate assignment titles
-      console.log("$$$$$$$$$$$$$$ before generateTitlesForSessions function", new Date().toISOString());
       const titles = await this.generateTitlesForSessions(sessions);
-      console.log("$$$$$$$$$$$$$$ after generateTitlesForSessions function", new Date().toISOString());
 
       // Calculate pagination metadata
-      console.log("$$$$$$$$$$$$$$ before calculatePaginationMetadata function", new Date().toISOString());
       const { totalPages, hasNext, hasPrev } = this.calculatePaginationMetadata(
         total,
         page,
         limit,
       );
-      console.log("$$$$$$$$$$$$$$ after calculatePaginationMetadata function", new Date().toISOString());
+
       this.logger.debug(
         `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
       );
 
       // Map to response DTO
-      console.log("$$$$$$$$$$$$$$ before mapPaginatedAssignmentSessionsToResponseDto function", new Date().toISOString());
       const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
         data: filterAssignmentSessionsListByRole(
           sessions,
@@ -858,16 +849,13 @@ export class AssignmentSessionService {
         page,
         limit,
       });
-      console.log("$$$$$$$$$$$$$$ after mapPaginatedAssignmentSessionsToResponseDto function", new Date().toISOString());
 
       // Add generated titles to the response
-      console.log("$$$$$$$$$$$$$$ before enrichSessionsWithTitles function", new Date().toISOString());
       responseDto.data = this.enrichSessionsWithTitles(
         responseDto.data,
         titles,
       );
-      console.log("$$$$$$$$$$$$$$ after enrichSessionsWithTitles function", new Date().toISOString());
-      console.log("$$$$$$$$$$$$$$ end function", new Date().toISOString());
+
       this.logger.debug(
         `Mapped paginated assignment sessions to response DTO with generated titles`,
       );

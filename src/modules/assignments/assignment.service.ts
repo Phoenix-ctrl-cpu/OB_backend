@@ -1781,21 +1781,14 @@ export class AssignmentService {
 
       // Bulk fetch assignments
       this.logger.debug("Fetching all assignments in bulk");
-      console.log("$$$$$$$$$$$$$$ before findByIds function", new Date().toISOString());
       const assignments =
         await this.assignmentRepository.findByIds(assignmentIds);
-        console.log("$$$$$$$$$$$$$$ after findByIds function", new Date().toISOString());
-
       this.logger.debug(`Fetched ${assignments.length} assignments in bulk`);
-      console.log("$$$$$$$$$$$$$$ before createAssignmentMap function", new Date().toISOString());
+
       const assignmentMap = this.createAssignmentMap(assignments);
-      console.log("$$$$$$$$$$$$$$ after createAssignmentMap function", new Date().toISOString());
-      console.log("$$$$$$$$$$$$$$ before fetchTutorMap function", new Date().toISOString());
       const tutorMap = await this.fetchTutorMap(assignments);
-      console.log("$$$$$$$$$$$$$$ after fetchTutorMap function", new Date().toISOString());
 
       // Generate titles for all assignments
-      console.log("$$$$$$$$$$$$$$ before for loop function", new Date().toISOString());
       for (const assignmentId of assignmentIds) {
         const assignment = assignmentMap.get(assignmentId);
 
@@ -1815,7 +1808,7 @@ export class AssignmentService {
           subjectNames,
         );
       }
-      console.log("$$$$$$$$$$$$$$ after for loop function", new Date().toISOString());
+
       this.logger.debug(
         `Successfully generated titles for ${Object.keys(titles).length} assignments`,
       );

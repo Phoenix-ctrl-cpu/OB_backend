@@ -258,9 +258,7 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     const { page, limit } = paginationDefaults;
 
     // Validate sortBy field against whitelist
-    console.log("$$$$$$$$$$$$$$ before validateSortBy function", new Date().toISOString());
     const validatedSortBy = this.validateSortBy(sortBy);
-    console.log("$$$$$$$$$$$$$$ after validateSortBy function", new Date().toISOString());
 
     this.logger.debug(
       `Starting paginated query with params: ${JSON.stringify({
@@ -278,41 +276,32 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     );
 
     // Build order object - handle date field specially for proper sorting
-    console.log("$$$$$$$$$$$$$$ before buildOrderObject function", new Date().toISOString());
     const order = this.buildOrderObject(validatedSortBy, sortOrder);
-    console.log("$$$$$$$$$$$$$$ after buildOrderObject function", new Date().toISOString());
 
     // Build where clause with search parameter and filters
-    console.log("$$$$$$$$$$$$$$ before buildBaseConditionsAndFilters function", new Date().toISOString());
     const baseConditions = this.buildBaseConditionsAndFilters(queryDto);
-    console.log("$$$$$$$$$$$$$$ after buildBaseConditionsAndFilters function", new Date().toISOString());
     this.logger.debug(
       `All filters applied. Final base conditions: ${JSON.stringify(baseConditions)}`,
     );
 
-    console.log("$$$$$$$$$$$$$$ before buildWhereConditions function", new Date().toISOString());
     const whereConditions = this.buildWhereConditions(
       baseConditions,
       queryDto,
       ["notes"],
     );
-    console.log("$$$$$$$$$$$$$$ after buildWhereConditions function", new Date().toISOString());
+
     // Use QueryBuilder for date sorting to ensure proper DESC ordering
     // This handles string dates (YYYY-MM-DD format) correctly
     if (validatedSortBy === "date") {
-      console.log("$$$$$$$$$$$$$$ before executeDateSortedQuery function", new Date().toISOString());
-      const result = await this.executeDateSortedQuery(
+      return this.executeDateSortedQuery(
         whereConditions,
         validatedSortBy,
         sortOrder,
         page,
         limit,
       );
-      console.log("$$$$$$$$$$$$$$ after executeDateSortedQuery function", new Date().toISOString());
-      return result;
     }
 
-    console.log("$$$$$$$$$$$$$$ before buildFindOptions function", new Date().toISOString());
     const findOptions = this.buildFindOptions(
       whereConditions,
       page,
@@ -320,15 +309,12 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
       order,
       ["assignment", "tutor", "createdByUser", "updatedByUser"],
     );
-    console.log("$$$$$$$$$$$$$$ after buildFindOptions function", new Date().toISOString());
-    console.log("$$$$$$$$$$$$$$ before repository.findAndCount function", new Date().toISOString());
+
     const result = await this.repository.findAndCount(findOptions);
-    console.log("$$$$$$$$$$$$$$ after repository.findAndCount function", new Date().toISOString());
     this.logger.debug(
       `Query completed. Found ${result[0].length} assignment sessions out of ${result[1]} total`,
     );
 
-    console.log("$$$$$$$$$$$$$$ after repository.findAndCount function", new Date().toISOString());
     return result;
   }
 
