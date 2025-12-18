@@ -1782,9 +1782,9 @@ export class AssignmentService {
       // Bulk fetch assignments
       this.logger.debug("Fetching all assignments in bulk");
       const assignments =
-        await this.assignmentRepository.findByIds(assignmentIds);
-      this.logger.debug(`Fetched ${assignments.length} assignments in bulk`);
+        await this.assignmentRepository.findByIdsForTitles(assignmentIds);
 
+      this.logger.debug(`Fetched ${assignments.length} assignments in bulk`);
       const assignmentMap = this.createAssignmentMap(assignments);
       const tutorMap = await this.fetchTutorMap(assignments);
 
@@ -1808,7 +1808,6 @@ export class AssignmentService {
           subjectNames,
         );
       }
-
       this.logger.debug(
         `Successfully generated titles for ${Object.keys(titles).length} assignments`,
       );

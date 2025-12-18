@@ -429,9 +429,9 @@ export class AssignmentSessionService {
     this.logger.debug(
       `Extracted ${assignmentIds.length} unique assignment IDs for title generation`,
     );
-
     const titles =
       await this.assignmentService.generateAssignmentTitles(assignmentIds);
+
     this.logger.debug(
       `Generated titles for ${Object.keys(titles).length} assignments`,
     );
@@ -834,17 +834,13 @@ export class AssignmentSessionService {
         page,
         limit,
       );
-
       this.logger.debug(
         `Pagination metadata: totalPages=${totalPages}, hasNext=${hasNext}, hasPrev=${hasPrev}`,
       );
 
       // Map to response DTO
       const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
-        data: filterAssignmentSessionsListByRole(
-          sessions,
-          currentUser.type as UserType,
-        ) as AssignmentSession[],
+        data: sessions,
         total,
         page,
         limit,
@@ -855,7 +851,6 @@ export class AssignmentSessionService {
         responseDto.data,
         titles,
       );
-
       this.logger.debug(
         `Mapped paginated assignment sessions to response DTO with generated titles`,
       );

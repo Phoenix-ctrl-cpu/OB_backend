@@ -536,14 +536,14 @@ export const mapAssignmentSessionToResponseDto = (
     createdAt: session.createdAt,
     updatedAt: session.updatedAt,
     createdBy: session.createdBy,
-    updatedBy: session.updatedBy,
+    // updatedBy: session.updatedBy,
     assignment: session.assignment
       ? ({
           id: session.assignment.id,
           pId: session.assignment.pId,
           title: session.assignment.title,
-          description: session.assignment.description,
-          status: session.assignment.status,
+          // description: session.assignment.description,
+          // status: session.assignment.status,
         } as AssignmentInfo)
       : undefined,
     tutor: session.tutor
@@ -551,7 +551,7 @@ export const mapAssignmentSessionToResponseDto = (
           id: session.tutor.id,
           firstName: session.tutor.firstName,
           lastName: session.tutor.lastName,
-          email: session.tutor.email,
+          // email: session.tutor.email,
         } as TutorInfo)
       : undefined,
   };

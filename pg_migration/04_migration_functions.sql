@@ -738,7 +738,13 @@ BEGIN
         sts.end_time,
         CASE 
             WHEN sts.start_time IS NOT NULL AND sts.end_time IS NOT NULL 
-            THEN EXTRACT(EPOCH FROM (sts.end_time - sts.start_time)) / 60
+            THEN EXTRACT(EPOCH FROM (
+                CASE 
+                    WHEN sts.end_time < sts.start_time 
+                    THEN sts.end_time - sts.start_time + INTERVAL '24 hours'
+                    ELSE sts.end_time - sts.start_time
+                END
+            )) / 60
             ELSE NULL
         END AS duration,
         sts.client_hourly_rate AS client_payment,
