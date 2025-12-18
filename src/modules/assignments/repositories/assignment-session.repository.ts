@@ -258,9 +258,7 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     const { page, limit } = paginationDefaults;
 
     // Validate sortBy field against whitelist
-    console.log("$$$$$$$$$$$$$$ before validateSortBy function", new Date().toISOString());
     const validatedSortBy = this.validateSortBy(sortBy);
-    console.log("$$$$$$$$$$$$$$ after validateSortBy function", new Date().toISOString());
 
     this.logger.debug(
       `Starting paginated query with params: ${JSON.stringify({
@@ -278,22 +276,17 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
     );
 
     // Build where clause with search parameter and filters
-    console.log("$$$$$$$$$$$$$$ before buildBaseConditionsAndFilters function", new Date().toISOString());
     const baseConditions = this.buildBaseConditionsAndFilters(queryDto);
-    console.log("$$$$$$$$$$$$$$ after buildBaseConditionsAndFilters function", new Date().toISOString());
     this.logger.debug(
       `All filters applied. Final base conditions: ${JSON.stringify(baseConditions)}`,
     );
 
-    console.log("$$$$$$$$$$$$$$ before buildWhereConditions function", new Date().toISOString());
     const whereConditions = this.buildWhereConditions(
       baseConditions,
       queryDto,
       ["notes"],
     );
-    console.log("$$$$$$$$$$$$$$ after buildWhereConditions function", new Date().toISOString());
 
-    console.log("$$$$$$$$$$$$$$ before executeOptimizedPaginatedQuery function", new Date().toISOString());
     // Use optimized query builder approach for better performance
     const result = await this.executeOptimizedPaginatedQuery(
       whereConditions,
@@ -303,12 +296,10 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
       limit,
     );
 
-    console.log("$$$$$$$$$$$$$$ after executeOptimizedPaginatedQuery function", new Date().toISOString());
     this.logger.debug(
       `Query completed. Found ${result[0].length} assignment sessions out of ${result[1]} total`,
     );
 
-    console.log("$$$$$$$$$$$$$$ after repository.findAndCount function", new Date().toISOString());
     return result;
   }
 
