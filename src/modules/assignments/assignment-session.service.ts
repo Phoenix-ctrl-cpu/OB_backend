@@ -850,10 +850,7 @@ export class AssignmentSessionService {
       // Map to response DTO
       console.log("$$$$$$$$$$$$$$ before mapPaginatedAssignmentSessionsToResponseDto function", new Date().toISOString());
       const responseDto = mapPaginatedAssignmentSessionsToResponseDto({
-        data: filterAssignmentSessionsListByRole(
-          sessions,
-          currentUser.type as UserType,
-        ) as AssignmentSession[],
+        data: sessions,
         total,
         page,
         limit,

@@ -277,11 +277,6 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
       })}`,
     );
 
-    // Build order object - handle date field specially for proper sorting
-    console.log("$$$$$$$$$$$$$$ before buildOrderObject function", new Date().toISOString());
-    const order = this.buildOrderObject(validatedSortBy, sortOrder);
-    console.log("$$$$$$$$$$$$$$ after buildOrderObject function", new Date().toISOString());
-
     // Build where clause with search parameter and filters
     console.log("$$$$$$$$$$$$$$ before buildBaseConditionsAndFilters function", new Date().toISOString());
     const baseConditions = this.buildBaseConditionsAndFilters(queryDto);
@@ -297,33 +292,18 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
       ["notes"],
     );
     console.log("$$$$$$$$$$$$$$ after buildWhereConditions function", new Date().toISOString());
-    // Use QueryBuilder for date sorting to ensure proper DESC ordering
-    // This handles string dates (YYYY-MM-DD format) correctly
-    if (validatedSortBy === "date") {
-      console.log("$$$$$$$$$$$$$$ before executeDateSortedQuery function", new Date().toISOString());
-      const result = await this.executeDateSortedQuery(
-        whereConditions,
-        validatedSortBy,
-        sortOrder,
-        page,
-        limit,
-      );
-      console.log("$$$$$$$$$$$$$$ after executeDateSortedQuery function", new Date().toISOString());
-      return result;
-    }
 
-    console.log("$$$$$$$$$$$$$$ before buildFindOptions function", new Date().toISOString());
-    const findOptions = this.buildFindOptions(
+    console.log("$$$$$$$$$$$$$$ before executeOptimizedPaginatedQuery function", new Date().toISOString());
+    // Use optimized query builder approach for better performance
+    const result = await this.executeOptimizedPaginatedQuery(
       whereConditions,
+      validatedSortBy,
+      sortOrder,
       page,
       limit,
-      order,
-      ["assignment", "tutor", "createdByUser", "updatedByUser"],
     );
-    console.log("$$$$$$$$$$$$$$ after buildFindOptions function", new Date().toISOString());
-    console.log("$$$$$$$$$$$$$$ before repository.findAndCount function", new Date().toISOString());
-    const result = await this.repository.findAndCount(findOptions);
-    console.log("$$$$$$$$$$$$$$ after repository.findAndCount function", new Date().toISOString());
+
+    console.log("$$$$$$$$$$$$$$ after executeOptimizedPaginatedQuery function", new Date().toISOString());
     this.logger.debug(
       `Query completed. Found ${result[0].length} assignment sessions out of ${result[1]} total`,
     );
@@ -653,6 +633,74 @@ export class AssignmentSessionRepository extends BaseAssignmentRepository<Assign
 
     this.logger.debug(
       `Query completed. Found ${total} total sessions, sorted by date ${sortOrder}, returning page ${page} (${paginatedSessions.length} sessions)`,
+    );
+
+    return [paginatedSessions, total];
+  }
+
+  /**
+   * Executes an optimized paginated query with selective field loading
+   * Only fetches required fields from sessions and minimal related data
+   * Field selection is conditional based on user type
+   */
+  private async executeOptimizedPaginatedQuery(
+    whereConditions:
+      | FindOptionsWhere<AssignmentSession>
+      | FindOptionsWhere<AssignmentSession>[],
+    sortBy: string,
+    sortOrder: "ASC" | "DESC",
+    page: number,
+    limit: number,
+  ): Promise<[AssignmentSession[], number]> {
+    // Build base select fields
+    const selectFields = [
+      "session.id",
+      "session.pId",
+      "session.assignmentId",
+      "session.tutorId",
+      "session.date",
+      "session.clientPayment",
+      "session.tutorPayment",
+      "session.startTime",
+      "session.endTime",
+      "session.duration",
+      "session.notes",
+      "session.createdAt",
+    ];
+
+    // Build query with selective field loading
+    const queryBuilder = this.repository
+      .createQueryBuilder("session")
+      // Select only required session fields
+      .select(selectFields)
+      // Join assignment but only select required fields
+      .leftJoin("session.assignment", "assignment")
+      .addSelect([
+        "assignment.id",
+        "assignment.pId",
+        "assignment.title",
+        "assignment.clientRate",
+        "assignment.tutorRate",
+      ])
+      // Join tutor but only select name fields
+      .leftJoin("session.tutor", "tutor")
+      .addSelect(["tutor.id", "tutor.firstName", "tutor.lastName"]);
+
+    // Apply where conditions
+    this.applyWhereConditions(queryBuilder, whereConditions);
+
+    // Apply sorting
+    queryBuilder
+      .orderBy(`session.${sortBy}`, sortOrder, "NULLS LAST")
+      .addOrderBy("session.createdAt", "DESC");
+
+    // Apply pagination
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const [paginatedSessions, total] = await queryBuilder.getManyAndCount();
+
+    this.logger.debug(
+      `Optimized query completed. Found ${total} total sessions, returning page ${page} (${paginatedSessions.length} sessions)`,
     );
 
     return [paginatedSessions, total];

@@ -1783,8 +1783,7 @@ export class AssignmentService {
       this.logger.debug("Fetching all assignments in bulk");
       console.log("$$$$$$$$$$$$$$ before findByIds function", new Date().toISOString());
       const assignments =
-        await this.assignmentRepository.findByIds(assignmentIds);
-        console.log("$$$$$$$$$$$$$$ after findByIds function", new Date().toISOString());
+        await this.assignmentRepository.findByIdsForTitles(assignmentIds);
 
       this.logger.debug(`Fetched ${assignments.length} assignments in bulk`);
       console.log("$$$$$$$$$$$$$$ before createAssignmentMap function", new Date().toISOString());

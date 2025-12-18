@@ -99,6 +99,39 @@ export class AssignmentRepository extends BaseAssignmentRepository<Assignment> {
     return assignments;
   }
 
+  /**
+   * Optimized method to fetch assignments with minimal data needed for title generation
+   * Only fetches required fields: id, tutorId, and related students/subjects with names
+   */
+  async findByIdsForTitles(ids: string[]): Promise<Assignment[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const assignments = await this.repository
+      .createQueryBuilder("assignment")
+      .select(["assignment.id", "assignment.tutorId"])
+      .leftJoin("assignment.students", "assignmentStudents")
+      .addSelect([
+        "assignmentStudents.assignmentId",
+        "assignmentStudents.studentId",
+      ])
+      .leftJoin("assignmentStudents.student", "student")
+      .addSelect(["student.id", "student.firstName", "student.lastName"])
+      .leftJoin("assignment.subjects", "assignmentSubjects")
+      .addSelect([
+        "assignmentSubjects.assignmentId",
+        "assignmentSubjects.subjectId",
+      ])
+      .leftJoin("assignmentSubjects.subject", "subject")
+      .addSelect(["subject.id", "subject.name"])
+      .where("assignment.id IN (:...ids)", { ids })
+      .andWhere("assignment.isDeleted = :isDeleted", { isDeleted: false })
+      .getMany();
+
+    return assignments;
+  }
+
   async findByIdForToggle(id: string): Promise<Assignment | null> {
     return await this.repository.findOne({
       where: { id, isDeleted: false },
