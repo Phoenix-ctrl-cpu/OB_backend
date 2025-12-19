@@ -139,8 +139,8 @@ export abstract class BasePersonRepository<T extends BasePersonEntity> {
   /**
    * Global search method for person entities
    * Searches by firstName, lastName, full name (firstName + lastName), or email
-   * For multi-word searches: Uses EXACT matching for firstName and lastName
-   * Also searches in email field with the full search string
+   * For multi-word searches: Uses EXACT + PARTIAL matching
+   * Supports abbreviated searches like "ramya k" for "Ramya Kotireddy"
    */
   async globalSearch(searchQuery: string): Promise<T[]> {
     if (!searchQuery || searchQuery.trim() === "") {
@@ -158,23 +158,19 @@ export abstract class BasePersonRepository<T extends BasePersonEntity> {
     const words = trimmedQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search with EXACT matching for firstName and lastName
-      // Search in:
-      // 1. EXACT firstName match with first word AND EXACT lastName match with last word
-      // 2. EXACT firstName match with last word AND EXACT lastName match with first word (reverse)
-      // 3. Full name concatenation (partial match for flexibility)
-      // 4. Full search string in email (partial match)
+      // Multi-word search: EXACT match OR PARTIAL match (for abbreviations like "ramya k")
       queryBuilder.andWhere(
         `(
-          (LOWER(${this.entityAlias}.firstName) = LOWER(:firstWord))
-          AND (LOWER(${this.entityAlias}.lastName) = LOWER(:lastWord))
-         
+          (LOWER(${this.entityAlias}.firstName) = LOWER(:firstWord) AND LOWER(${this.entityAlias}.lastName) = LOWER(:lastWord))
+          OR (LOWER(${this.entityAlias}.firstName) = LOWER(:firstWord) AND ${this.entityAlias}.lastName ILIKE :lastWordPartial)
+          OR (${this.entityAlias}.firstName ILIKE :firstWordPartial AND LOWER(${this.entityAlias}.lastName) = LOWER(:lastWord))
           OR ${this.entityAlias}.email ILIKE :email
         )`,
         {
           firstWord: words[0],
           lastWord: words.at(-1),
-          fullName: `%${trimmedQuery}%`,
+          firstWordPartial: `${words[0]}%`,
+          lastWordPartial: `${words.at(-1)}%`,
           email: `%${trimmedQuery}%`,
         },
       );

@@ -1923,17 +1923,19 @@ export class UserService {
    */
   /**
    * Build search conditions for students and parents
-   * Uses EXACT matching for firstName and lastName when multi-word search
-   * Uses partial matching for single-word search
+   * Uses EXACT + PARTIAL matching for firstName and lastName
+   * Supports abbreviated searches like "ramya k" for "Ramya Kotireddy"
    * @private
    */
   private buildSearchConditions(alias: string, trimmedQuery: string): string {
     const words = trimmedQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search: EXACT matching for firstName and lastName
+      // Multi-word search: EXACT + PARTIAL matching
       return `(
         (LOWER(${alias}.firstName) = LOWER(:firstName) AND LOWER(${alias}.lastName) = LOWER(:lastName))
+        OR (LOWER(${alias}.firstName) = LOWER(:firstName) AND ${alias}.lastName ILIKE :lastNamePartial)
+        OR (${alias}.firstName ILIKE :firstNamePartial AND LOWER(${alias}.lastName) = LOWER(:lastName))
         OR ${alias}.email ILIKE :email
       )`;
     }
@@ -1949,7 +1951,7 @@ export class UserService {
   /**
    * Build search parameters for query builder
    * Handles both single-word and multi-word (full name) searches
-   * For multi-word: Uses exact matching parameters
+   * For multi-word: Uses exact + partial matching parameters (supports abbreviations)
    * For single-word: Uses partial matching parameters
    * @private
    */
@@ -1957,10 +1959,12 @@ export class UserService {
     const words = searchQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search: EXACT matching for firstName and lastName
+      // Multi-word search: EXACT + PARTIAL matching
       return {
         firstName: words[0],
         lastName: words.at(-1),
+        firstNamePartial: `${words[0]}%`,
+        lastNamePartial: `${words.at(-1)}%`,
         email: `%${searchQuery}%`,
       };
     }
