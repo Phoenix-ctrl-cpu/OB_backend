@@ -377,7 +377,8 @@ export class UserRepository {
   /**
    * Global search method for users (tutors)
    * Searches by firstName, lastName, full name (firstName + lastName), or email
-   * Supports searching for full names like "Michael Smith"
+   * For multi-word searches: Uses EXACT + PARTIAL matching
+   * Supports abbreviated searches like "ramya k" for "Ramya Kotireddy"
    * Only returns users of type TUTOR
    */
   async globalSearch(searchQuery: string): Promise<User[]> {
@@ -395,18 +396,19 @@ export class UserRepository {
     const words = trimmedQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search: search for full name or individual parts
+      // Multi-word search: EXACT match OR PARTIAL match (for abbreviations like "ramya k")
       queryBuilder.andWhere(
         `(
-          CONCAT(user.firstName, ' ', user.lastName) ILIKE :fullName
-          OR user.firstName ILIKE :firstName
-          OR user.lastName ILIKE :lastName
+          (LOWER(user.firstName) = LOWER(:firstWord) AND LOWER(user.lastName) = LOWER(:lastWord))
+          OR (LOWER(user.firstName) = LOWER(:firstWord) AND user.lastName ILIKE :lastWordPartial)
+          OR (user.firstName ILIKE :firstWordPartial AND LOWER(user.lastName) = LOWER(:lastWord))
           OR user.email ILIKE :email
         )`,
         {
-          fullName: `%${trimmedQuery}%`,
-          firstName: `%${words[0]}%`,
-          lastName: `%${words.at(-1)}%`,
+          firstWord: words[0],
+          lastWord: words.at(-1),
+          firstWordPartial: `${words[0]}%`,
+          lastWordPartial: `${words.at(-1)}%`,
           email: `%${trimmedQuery}%`,
         },
       );
