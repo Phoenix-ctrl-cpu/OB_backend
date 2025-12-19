@@ -150,7 +150,12 @@ export class AssignmentSubjectRepository extends BaseAssignmentRepository<Assign
       ])
       // Assignment relation - only essential fields
       .leftJoin("assignmentSubject.assignment", "assignment")
-      .addSelect(["assignment.id", "assignment.pId", "assignment.status"])
+      .addSelect([
+        "assignment.id",
+        "assignment.pId",
+        "assignment.status",
+        "assignment.createdAt",
+      ])
       // Assignment Students relation - essential fields
       .leftJoin("assignment.students", "assignmentStudents")
       .addSelect([
