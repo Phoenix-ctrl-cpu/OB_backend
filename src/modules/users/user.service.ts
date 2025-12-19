@@ -1743,8 +1743,8 @@ export class UserService {
           .andWhere("assignment.tutorId = :userId", { userId })
           .andWhere(
             `(
-              ${this.buildSearchConditions("student")}
-              OR ${this.buildSearchConditions("parent")}
+              ${this.buildSearchConditions("student", trimmedQuery)}
+              OR ${this.buildSearchConditions("parent", trimmedQuery)}
             )`,
           )
           .setParameters(searchParams)
@@ -1759,14 +1759,14 @@ export class UserService {
         .getRepository(Student)
         .createQueryBuilder("student")
         .where("student.isDeleted = :isDeleted", { isDeleted: false })
-        .andWhere(this.buildSearchConditions("student"))
+        .andWhere(this.buildSearchConditions("student", trimmedQuery))
         .setParameters(this.buildSearchParameters(trimmedQuery))
         .getMany(),
       this.dataSource
         .getRepository(Parent)
         .createQueryBuilder("parent")
         .where("parent.isDeleted = :isDeleted", { isDeleted: false })
-        .andWhere(this.buildSearchConditions("parent"))
+        .andWhere(this.buildSearchConditions("parent", trimmedQuery))
         .setParameters(this.buildSearchParameters(trimmedQuery))
         .getMany(),
       this.userRepository.globalSearch(trimmedQuery),
@@ -1921,10 +1921,26 @@ export class UserService {
    * Automatically detects multi-word queries and searches full names
    * @private
    */
-  private buildSearchConditions(alias: string): string {
+  /**
+   * Build search conditions for students and parents
+   * Uses EXACT matching for firstName and lastName when multi-word search
+   * Uses partial matching for single-word search
+   * @private
+   */
+  private buildSearchConditions(alias: string, trimmedQuery: string): string {
+    const words = trimmedQuery.split(/\s+/).filter((word) => word.length > 0);
+
+    if (words.length >= 2) {
+      // Multi-word search: EXACT matching for firstName and lastName
+      return `(
+        (LOWER(${alias}.firstName) = LOWER(:firstName) AND LOWER(${alias}.lastName) = LOWER(:lastName))
+        OR ${alias}.email ILIKE :email
+      )`;
+    }
+
+    // Single-word search: partial matching
     return `(
-      CONCAT(${alias}.firstName, ' ', ${alias}.lastName) ILIKE :fullName
-      OR ${alias}.firstName ILIKE :firstName
+      ${alias}.firstName ILIKE :firstName
       OR ${alias}.lastName ILIKE :lastName
       OR ${alias}.email ILIKE :email
     )`;
@@ -1933,24 +1949,24 @@ export class UserService {
   /**
    * Build search parameters for query builder
    * Handles both single-word and multi-word (full name) searches
+   * For multi-word: Uses exact matching parameters
+   * For single-word: Uses partial matching parameters
    * @private
    */
   private buildSearchParameters(searchQuery: string): Record<string, unknown> {
     const words = searchQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search: search for full name and individual parts
+      // Multi-word search: EXACT matching for firstName and lastName
       return {
-        fullName: `%${searchQuery}%`,
-        firstName: `%${words[0]}%`,
-        lastName: `%${words.at(-1)}%`,
+        firstName: words[0],
+        lastName: words.at(-1),
         email: `%${searchQuery}%`,
       };
     }
 
-    // Single word search: use same parameter for all fields
+    // Single word search: use partial match for all fields
     return {
-      fullName: `%${searchQuery}%`,
       firstName: `%${searchQuery}%`,
       lastName: `%${searchQuery}%`,
       email: `%${searchQuery}%`,

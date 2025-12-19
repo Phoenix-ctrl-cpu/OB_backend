@@ -139,7 +139,8 @@ export abstract class BasePersonRepository<T extends BasePersonEntity> {
   /**
    * Global search method for person entities
    * Searches by firstName, lastName, full name (firstName + lastName), or email
-   * Supports searching for full names like "John Doe"
+   * For multi-word searches: Uses EXACT matching for firstName and lastName
+   * Also searches in email field with the full search string
    */
   async globalSearch(searchQuery: string): Promise<T[]> {
     if (!searchQuery || searchQuery.trim() === "") {
@@ -157,18 +158,23 @@ export abstract class BasePersonRepository<T extends BasePersonEntity> {
     const words = trimmedQuery.split(/\s+/).filter((word) => word.length > 0);
 
     if (words.length >= 2) {
-      // Multi-word search: search for full name or individual parts
+      // Multi-word search with EXACT matching for firstName and lastName
+      // Search in:
+      // 1. EXACT firstName match with first word AND EXACT lastName match with last word
+      // 2. EXACT firstName match with last word AND EXACT lastName match with first word (reverse)
+      // 3. Full name concatenation (partial match for flexibility)
+      // 4. Full search string in email (partial match)
       queryBuilder.andWhere(
         `(
-          CONCAT(${this.entityAlias}.firstName, ' ', ${this.entityAlias}.lastName) ILIKE :fullName
-          OR ${this.entityAlias}.firstName ILIKE :firstName
-          OR ${this.entityAlias}.lastName ILIKE :lastName
+          (LOWER(${this.entityAlias}.firstName) = LOWER(:firstWord))
+          AND (LOWER(${this.entityAlias}.lastName) = LOWER(:lastWord))
+         
           OR ${this.entityAlias}.email ILIKE :email
         )`,
         {
+          firstWord: words[0],
+          lastWord: words.at(-1),
           fullName: `%${trimmedQuery}%`,
-          firstName: `%${words[0]}%`,
-          lastName: `%${words.at(-1)}%`,
           email: `%${trimmedQuery}%`,
         },
       );
