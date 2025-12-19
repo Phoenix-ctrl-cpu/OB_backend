@@ -12,6 +12,7 @@ import { Request, Response } from "express";
 import { AppException } from "./common/exception/app.exception";
 import { ErrorCodes } from "./common/exception/error-codes";
 import { CustomExceptionSource } from "./common/exception/custom-exception.types";
+import compression from "compression";
 
 (async () => {
   initializeTransactionalContext();
@@ -20,6 +21,8 @@ import { CustomExceptionSource } from "./common/exception/custom-exception.types
     logger: Application.applyCustomLogger(),
     abortOnError: true,
   });
+
+  app.use(compression());
 
   // Parse ALLOWED_ORIGINS from environment variables with error handling
   let allowedOrigins: string[] = [];
