@@ -1500,15 +1500,72 @@ export class AssignmentService {
 
   async getAssignmentsBySubjectId(
     subjectId: string,
-  ): Promise<AssignmentSubject[]> {
+    queryDto: AssignmentSearchPaginationDto,
+  ): Promise<PaginatedResponseDto<AssignmentSubject>> {
     this.logger.enter("getAssignmentsBySubjectId");
+
+    const page = queryDto.page || PaginationConfig.DEFAULT_PAGE;
+    const limit = queryDto.limit || PaginationConfig.DEFAULT_LIMIT;
+
+    this.logger.debug(
+      `Fetching paginated assignments by subject ID with params: ${JSON.stringify(
+        {
+          subjectId,
+          page,
+          limit,
+          sortBy: queryDto.sortBy || PaginationConfig.DEFAULT_SORT_BY,
+          sortOrder: queryDto.sortOrder || PaginationConfig.DEFAULT_SORT_ORDER,
+          searchParam: queryDto.searchParam || "none",
+          status: queryDto.status || "none",
+          createdFrom: queryDto.createdFrom || "none",
+          createdTo: queryDto.createdTo || "none",
+        },
+      )}`,
+    );
+
     try {
-      const assignmentSubjects =
-        await this.assignmentSubjectRepository.findBySubjectId(subjectId);
+      this.logger.debug("Calling repository findBySubjectIdPaginated method");
+      const [assignmentSubjects, total] =
+        await this.assignmentSubjectRepository.findBySubjectIdPaginated(
+          subjectId,
+          queryDto,
+        );
+
+      this.logger.debug(
+        `Repository returned ${assignmentSubjects.length} assignment subjects out of ${total} total`,
+      );
+
+      const totalPages = Math.ceil(total / limit);
+      const hasNext = page < totalPages;
+      const hasPrev = page > 1;
+
+      this.logger.debug(
+        `Calculated pagination metadata: ${JSON.stringify({
+          totalPages,
+          hasNext,
+          hasPrev,
+          currentPage: page,
+        })}`,
+      );
+
+      this.logger.debug("Enriching assignment subjects with titles");
       await this.enrichAssignmentSubjectsWithTitles(assignmentSubjects);
 
+      const result: PaginatedResponseDto<AssignmentSubject> = {
+        data: assignmentSubjects,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      };
+
+      this.logger.debug(
+        `Returning ${result.data.length} assignment subjects for page ${page}`,
+      );
       this.logger.exit("getAssignmentsBySubjectId");
-      return assignmentSubjects;
+      return result;
     } catch (error: unknown) {
       this.logger.error(
         `Error getting assignments by subject id: ${(error as Error).message}`,

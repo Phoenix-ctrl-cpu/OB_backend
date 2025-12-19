@@ -20,6 +20,7 @@ import {
 import { BaseController } from "@common/controller/base.controller";
 import { Response } from "express";
 import { AssignmentService } from "./assignment.service";
+import { AssignmentSubject } from "./entities/assignment-subject.entity";
 import {
   CreateAssignmentDto,
   UpdateAssignmentDto,
@@ -626,16 +627,38 @@ export class AssignmentController extends BaseController {
 
   @Get("subject/:subjectId/assignments")
   @ApiOperation(GET_ASSIGNMENTS_BY_SUBJECT_ID_API_OPERATION)
-  @ApiOkResponse(GET_ASSIGNMENTS_BY_SUBJECT_ID_SUCCESS_RESPONSE)
+  @ApiOkResponse({
+    ...GET_ASSIGNMENTS_BY_SUBJECT_ID_SUCCESS_RESPONSE,
+    type: PaginatedResponseDto<AssignmentSubject>,
+  })
   @RequirePermissions("assignment:read")
   async getAssignmentsBySubjectId(
     @Res() res: Response,
     @Param("subjectId") subjectId: string,
+    @Query() paginationDto: AssignmentSearchPaginationDto,
   ) {
+    this.logger.debug(
+      `Get assignments by subject ID request with filters: ${JSON.stringify({
+        subjectId,
+        page: paginationDto.page,
+        limit: paginationDto.limit,
+        sortBy: paginationDto.sortBy,
+        sortOrder: paginationDto.sortOrder,
+        searchParam: paginationDto.searchParam || "none",
+        status: paginationDto.status || "none",
+        createdFrom: paginationDto.createdFrom || "none",
+        createdTo: paginationDto.createdTo || "none",
+      })}`,
+    );
+
     return this.handleRequest(
       res,
       "getAssignmentsBySubjectId",
-      () => this.assignmentService.getAssignmentsBySubjectId(subjectId),
+      () =>
+        this.assignmentService.getAssignmentsBySubjectId(
+          subjectId,
+          paginationDto,
+        ),
       RequestMethod.GET,
     );
   }
