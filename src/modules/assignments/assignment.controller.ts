@@ -638,7 +638,7 @@ export class AssignmentController extends BaseController {
     @Query() paginationDto: AssignmentSearchPaginationDto,
   ) {
     this.logger.debug(
-      `Get assignments by subject ID request with filters: ${JSON.stringify({
+      `Get assignments by subject ID request with filters:::: ${JSON.stringify({
         subjectId,
         page: paginationDto.page,
         limit: paginationDto.limit,
