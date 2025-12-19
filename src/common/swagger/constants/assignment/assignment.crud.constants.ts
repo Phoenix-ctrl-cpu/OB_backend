@@ -341,15 +341,51 @@ export const GET_SUBJECTS_BY_ASSIGNMENT_ID_SUCCESS_RESPONSE = {
 };
 
 export const GET_ASSIGNMENTS_BY_SUBJECT_ID_API_OPERATION = {
-  summary: "Get assignments by subject ID",
-  description: "Returns all assignments for a specific subject.",
+  summary: "Get assignments by subject ID (paginated)",
+  description:
+    "Returns paginated list of assignments for a specific subject with optional filtering by status, date range, and search.",
 };
 
 export const GET_ASSIGNMENTS_BY_SUBJECT_ID_SUCCESS_RESPONSE = {
-  description: "List of assignments for the subject",
+  description: "Paginated list of assignments for the subject",
   schema: {
-    type: "array",
-    items: { $ref: "#/components/schemas/CreateAssignmentSubjectDto" },
+    type: "object",
+    properties: {
+      data: {
+        type: "array",
+        items: { $ref: "#/components/schemas/CreateAssignmentSubjectDto" },
+      },
+      page: {
+        type: "number",
+        example: 1,
+        description: "Current page number",
+      },
+      limit: {
+        type: "number",
+        example: 10,
+        description: "Number of items per page",
+      },
+      total: {
+        type: "number",
+        example: 25,
+        description: "Total number of items",
+      },
+      totalPages: {
+        type: "number",
+        example: 3,
+        description: "Total number of pages",
+      },
+      hasNext: {
+        type: "boolean",
+        example: true,
+        description: "Whether there is a next page",
+      },
+      hasPrev: {
+        type: "boolean",
+        example: false,
+        description: "Whether there is a previous page",
+      },
+    },
   },
 };
 
