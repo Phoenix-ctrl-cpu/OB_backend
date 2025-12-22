@@ -29,7 +29,6 @@ Before you begin, ensure you have the following installed:
 
 Optional:
 - **Docker** and **Docker Compose** (for containerized deployment)
-- **AWS CLI** (if using AWS CodeArtifact for private packages)
 
 ## Installation
 
@@ -49,7 +48,6 @@ cd OB_backend
 If you're using AWS CodeArtifact, authenticate first:
 
 ```bash
-npm run login
 npm install
 ```
 
@@ -133,9 +131,8 @@ npm run seed
 ```
 
 This will seed:
-- Roles (Admin, Tutor, Student, Parent)
+- Roles (Admin, Tutor, Connect, Reader)
 - Permissions
-- Categories
 - Other initial data
 
 ### 7. Start Development Server
@@ -148,28 +145,6 @@ The application will be available at:
 - **API Base URL:** `http://localhost:3000/api/cardinal-education-service/v1`
 - **Swagger Documentation:** `http://localhost:3000/api/cardinal-education-service`
 - **Health Check:** `http://localhost:3000/api/cardinal-education-service/v1/health`
-
-## Configuration
-
-### Environment Variables Reference
-
-| Variable | Description | Required | Default |
-|----------|-------------|----------|---------|
-| `NODE_ENV` | Environment mode (development/production) | Yes | - |
-| `PORT` | Application port | Yes | 3000 |
-| `DB_HOST` | PostgreSQL host | Yes | - |
-| `DB_PORT` | PostgreSQL port | Yes | 5432 |
-| `DB_USERNAME` | Database username | Yes | - |
-| `DB_PASSWORD` | Database password | Yes | - |
-| `DB_NAME` | Database name | Yes | - |
-| `DB_SCHEMA` | Database schema | No | public |
-| `DB_LOGGING` | Enable SQL query logging | No | false |
-| `JWT_SECRET` | Secret key for JWT tokens | Yes | - |
-| `ACCESS_TOKEN_EXPIRE_TIME` | JWT token expiration time | Yes | 24h |
-| `API_SECRET_KEY` | API key for authentication | Yes | - |
-| `ALLOWED_ORIGINS` | JSON array of allowed CORS origins | No | [] |
-| `SENDGRID_API_KEY` | SendGrid API key for emails | No | - |
-| `SENDGRID_FROM_EMAIL` | Default sender email address | No | - |
 
 ## Database Setup
 
@@ -260,16 +235,6 @@ The Swagger UI provides:
 - Try-it-out functionality
 - Authentication testing
 
-### Compodoc Documentation
-
-Generate and view TypeScript documentation:
-
-```bash
-npm run doc
-```
-
-Access at: `http://localhost:3000/api/compodoc/`
-
 ## Authentication
 
 The API uses a dual authentication system:
@@ -338,212 +303,6 @@ The following endpoints don't require JWT authentication:
    Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
    ```
 
-## API Endpoints
-
-All endpoints are prefixed with: `/api/cardinal-education-service/v1`
-
-### Health Check
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/health` | Comprehensive health check | No |
-| GET | `/health/liveness` | Liveness probe | No |
-| GET | `/health/readiness` | Readiness probe | No |
-
-### User Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/user` | Create user with details | `user:create` |
-| GET | `/user` | Get all users (paginated) | `user:list` |
-| GET | `/user/:id` | Get user by ID | `user:read` |
-| POST | `/user/update/:id` | Update user | `user:update` |
-| DELETE | `/user/:id` | Delete user | `user:delete` |
-| POST | `/user/login` | User login | - |
-| POST | `/user/logout` | User logout | - |
-| POST | `/user/forgot-password` | Request password reset | - |
-| POST | `/user/update-password` | Update password | - |
-| POST | `/user/reset-password` | Reset password with token | - |
-| POST | `/user/admin-reset-password` | Admin reset password | `user:update` |
-| POST | `/user/update-status/:id` | Update user status | `user:update` |
-| GET | `/user/tutors/list` | Get all tutors | `user:list` |
-| GET | `/user/global-search` | Global search across entities | `global-search:list` |
-
-### Student Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/students` | Create student | `student:create` |
-| GET | `/students` | Get all students (paginated) | `student:list` |
-| GET | `/students/:id` | Get student by ID | `student:read` |
-| PUT | `/students/:id` | Update student | `student:update` |
-| DELETE | `/students/:id` | Delete student | `student:delete` |
-| GET | `/students/email/:email` | Get student by email | `student:read` |
-| POST | `/students/:studentId/parents` | Assign parent to student | `student:update` |
-| POST | `/students/:studentId/parents/v1` | Assign multiple parents | `student:update` |
-| DELETE | `/students/:studentId/parents/:parentId` | Remove parent from student | `student:update` |
-| GET | `/students/:studentId/parents` | Get parents by student ID | `student:read` |
-| GET | `/students/parent/:parentId` | Get students by parent ID | `student:read` |
-| GET | `/students/relationships` | Get all student-parent relationships | `student:read` |
-| GET | `/students/with-parents` | Get students with parents | `student:read` |
-
-### Parent Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/parents` | Create parent | `parent:create` |
-| GET | `/parents` | Get all parents (paginated) | `parent:list` |
-| GET | `/parents/:id` | Get parent by ID | `parent:read` |
-| PUT | `/parents/:id` | Update parent | `parent:update` |
-| DELETE | `/parents/:id` | Delete parent | `parent:delete` |
-| GET | `/parents/email/:email` | Get parent by email | `parent:read` |
-| GET | `/parents/:id/with-students` | Get parent with students | `parent:read` |
-
-### Assignment Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/assignment` | Create assignment | `assignment:create` |
-| GET | `/assignment` | Get all assignments (paginated) | `assignment:list` |
-| GET | `/assignment/:id` | Get assignment by ID | `assignment:read` |
-| POST | `/assignment/update/:id` | Update assignment | `assignment:update` |
-| DELETE | `/assignment/:id` | Delete assignment | `assignment:delete` |
-| GET | `/assignment/tutor/:tutorId` | Get assignments by tutor ID | `assignment:read` |
-| GET | `/assignment/tutor/:tutorId/specific` | Get specific tutor assignments | `assignment:read` |
-| GET | `/assignment/status/:status` | Get assignments by status | `assignment:read` |
-| POST | `/assignment/:id/toggle-status` | Toggle assignment status | `assignment:update` |
-| GET | `/assignment/:id/with-students-parents` | Get assignment with students and parents | `assignment:read` |
-
-### Assignment Student Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/assignment/:assignmentId/student` | Add student to assignment | `assignment:update` |
-| POST | `/assignment/student/update/:id` | Update assignment student | `assignment:update` |
-| DELETE | `/assignment/:assignmentId/student/:studentId` | Remove student from assignment | `assignment:update` |
-| GET | `/assignment/student` | Get all assignment students | `assignment:read` |
-| GET | `/assignment/student/:id` | Get assignment student by ID | `assignment:read` |
-| GET | `/assignment/:assignmentId/students` | Get students by assignment ID | `assignment:read` |
-| GET | `/assignment/student/:studentId/assignments` | Get assignments by student ID | `assignment:read` |
-
-### Assignment Subject Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/assignment/:assignmentId/subject` | Add subject to assignment | `assignment:update` |
-| POST | `/assignment/subject/update/:id` | Update assignment subject | `assignment:update` |
-| DELETE | `/assignment/:assignmentId/subject/:subjectId` | Remove subject from assignment | `assignment:update` |
-| GET | `/assignment/subject` | Get all assignment subjects | `assignment:read` |
-| GET | `/assignment/subject/:id` | Get assignment subject by ID | `assignment:read` |
-| GET | `/assignment/:assignmentId/subjects` | Get subjects by assignment ID | `assignment:read` |
-| GET | `/assignment/subject/:subjectId/assignments` | Get assignments by subject ID | `assignment:read` |
-
-### Assignment Session Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/assignment-session` | Create assignment session | `session:create` |
-| GET | `/assignment-session/my-sessions` | Get my sessions (paginated) | `session:read` |
-| GET | `/assignment-session/:id` | Get session by ID | `session:read` |
-| PATCH | `/assignment-session/:id` | Update assignment session | `session:update` |
-| DELETE | `/assignment-session/:id` | Delete assignment session | `session:delete` |
-| GET | `/assignment-session/assignment/:assignmentId` | Get sessions by assignment ID | `session:read` |
-| GET | `/assignment-session/:id/version-history` | Get session version history | `session:read` |
-
-### Subject Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/subject` | Create subject | `subject:create` |
-| GET | `/subject` | Get all subjects (paginated) | `subject:list` |
-| GET | `/subject/:id` | Get subject by ID | `subject:read` |
-| POST | `/subject/update/:id` | Update subject | `subject:update` |
-| DELETE | `/subject/:id` | Delete subject | `subject:delete` |
-
-### Tutor Subject Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/subject/tutor/assign` | Assign subject to tutor | `subject:update` |
-| DELETE | `/subject/tutor/:tutorId/subject/:subjectId` | Remove subject from tutor | `subject:update` |
-| GET | `/subject/:subjectId/tutors` | Get tutors by subject ID | `subject:read` |
-| GET | `/subject/tutor/:tutorId` | Get subjects by tutor ID | `subject:read` |
-| GET | `/subject/tutor/assignments` | Get all tutor-subject assignments | `subject:read` |
-
-### Student Subject Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/subject/student/update` | Update student subjects | `subject:update` |
-| GET | `/subject/:subjectId/students` | Get students by subject ID | `subject:read` |
-| GET | `/subject/student/:studentId` | Get subjects by student ID | `subject:read` |
-| GET | `/subject/student/assignments` | Get all student-subject assignments | `subject:read` |
-
-### Issue Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/issue` | Create issue | `issue:create` |
-| GET | `/issue` | Get all issues (paginated) | `issue:list` |
-| GET | `/issue/:id` | Get issue by ID | `issue:read` |
-| POST | `/issue/update/:id` | Update issue | `issue:update` |
-| DELETE | `/issue/:id` | Delete issue | `issue:delete` |
-| GET | `/issue/category/:categoryId` | Get issues by category ID | `issue:read` |
-| GET | `/issue/student/:studentId` | Get issues by student ID | `issue:read` |
-| GET | `/issue/:issueId/students` | Get students by issue ID | `issue:read` |
-| POST | `/issue/:issueId/students/update` | Update student issues | `issue:update` |
-
-### Category Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| GET | `/categories` | Get all categories | - |
-
-### Email Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| POST | `/email` | Create email | `email:create` |
-| GET | `/email` | Get all emails (paginated, filtered) | `email:list` |
-| GET | `/email/:id` | Get email by ID | `email:read` |
-| POST | `/email/update/:id` | Update email | `email:update` |
-| DELETE | `/email/:id` | Delete email | `email:delete` |
-| POST | `/public/email/having-trouble` | Submit "having trouble" form | - |
-
-### Export Management
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| GET | `/exports/sessions` | Export sessions to CSV | `export:sessions` |
-| GET | `/exports/students` | Export students to CSV | `export:clients` |
-
-### User Details
-
-| Method | Endpoint | Description | Permission Required |
-|--------|----------|-------------|-------------------|
-| GET | `/user-details/user/:userId` | Get user details by user ID | - |
-
-### Permission & Role Management (Admin Only)
-
-| Method | Endpoint | Description | Role Required |
-|--------|----------|-------------|---------------|
-| POST | `/permissions/roles` | Create role | Admin |
-| GET | `/permissions/roles` | Get all roles | Admin |
-| GET | `/permissions/roles/:id` | Get role by ID | Admin |
-| PUT | `/permissions/roles/:id` | Update role | Admin |
-| DELETE | `/permissions/roles/:id` | Delete role | Admin |
-| POST | `/permissions` | Create permission | Admin |
-| GET | `/permissions` | Get all permissions | Admin |
-| GET | `/permissions/:id` | Get permission by ID | Admin |
-| PUT | `/permissions/:id` | Update permission | Admin |
-| DELETE | `/permissions/:id` | Delete permission | Admin |
-| POST | `/permissions/roles/:roleId/permissions` | Assign permissions to role | Admin |
-| DELETE | `/permissions/roles/:roleId/permissions/:permissionId` | Remove permission from role | Admin |
-| GET | `/permissions/roles/:roleId/permissions` | Get permissions by role | Admin |
-| POST | `/permissions/users/:userId/roles` | Assign role to user | Admin |
-| DELETE | `/permissions/users/:userId/roles/:roleId` | Remove role from user | Admin |
-| GET | `/permissions/users/:userId/roles` | Get roles by user | Admin |
-
 ## Development
 
 ### Project Structure
@@ -595,10 +354,6 @@ npm run lint:strict        # Run strict ESLint
 npm run format             # Format code with Prettier
 npm run type-check         # TypeScript type checking
 npm run type-check:strict  # Strict TypeScript checking
-
-# Testing
-npm run test               # Run tests
-npm run test:watch         # Run tests in watch mode
 
 # Documentation
 npm run doc                # Generate Compodoc documentation
@@ -685,33 +440,6 @@ Update : OCE-1002 : Added some new fields.
    ```
 
 See [README.Docker.md](README.Docker.md) for detailed Docker documentation.
-
-## Testing
-
-### Run Tests
-
-```bash
-# Run all tests
-npm run test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Run tests with coverage
-npm run test -- --coverage
-```
-
-### Test Structure
-
-Tests are located alongside source files with `.spec.ts` extension:
-
-```
-src/
-├── modules/
-│   └── users/
-│       ├── user.service.ts
-│       └── user.service.spec.ts
-```
 
 ## Deployment
 
@@ -854,4 +582,4 @@ For issues and questions, please contact the development team or create an issue
 
 ---
 
-**Last Updated:** 2024
+**Last Updated:** 2026
