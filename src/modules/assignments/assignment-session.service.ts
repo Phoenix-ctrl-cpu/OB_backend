@@ -885,6 +885,12 @@ export class AssignmentSessionService {
       // Map to response DTO
       let responseDto = mapAssignmentSessionToResponseDto(session);
 
+      // Generate and assign title to the assignment if present
+      responseDto = await this.enrichSingleSessionWithTitle(
+        session,
+        responseDto,
+      );
+
       // Filter response based on user role
       this.logger.debug(
         `Applying role-based filtering for user type: ${currentUser.type}`,
