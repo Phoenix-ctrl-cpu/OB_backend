@@ -20,4 +20,6 @@ export const AppDataSource = new DataSource({
   subscribers: [__dirname + "/subscribers/*{.ts,.js}"],
   // Override entities with glob patterns for CLI (allows TypeORM to discover entities at runtime)
   entities: [__dirname + "/../modules/**/entities/*.entity{.ts,.js}"],
+  // Allow migrations to override transaction mode (needed for CREATE INDEX CONCURRENTLY)
+  migrationsTransactionMode: "each", // Changed from "all" to "each" to allow individual migrations to opt-out
 });

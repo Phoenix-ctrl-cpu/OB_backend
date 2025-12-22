@@ -123,6 +123,95 @@ function extractFieldWithFallbacks<T>(
 }
 
 /**
+ * Generic helper to extract and convert values with fallback keys
+ */
+function extractAndConvert<T>(
+  data: Record<string, unknown>,
+  converter: (value: unknown) => T | undefined,
+  ...keys: string[]
+): T | undefined {
+  for (const key of keys) {
+    const value = data[key];
+    if (value !== undefined && value !== null) {
+      return converter(value);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Helper function to extract time string from Ruby time object properties
+ */
+function extractTimeFromRubyObject(
+  timeObj: Record<string, unknown>,
+): string | undefined {
+  // Check for delegate_dc_obj property (Ruby time objects)
+  if (timeObj.delegate_dc_obj !== undefined) {
+    return String(timeObj.delegate_dc_obj);
+  }
+
+  // Check for common time object properties
+  if (timeObj.value !== undefined) {
+    return String(timeObj.value);
+  }
+
+  return undefined;
+}
+
+/**
+ * Helper function to check if a string value is meaningful (not a default object representation)
+ */
+function isMeaningfulStringValue(stringValue: string): boolean {
+  return (
+    stringValue !== "[object Object]" &&
+    stringValue !== "null" &&
+    stringValue !== "undefined"
+  );
+}
+
+/**
+ * Helper function to convert an object value to a time string
+ */
+function convertObjectToTimeString(value: object): string | undefined {
+  const timeObj = value as Record<string, unknown>;
+
+  // Try to extract from Ruby time object properties
+  const rubyTimeString = extractTimeFromRubyObject(timeObj);
+  if (rubyTimeString !== undefined) {
+    return rubyTimeString;
+  }
+
+  // Try meaningful string conversion
+  const stringValue = String(value);
+  if (isMeaningfulStringValue(stringValue)) {
+    return stringValue;
+  }
+
+  return undefined;
+}
+
+/**
+ * Helper function to convert a single value to time string
+ */
+function convertValueToTimeString(value: unknown): string | undefined {
+  // If it's already a string, return it
+  if (typeof value === "string") {
+    return value;
+  }
+
+  // If it's an object (like Ruby time object), try to convert it
+  if (typeof value === "object") {
+    const result = convertObjectToTimeString(value);
+    if (result !== undefined) {
+      return result;
+    }
+  }
+
+  // Last resort: convert to string
+  return String(value);
+}
+
+/**
  * Helper function to safely convert Ruby time objects or any value to string
  * Handles Ruby ActiveRecord::Type::Time::Value objects from YAML
  */
@@ -130,44 +219,120 @@ function safelyExtractTimeString(
   data: Record<string, unknown>,
   ...keys: string[]
 ): string | undefined {
-  for (const key of keys) {
-    const value = data[key];
-    if (value !== undefined && value !== null) {
-      // If it's already a string, return it
-      if (typeof value === "string") {
-        return value;
-      }
+  return extractAndConvert(data, convertValueToTimeString, ...keys);
+}
 
-      // If it's an object (like Ruby time object), try to convert it to string
-      if (typeof value === "object") {
-        // Try to extract time from common Ruby time object properties
-        const timeObj = value as Record<string, unknown>;
+/**
+ * Helper function to safely parse a string to number
+ */
+function parseStringToNumber(value: string): number | undefined {
+  const parsed = Number.parseFloat(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
 
-        // Check for delegate_dc_obj property (Ruby time objects)
-        if (timeObj.delegate_dc_obj !== undefined) {
-          return String(timeObj.delegate_dc_obj);
-        }
+/**
+ * Helper function to extract number from Ruby BigDecimal format
+ * Format example: "18:0.45e2" or "18:0.0"
+ */
+function extractFromBigDecimalFormat(stringValue: string): number | undefined {
+  const regex = /\d+:([\d.e+-]+)/i;
+  const match = regex.exec(stringValue);
+  if (match) {
+    return parseStringToNumber(match[1]);
+  }
+  return undefined;
+}
 
-        // Check for common time object properties
-        if (timeObj.value !== undefined) {
-          return String(timeObj.value);
-        }
+/**
+ * Helper function to extract number from Ruby BigDecimal object value property
+ */
+function extractFromBigDecimalValueProperty(
+  numObj: Record<string, unknown>,
+): number | undefined {
+  if (numObj.value === undefined) {
+    return undefined;
+  }
 
-        // If the object has toString method and it's meaningful
-        const stringValue = String(value);
-        if (
-          stringValue !== "[object Object]" &&
-          stringValue !== "null" &&
-          stringValue !== "undefined"
-        ) {
-          return stringValue;
-        }
-      }
+  const value = numObj.value;
 
-      // Last resort: convert to string
-      return String(value);
+  // If it's already a number, return it
+  if (typeof value === "number") {
+    return value;
+  }
+
+  // If it's a string, parse it
+  if (typeof value === "string") {
+    return parseStringToNumber(value);
+  }
+
+  // If it's an object, try to extract meaningful string representation
+  if (typeof value === "object" && value !== null) {
+    const stringValue = String(value);
+    // Only parse if it's not the default object stringification
+    if (stringValue !== "[object Object]") {
+      return parseStringToNumber(stringValue);
     }
   }
+
+  return undefined;
+}
+
+/**
+ * Helper function to parse object's string representation to number
+ */
+function parseObjectStringRepresentation(
+  stringValue: string,
+): number | undefined {
+  // Try BigDecimal format first
+  const bigDecimalResult = extractFromBigDecimalFormat(stringValue);
+  if (bigDecimalResult !== undefined) {
+    return bigDecimalResult;
+  }
+
+  // Try direct parsing
+  return parseStringToNumber(stringValue);
+}
+
+/**
+ * Helper function to convert an object value to a number
+ */
+function convertObjectToNumber(value: object): number | undefined {
+  const numObj = value as Record<string, unknown>;
+
+  // Try to extract from value property (Ruby BigDecimal objects)
+  const valuePropertyResult = extractFromBigDecimalValueProperty(numObj);
+  if (valuePropertyResult !== undefined) {
+    return valuePropertyResult;
+  }
+
+  // Try to convert the whole object to string then parse
+  const stringValue = String(value);
+  if (stringValue !== "[object Object]") {
+    return parseObjectStringRepresentation(stringValue);
+  }
+
+  return undefined;
+}
+
+/**
+ * Helper function to convert a single value to number
+ */
+function convertValueToNumber(value: unknown): number | undefined {
+  // If it's already a number, return it
+  if (typeof value === "number") {
+    return value;
+  }
+
+  // If it's a string that can be parsed as number
+  if (typeof value === "string") {
+    return parseStringToNumber(value);
+  }
+
+  // If it's an object (like Ruby BigDecimal), try to extract numeric value
+  if (typeof value === "object") {
+    return convertObjectToNumber(value);
+  }
+
   return undefined;
 }
 
@@ -179,48 +344,7 @@ function safelyExtractNumber(
   data: Record<string, unknown>,
   ...keys: string[]
 ): number | undefined {
-  for (const key of keys) {
-    const value = data[key];
-    if (value !== undefined && value !== null) {
-      // If it's already a number, return it
-      if (typeof value === "number") {
-        return value;
-      }
-
-      // If it's a string that can be parsed as number
-      if (typeof value === "string") {
-        const parsed = parseFloat(value);
-        return isNaN(parsed) ? undefined : parsed;
-      }
-
-      // If it's an object (like Ruby BigDecimal), try to extract numeric value
-      if (typeof value === "object") {
-        const numObj = value as Record<string, unknown>;
-
-        // For Ruby BigDecimal objects, the value might be in various properties
-        if (numObj.value !== undefined) {
-          const parsed = parseFloat(String(numObj.value));
-          return isNaN(parsed) ? undefined : parsed;
-        }
-
-        // Try to convert the whole object to string then parse
-        const stringValue = String(value);
-        if (stringValue !== "[object Object]") {
-          // For BigDecimal format like "18:0.45e2" or "18:0.0", extract the part after colon
-          const match = stringValue.match(/\d+:([\d.e+-]+)/i);
-          if (match) {
-            const parsed = parseFloat(match[1]);
-            return isNaN(parsed) ? undefined : parsed;
-          }
-
-          // Try direct parsing
-          const parsed = parseFloat(stringValue);
-          return isNaN(parsed) ? undefined : parsed;
-        }
-      }
-    }
-  }
-  return undefined;
+  return extractAndConvert(data, convertValueToNumber, ...keys);
 }
 
 // Mapping function to convert Version entity to ResponseDto

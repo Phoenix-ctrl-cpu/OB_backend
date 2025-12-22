@@ -135,6 +135,25 @@ function calculateEndDateTime(
   return { endDate, endTime: endTimeString };
 }
 
+/**
+ * Helper function to get normalized date string from DTO object
+ */
+function getNormalizedDateFromDto(
+  object: CreateAssignmentSessionDto | UpdateAssignmentSessionDto,
+): string | undefined {
+  const date = object.date;
+  if (!date) return undefined;
+  return normalizeDateToString(date);
+}
+
+/**
+ * Helper function to check if validation should be skipped for past dates
+ */
+function shouldSkipTimeValidation(dateString: string | undefined): boolean {
+  if (!dateString) return true;
+  return !isTodayInPST(dateString);
+}
+
 // Custom validator for date not in the future (validated against PST timezone)
 @ValidatorConstraint({ name: "isNotFutureDate", async: false })
 export class IsNotFutureDateConstraint implements ValidatorConstraintInterface {
@@ -161,26 +180,17 @@ export const IsNotFutureDate = createValidatorDecorator(
 // Custom validator for startTime not in the future (considers both date and time, validated against PST timezone)
 // Only validates when the date is today - past dates don't need time validation
 @ValidatorConstraint({ name: "isNotFutureDateTime", async: false })
-export class IsNotFutureDateTimeConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsNotFutureDateTimeConstraint implements ValidatorConstraintInterface {
   validate(startTime: string, args: ValidationArguments): boolean {
     if (!startTime) return true; // Let @IsNotEmpty handle empty values
 
     const object = args.object as
       | CreateAssignmentSessionDto
       | UpdateAssignmentSessionDto;
-    const date = object.date;
 
-    if (!date) return true; // If date is not provided, skip this validation
-
-    // Normalize date to YYYY-MM-DD string format
-    const dateString = normalizeDateToString(date);
-    if (!dateString) return true;
-
-    // Only validate time if the date is today - past dates don't need time validation
-    if (!isTodayInPST(dateString)) {
-      return true; // Date is in the past, skip time validation
+    const dateString = getNormalizedDateFromDto(object);
+    if (shouldSkipTimeValidation(dateString)) {
+      return true; // Date is in the past or not provided, skip time validation
     }
 
     const parsedTime = parseTimeString(startTime);
@@ -206,27 +216,20 @@ export const IsNotFutureDateTime = createValidatorDecorator(
 // Custom validator for session end time not in the future (considers date, startTime, and duration, validated against PST timezone)
 // Only validates when the date is today - past dates don't need time validation
 @ValidatorConstraint({ name: "isNotFutureEndTime", async: false })
-export class IsNotFutureEndTimeConstraint
-  implements ValidatorConstraintInterface
-{
+export class IsNotFutureEndTimeConstraint implements ValidatorConstraintInterface {
   validate(duration: number, args: ValidationArguments): boolean {
     if (!duration) return true; // Let @IsNotEmpty handle empty values
 
     const object = args.object as
       | CreateAssignmentSessionDto
       | UpdateAssignmentSessionDto;
-    const date = object.date;
     const startTime = object.startTime;
 
-    if (!date || !startTime) return true; // If date or startTime is not provided, skip this validation
+    if (!startTime) return true; // If startTime is not provided, skip this validation
 
-    // Normalize date to YYYY-MM-DD string format
-    const dateString = normalizeDateToString(date);
-    if (!dateString) return true;
-
-    // Only validate time if the date is today - past dates don't need time validation
-    if (!isTodayInPST(dateString)) {
-      return true; // Date is in the past, skip time validation
+    const dateString = getNormalizedDateFromDto(object);
+    if (shouldSkipTimeValidation(dateString)) {
+      return true; // Date is in the past or not provided, skip time validation
     }
 
     const endDateTime = calculateEndDateTime(dateString, startTime, duration);
@@ -489,35 +492,36 @@ export class AssignmentSessionResponseDto {
   tutor?: TutorInfo;
 }
 
+/**
+ * Helper function to calculate payment based on duration and rate
+ */
+function calculatePayment(
+  duration: number | undefined,
+  rate: number | null | undefined,
+  calculator: (duration: number, rate: number) => number,
+): number | undefined {
+  if (duration && rate !== null && rate !== undefined) {
+    return calculator(duration, Number(rate));
+  }
+  return undefined;
+}
+
 // Mapping function to convert AssignmentSession entity to AssignmentSessionResponseDto
 export const mapAssignmentSessionToResponseDto = (
   session: AssignmentSession,
 ): AssignmentSessionResponseDto => {
   // Calculate client payment and tutor payment dynamically based on duration and rates
-  let clientPayment: number | undefined = undefined;
-  let tutorPayment: number | undefined = undefined;
+  const clientPayment = calculatePayment(
+    session.duration,
+    session.assignment?.clientRate,
+    calculateClientPayment,
+  );
 
-  if (
-    session.duration &&
-    session.assignment?.clientRate !== null &&
-    session.assignment?.clientRate !== undefined
-  ) {
-    clientPayment = calculateClientPayment(
-      session.duration,
-      Number(session.assignment.clientRate),
-    );
-  }
-
-  if (
-    session.duration &&
-    session.assignment?.tutorRate !== null &&
-    session.assignment?.tutorRate !== undefined
-  ) {
-    tutorPayment = calculateTutorPayment(
-      session.duration,
-      Number(session.assignment.tutorRate),
-    );
-  }
+  const tutorPayment = calculatePayment(
+    session.duration,
+    session.assignment?.tutorRate,
+    calculateTutorPayment,
+  );
 
   return {
     id: session.id,

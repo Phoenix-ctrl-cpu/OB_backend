@@ -1,15 +1,13 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class UpdateAssignmentPIdTo275501734393600000
-  implements MigrationInterface
-{
+export class UpdateAssignmentPIdTo275501734393600000 implements MigrationInterface {
   name = "UpdateAssignmentPIdTo275501734393600000";
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Get the current maximum p_id from the assignments table
     const maxResult = await queryRunner.query(
       `SELECT COALESCE(MAX(p_id), 0) as max_p_id FROM assignments`,
     );
-    const currentMaxPId = parseInt(maxResult[0]?.max_p_id || "0", 10);
+    const currentMaxPId = Number.parseInt(maxResult[0]?.max_p_id || "0", 10);
 
     // Determine the target starting p_id
     // Use the desired value (27550) if it's higher than current max,
