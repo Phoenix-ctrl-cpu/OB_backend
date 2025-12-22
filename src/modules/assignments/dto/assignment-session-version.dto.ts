@@ -249,9 +249,31 @@ function extractFromBigDecimalFormat(stringValue: string): number | undefined {
 function extractFromBigDecimalValueProperty(
   numObj: Record<string, unknown>,
 ): number | undefined {
-  if (numObj.value !== undefined) {
-    return parseStringToNumber(String(numObj.value));
+  if (numObj.value === undefined) {
+    return undefined;
   }
+
+  const value = numObj.value;
+
+  // If it's already a number, return it
+  if (typeof value === "number") {
+    return value;
+  }
+
+  // If it's a string, parse it
+  if (typeof value === "string") {
+    return parseStringToNumber(value);
+  }
+
+  // If it's an object, try to extract meaningful string representation
+  if (typeof value === "object" && value !== null) {
+    const stringValue = String(value);
+    // Only parse if it's not the default object stringification
+    if (stringValue !== "[object Object]") {
+      return parseStringToNumber(stringValue);
+    }
+  }
+
   return undefined;
 }
 
