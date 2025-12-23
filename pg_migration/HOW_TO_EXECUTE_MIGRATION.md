@@ -26,13 +26,10 @@ psql -d cardinal-db -f 03_helper_functions.sql
 # 4. Create migration functions
 psql -d cardinal-db -f 04_migration_functions.sql
 
-# 5. Create orchestrator function
+# 5. Run the migration (master orchestrator)
 psql -d cardinal-db -f 05_master_orchestrator.sql
 
-# 6. Run the migration
-psql -d cardinal-db -c "SELECT * FROM run_full_migration();"
-
-# 7. Verify migration
+# 6. Verify migration
 psql -d cardinal-db -f 06_verify_migration.sql
 ```
 
@@ -170,46 +167,21 @@ ORDER BY proname;
 
 ---
 
-### Step 5: Create Master Orchestrator
+### Step 5: Run Master Orchestrator (Execute Migration)
 
 **File:** `05_master_orchestrator.sql`
 
 **What it does:**
-- Creates `run_full_migration()` function
-- This function runs all migration functions in the correct order
+- Runs all migration functions in the correct order
+- Executes the complete migration process
+- Each step runs in its own transaction and commits automatically
 
 **Run:**
 ```bash
 psql -d cardinal-db -f 05_master_orchestrator.sql
 ```
 
-**Verify:**
-```sql
--- Check if orchestrator function exists
-SELECT proname FROM pg_proc WHERE proname = 'run_full_migration';
-```
-
----
-
-### Step 6: Execute Migration
-
-**Option A: Run Everything at Once (Recommended)**
-
-```bash
-psql -d cardinal-db -c "SELECT * FROM run_full_migration();"
-```
-
-**Option B: Run in Transaction (Safer - can rollback)**
-
-```bash
-psql -d cardinal-db <<EOF
-BEGIN;
-SELECT * FROM run_full_migration();
-COMMIT;
-EOF
-```
-
-**Option C: Run Step-by-Step (For Testing)**
+**Alternative: Run Step-by-Step (For Testing)**
 
 ```sql
 -- Test individual tables first
@@ -239,7 +211,7 @@ NOTICE:  ========================================
 
 ---
 
-### Step 7: Verify Migration
+### Step 6: Verify Migration
 
 **File:** `06_verify_migration.sql`
 
@@ -281,11 +253,10 @@ SELECT 'students',
 If you prefer using pgAdmin or another GUI:
 
 1. **Open Query Tool** in your destination database
-2. **Run each SQL file** in order (1-5)
+2. **Run each SQL file** in order (1-4)
 3. **Execute the migration:**
-   ```sql
-   SELECT * FROM run_full_migration();
-   ```
+   - Open `05_master_orchestrator.sql` in Query Tool
+   - Execute it (this runs the complete migration)
 4. **Run verification:**
    - Open `06_verify_migration.sql` in Query Tool
    - Execute it
@@ -315,7 +286,7 @@ If you prefer using pgAdmin or another GUI:
 ### Migration Failed Partway
 **Solution:**
 - Migration functions are **idempotent** (safe to re-run)
-- Simply re-run: `SELECT * FROM run_full_migration();`
+- Simply re-run: `psql -d cardinal-db -f 05_master_orchestrator.sql`
 - Already migrated records will be skipped
 
 ---
@@ -336,9 +307,9 @@ If migration fails partway:
    ```
 
 2. **Re-run the migration:**
-   ```sql
-   -- Safe to re-run - skips already migrated records
-   SELECT * FROM run_full_migration();
+   ```bash
+   # Safe to re-run - skips already migrated records
+   psql -d cardinal-db -f 05_master_orchestrator.sql
    ```
 
 3. **Or run individual functions:**
@@ -372,7 +343,7 @@ psql -d cardinal-db -f 02_create_foreign_tables.sql && \
 psql -d cardinal-db -f 03_helper_functions.sql && \
 psql -d cardinal-db -f 04_migration_functions.sql && \
 psql -d cardinal-db -f 05_master_orchestrator.sql && \
-echo "Setup complete! Now run: SELECT * FROM run_full_migration();"
+echo "Migration complete!"
 ```
 
 ---
@@ -403,8 +374,8 @@ Once migration is verified:
 
 **Minimum steps to execute:**
 1. ✅ **Create destination schema:** `psql -d cardinal-db -f destination_db_creation_ddl.sql`
-2. ✅ Run scripts 01-05 (one-time setup)
-3. ✅ Execute: `SELECT * FROM run_full_migration();`
+2. ✅ Run scripts 01-04 (one-time setup)
+3. ✅ Execute migration: `psql -d cardinal-db -f 05_master_orchestrator.sql`
 4. ✅ Verify: `psql -d cardinal-db -f 06_verify_migration.sql`
 
 **Total time:** ~20-30 minutes (setup + migration)
