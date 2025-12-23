@@ -994,6 +994,7 @@ export class AssignmentService {
   async getAssignmentsByTutorIdPaginated(
     tutorId: string,
     queryDto: AssignmentSearchPaginationDto,
+    currentUser: JwtUser,
   ): Promise<PaginatedResponseDto<AssignmentResponseDto>> {
     this.logger.enter("getAssignmentsByTutorIdPaginated");
     this.logger.debug(
@@ -1053,10 +1054,10 @@ export class AssignmentService {
       this.logger.debug("Mapping assignments to response DTOs");
       await this.enrichAssignmentsWithTitles(assignments);
 
-      // Filter assignments for tutors (hide client rate)
+      // Filter assignments based on logged-in user role (hide client rate for tutors)
       const filteredAssignments = this.filterAssignmentsByRole(
         assignments,
-        UserType.TUTOR,
+        currentUser.type as UserType,
       );
 
       const result = mapPaginatedAssignmentsToResponseDto({

@@ -302,6 +302,7 @@ export class AssignmentController extends BaseController {
         this.assignmentService.getAssignmentsByTutorIdPaginated(
           tutorId,
           paginationDto,
+          currentUser,
         ),
       RequestMethod.GET,
     );
@@ -316,6 +317,7 @@ export class AssignmentController extends BaseController {
   @RequirePermissions("assignment:read")
   async getAssignmentsBySpecificTutorId(
     @Res() res: Response,
+    @CurrentUser() currentUser: JwtUser,
     @Param("tutorId") tutorId: string,
     @Query() paginationDto: AssignmentSearchPaginationDto,
   ) {
@@ -359,13 +361,17 @@ export class AssignmentController extends BaseController {
       res,
       "getAssignmentsBySpecificTutorId",
       (): Promise<PaginatedResponseDto<AssignmentResponseDto>> =>
-        this.assignmentService.getAssignmentsByTutorIdPaginated(tutorId, {
-          ...paginationDto,
-          page: pageNum,
-          limit: limitNum,
-          sortBy,
-          sortOrder,
-        }),
+        this.assignmentService.getAssignmentsByTutorIdPaginated(
+          tutorId,
+          {
+            ...paginationDto,
+            page: pageNum,
+            limit: limitNum,
+            sortBy,
+            sortOrder,
+          },
+          currentUser,
+        ),
       RequestMethod.GET,
     );
   }
