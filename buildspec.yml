@@ -1,0 +1,122 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_REGION: us-west-1
+    SONAR_HOST_URL: https://sonarcloud.io
+    SONAR_PROJECT_KEY: cardinal_cardinalbackend
+    SONAR_ORG: cardinal
+
+phases:
+  install:
+    commands:
+      - echo "Installing required tools"
+      - yum install -y unzip jq
+      - curl -sSLo sonar-scanner.zip https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-5.0.1.3006-linux.zip
+      - unzip -q sonar-scanner.zip
+      - chmod +x sonar-scanner-*/bin/sonar-scanner
+
+  pre_build:
+    commands:
+      - echo "🔐 Logging in to Amazon ECR"
+      - aws --version
+      - docker --version
+
+      - AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_REGISTRY=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+
+      - echo "AWS_REGION=$AWS_REGION"
+      - echo "ECR_REGISTRY=$ECR_REGISTRY"
+      - echo "ECR_REPOSITORY=$ECR_REPOSITORY"
+      - echo "BRANCH_NAME=$BRANCH_NAME"
+      - echo "CONTAINER_NAME=$CONTAINER_NAME"
+
+      - test -n "$ECR_REPOSITORY" || (echo "❌ ECR_REPOSITORY missing" && exit 1)
+      - test -n "$BRANCH_NAME" || (echo "❌ BRANCH_NAME missing" && exit 1)
+      - test -n "$CONTAINER_NAME" || (echo "❌ CONTAINER_NAME missing" && exit 1)
+
+      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+      # 🔐 Sonar token
+      - SONAR_TOKEN=$(aws secretsmanager get-secret-value --secret-id sonar/token --query SecretString --output text | jq -r '.SONAR_TOKEN')
+
+  build:
+    commands:
+      - echo "🏗️ Build started on $(date)"
+
+      # ✅ Sanitize branch name (ECS-safe)
+      - SAFE_BRANCH=$(echo "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9._-]#-#g')
+      - IMAGE_TAG=${SAFE_BRANCH}-$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
+
+      - echo "SAFE_BRANCH=$SAFE_BRANCH"
+      - echo "IMAGE_TAG=$IMAGE_TAG"
+
+      # 🔍 Sonar analysis (NON-BLOCKING)
+      - |
+        ./sonar-scanner-*/bin/sonar-scanner \
+          -Dsonar.projectKey=$SONAR_PROJECT_KEY \
+          -Dsonar.organization=$SONAR_ORG \
+          -Dsonar.host.url=$SONAR_HOST_URL \
+          -Dsonar.login=$SONAR_TOKEN \
+          -Dsonar.projectBaseDir=. || echo "⚠️ Sonar failed, continuing build"
+
+      # 🐳 Docker build
+      - docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+
+      # 🏷️ Docker tag (SAFE multiline)
+      - |
+        docker tag \
+          $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+          $ECR_REGISTRY/$ECR_REPOSITORY:${SAFE_BRANCH}-latest
+
+  post_build:
+    commands:
+      - echo "🚀 Pushing images to ECR"
+      - docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+      - docker push $ECR_REGISTRY/$ECR_REPOSITORY:${SAFE_BRANCH}-latest
+
+      - echo "📦 Writing imagedefinitions.json"
+      - |
+        printf '[{"name":"%s","imageUri":"%s"}]' \
+          "$CONTAINER_NAME" \
+          "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" > imagedefinitions.json
+
+      # 📧 SendGrid notification (ALWAYS runs)
+      - |
+        echo "📧 Sending SendGrid notification"
+
+        STATUS="SUCCESS"
+        if [ "$CODEBUILD_BUILD_SUCCEEDING" != "1" ]; then
+          STATUS="FAILED"
+        fi
+
+        SENDGRID_SECRET=$(aws secretsmanager get-secret-value --secret-id sendgrid/credentials --query SecretString --output text)
+        SENDGRID_API_KEY=$(echo "$SENDGRID_SECRET" | jq -r '.SENDGRID_API_KEY')
+        SENDGRID_FROM_EMAIL=$(echo "$SENDGRID_SECRET" | jq -r '.SENDGRID_FROM_EMAIL')
+        NOTIFY_RECIPIENTS=$(echo "$SENDGRID_SECRET" | jq -r '.NOTIFY_RECIPIENTS')
+
+        BODY=$(printf "Build Status: %s\nRepo: %s\nBranch: %s\nCommit: %s\nBuild ID: %s\nRegion: %s" \
+          "$STATUS" \
+          "$CODEBUILD_SOURCE_REPO_URL" \
+          "$BRANCH_NAME" \
+          "$CODEBUILD_RESOLVED_SOURCE_VERSION" \
+          "$CODEBUILD_BUILD_ID" \
+          "$AWS_REGION")
+
+        TO_JSON=$(printf '%s' "$NOTIFY_RECIPIENTS" | tr ',' '\n' | jq -R -s 'split("\n") | map(select(length>0) | {email:.})')
+
+        PAYLOAD=$(jq -n \
+          --arg from "$SENDGRID_FROM_EMAIL" \
+          --arg subject "CodePipeline $STATUS - $BRANCH_NAME" \
+          --arg body "$BODY" \
+          --argjson to "$TO_JSON" \
+          '{personalizations:[{to:$to,subject:$subject}],from:{email:$from},content:[{type:"text/plain",value:$body}]}')
+
+        curl -s -X POST https://api.sendgrid.com/v3/mail/send \
+          -H "Authorization: Bearer $SENDGRID_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d "$PAYLOAD" || true
+
+artifacts:
+  files:
+    - imagedefinitions.json
