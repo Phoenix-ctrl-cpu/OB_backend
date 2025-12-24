@@ -453,7 +453,7 @@ export class UserService {
 
       // Clear login tracking information
       await this.userRepository.clearLoginTracking(userId, user);
-      this.logger.log(`User ${userId} logged out from devices`);
+      this.logger.log(`User ${userId} logged out from devices.`);
 
       this.logger.exit("logout");
       return {

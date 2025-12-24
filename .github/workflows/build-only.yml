@@ -11,7 +11,7 @@ env:
 jobs:
   build-and-deploy:
     name: Build, Push to ECR, and Deploy to ECS
-    runs-on: cardinal-runner
+    # runs-on: cardinal-runner
     # Only deploy on push to develop/main, not on PRs
     if: github.event_name == 'push'
     environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
