@@ -10,6 +10,14 @@ export class Parent extends BasePersonEntity {
   @IsString()
   workPhone: string;
 
+  @Column({
+    name: "billing_email",
+    type: "varchar",
+    length: 255,
+    nullable: true,
+  })
+  billingEmail: string;
+
   @OneToMany(() => StudentParent, (studentParent) => studentParent.parent)
   studentParents: StudentParent[];
 }

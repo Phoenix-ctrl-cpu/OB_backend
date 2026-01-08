@@ -25,6 +25,15 @@ const transformNullableString = ({ value }: { value: unknown }) => {
   return value as string | null;
 };
 
+// Helper function for transforming nullable email fields (empty strings to null, trim and lowercase)
+const transformNullableEmail = ({ value }: { value: unknown }) => {
+  if (typeof value === "string") {
+    const trimmed = value.trim().toLowerCase();
+    return trimmed.length === 0 ? null : trimmed;
+  }
+  return value as string | null;
+};
+
 // Base class with common parent fields to avoid duplication
 export class BaseParentFieldsDto extends BasePersonFieldsDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
@@ -36,6 +45,20 @@ export class BaseParentFieldsDto extends BasePersonFieldsDto {
   })
   @Transform(({ value }) => (value as string)?.trim())
   workPhone?: string;
+
+  @ApiProperty({
+    example: "billing@example.com",
+    description: "Billing email address (optional)",
+    required: false,
+  })
+  @IsOptional()
+  @MaxLength(255, { message: "Billing email must not exceed 255 characters" })
+  @IsEmail({}, { message: "Invalid billing email format" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Billing email must be in a valid format",
+  })
+  @Transform(({ value }) => (value as string)?.trim().toLowerCase())
+  billingEmail?: string;
 }
 
 export class CreateParentDto extends BaseParentFieldsDto {
@@ -192,12 +215,34 @@ export class UpdateParentDto extends BaseParentFieldsDto {
   })
   @Transform(transformNullableString)
   workPhone?: string | null;
+
+  @ApiProperty({
+    example: "billing@example.com",
+    description: "Billing email address (optional, set to null to remove)",
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @MaxLength(255, { message: "Billing email must not exceed 255 characters" })
+  @IsEmail({}, { message: "Invalid billing email format" })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    message: "Billing email must be in a valid format",
+  })
+  @Transform(transformNullableEmail)
+  billingEmail?: string | null;
 }
 
 // Base class for common parent response fields
 export class BaseParentResponseDto extends BasePersonResponseDto {
   @ApiProperty({ example: "OPTIONAL", required: false })
   workPhone?: string;
+
+  @ApiProperty({
+    example: "billing@example.com",
+    description: "Billing email address",
+    required: false,
+  })
+  billingEmail?: string;
 }
 
 export class ParentResponseDto extends BaseParentResponseDto {
