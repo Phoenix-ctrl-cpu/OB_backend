@@ -153,6 +153,8 @@ export class ExportService {
 
     // Order by date
     queryBuilder.orderBy("session.date", "DESC");
+    // Order studentParents by createdAt to preserve insertion order
+    queryBuilder.addOrderBy("studentParents.createdAt", "ASC");
 
     return queryBuilder;
   }
@@ -224,6 +226,7 @@ export class ExportService {
           firstName: sp.parent?.firstName,
           lastName: sp.parent?.lastName,
           email: sp.parent?.email,
+          billingEmail: sp.parent?.billingEmail,
           street: sp.parent?.street,
           city: sp.parent?.city,
           state: sp.parent?.state,
@@ -236,7 +239,7 @@ export class ExportService {
 
     return {
       Invoice: session.pId,
-      Client: parents.map((p) => `${p.firstName} ${p.lastName}`).join(", "),
+      Client: `${parents[0]?.firstName} ${parents[0]?.lastName}` || "",
       Tutor: session.tutor?.firstName + " " + session.tutor?.lastName || "",
       Students: students,
       Subjects: subjects,
@@ -245,12 +248,17 @@ export class ExportService {
       Hours: hoursDecimal,
       "Client hourly rate": session.assignment?.clientRate || 0,
       "Tutor hourly rate": session.assignment?.tutorRate || 0,
-      "Client payment": session.clientPayment || 0,
-      "Tutor payment": session.tutorPayment || 0,
+      "Client payment": session.clientPayment
+        ? session.clientPayment * hoursDecimal
+        : 0,
+      "Tutor payment": session.tutorPayment
+        ? session.tutorPayment * hoursDecimal
+        : 0,
       Notes: session.notes || "",
       "Parent 1 First name": parents[0]?.firstName || "",
       "Parent 1 Last name": parents[0]?.lastName || "",
       "Parent 1 Email": parents[0]?.email || "",
+      "Parent 1 Billing email": parents[0]?.billingEmail || "",
       "Parent 1 Street": parents[0]?.street || "",
       "Parent 1 City": parents[0]?.city || "",
       "Parent 1 State": parents[0]?.state || "",
@@ -261,6 +269,7 @@ export class ExportService {
       "Parent 2 First name": parents[1]?.firstName || "",
       "Parent 2 Last name": parents[1]?.lastName || "",
       "Parent 2 Email": parents[1]?.email || "",
+      "Parent 2 Billing email": parents[1]?.billingEmail || "",
       "Parent 2 Street": parents[1]?.street || "",
       "Parent 2 City": parents[1]?.city || "",
       "Parent 2 State": parents[1]?.state || "",
@@ -374,6 +383,8 @@ export class ExportService {
     queryBuilder
       .orderBy("student.lastName", "ASC")
       .addOrderBy("student.firstName", "ASC");
+    // Order studentParents by createdAt to preserve insertion order
+    queryBuilder.addOrderBy("studentParents.createdAt", "ASC");
 
     return queryBuilder;
   }
