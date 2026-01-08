@@ -299,6 +299,7 @@ export class ParentService {
       mobilePhone: parent.mobilePhone,
       homePhone: parent.homePhone,
       workPhone: parent.workPhone,
+      billingEmail: parent.billingEmail,
       isDeleted: parent.isDeleted,
       createdAt: parent.createdAt,
       updatedAt: parent.updatedAt,
