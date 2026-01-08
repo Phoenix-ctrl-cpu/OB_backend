@@ -18,6 +18,13 @@ export class Parent extends BasePersonEntity {
   })
   billingEmail: string;
 
+  @Column({
+    name: "source_id",
+    type: "integer",
+    nullable: true,
+  })
+  sourceId?: number | null;
+
   @OneToMany(() => StudentParent, (studentParent) => studentParent.parent)
   studentParents: StudentParent[];
 }

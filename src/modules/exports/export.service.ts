@@ -14,6 +14,7 @@ import {
   STUDENT_CSV_HEADERS,
 } from "./constants/export.constants";
 import { convertUTCTimeToPST } from "@utility/time.utility";
+import { Parent } from "@userEntities/parent.entity";
 
 // Batch size for processing large datasets
 const BATCH_SIZE = 1000;
@@ -159,6 +160,17 @@ export class ExportService {
     return queryBuilder;
   }
 
+  private sortParentBySourceId(parents: Parent[]): Parent[] {
+    // check if any one of the parents has valid source_id (not null or undefined)
+    const hasSourceIdNull = parents.some(
+      (p) => p.sourceId === null || p.sourceId === undefined,
+    );
+    if (hasSourceIdNull) {
+      return parents;
+    } else {
+      return parents.sort((a, b) => (a.sourceId || 0) - (b.sourceId || 0));
+    }
+  }
   /**
    * Transform session data to CSV row format
    * @param session Session entity
@@ -234,12 +246,15 @@ export class ExportService {
           mobilePhone: sp.parent?.mobilePhone,
           homePhone: sp.parent?.homePhone,
           workPhone: sp.parent?.workPhone,
+          sourceId: sp.parent?.sourceId,
         })) || [],
     );
-
+    // parent sorting based on created time or source_id
+    const sortedParents = this.sortParentBySourceId(parents as Parent[]);
     return {
       Invoice: session.pId,
-      Client: `${parents[0]?.firstName} ${parents[0]?.lastName}` || "",
+      Client:
+        `${sortedParents[0]?.firstName} ${sortedParents[0]?.lastName}` || "",
       Tutor: session.tutor?.firstName + " " + session.tutor?.lastName || "",
       Students: students,
       Subjects: subjects,
@@ -255,28 +270,28 @@ export class ExportService {
         ? session.tutorPayment * hoursDecimal
         : 0,
       Notes: session.notes || "",
-      "Parent 1 First name": parents[0]?.firstName || "",
-      "Parent 1 Last name": parents[0]?.lastName || "",
-      "Parent 1 Email": parents[0]?.email || "",
-      "Parent 1 Billing email": parents[0]?.billingEmail || "",
-      "Parent 1 Street": parents[0]?.street || "",
-      "Parent 1 City": parents[0]?.city || "",
-      "Parent 1 State": parents[0]?.state || "",
-      "Parent 1 Zip": parents[0]?.zip || "",
-      "Parent 1 Mobile phone": parents[0]?.mobilePhone || "",
-      "Parent 1 Home phone": parents[0]?.homePhone || "",
-      "Parent 1 Work phone": parents[0]?.workPhone || "",
-      "Parent 2 First name": parents[1]?.firstName || "",
-      "Parent 2 Last name": parents[1]?.lastName || "",
-      "Parent 2 Email": parents[1]?.email || "",
-      "Parent 2 Billing email": parents[1]?.billingEmail || "",
-      "Parent 2 Street": parents[1]?.street || "",
-      "Parent 2 City": parents[1]?.city || "",
-      "Parent 2 State": parents[1]?.state || "",
-      "Parent 2 Zip": parents[1]?.zip || "",
-      "Parent 2 Mobile phone": parents[1]?.mobilePhone || "",
-      "Parent 2 Home phone": parents[1]?.homePhone || "",
-      "Parent 2 Work phone": parents[1]?.workPhone || "",
+      "Parent 1 First name": sortedParents[0]?.firstName || "",
+      "Parent 1 Last name": sortedParents[0]?.lastName || "",
+      "Parent 1 Email": sortedParents[0]?.email || "",
+      "Parent 1 Billing email": sortedParents[0]?.billingEmail || "",
+      "Parent 1 Street": sortedParents[0]?.street || "",
+      "Parent 1 City": sortedParents[0]?.city || "",
+      "Parent 1 State": sortedParents[0]?.state || "",
+      "Parent 1 Zip": sortedParents[0]?.zip || "",
+      "Parent 1 Mobile phone": sortedParents[0]?.mobilePhone || "",
+      "Parent 1 Home phone": sortedParents[0]?.homePhone || "",
+      "Parent 1 Work phone": sortedParents[0]?.workPhone || "",
+      "Parent 2 First name": sortedParents[1]?.firstName || "",
+      "Parent 2 Last name": sortedParents[1]?.lastName || "",
+      "Parent 2 Email": sortedParents[1]?.email || "",
+      "Parent 2 Billing email": sortedParents[1]?.billingEmail || "",
+      "Parent 2 Street": sortedParents[1]?.street || "",
+      "Parent 2 City": sortedParents[1]?.city || "",
+      "Parent 2 State": sortedParents[1]?.state || "",
+      "Parent 2 Zip": sortedParents[1]?.zip || "",
+      "Parent 2 Mobile phone": sortedParents[1]?.mobilePhone || "",
+      "Parent 2 Home phone": sortedParents[1]?.homePhone || "",
+      "Parent 2 Work phone": sortedParents[1]?.workPhone || "",
     };
   }
 
