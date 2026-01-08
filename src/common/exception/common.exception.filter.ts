@@ -6,9 +6,7 @@ import { CustomException } from "./custom-exception.types";
  * Exception filter class that helps to handle and format exceptions of type CustomException.
  */
 @Catch(CustomException)
-export class CommonExceptionValidateFilter
-  implements ExceptionFilter<CustomException>
-{
+export class CommonExceptionValidateFilter implements ExceptionFilter<CustomException> {
   /**
    * Catches the specified CustomException and transforms it into a formatted error response.
    * @param exception The caught CustomException instance.
